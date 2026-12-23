@@ -1,2 +1,89 @@
 # geo-writer
-An experimental Olympiad geometry problem generator
+
+An experimental Olympiad geometry problem generator in C++20. Start with a short construction, add random points, and look for coincidences that survive a routine proof search. The original design is in [prompt.md](prompt.md).
+
+## Quick start
+
+Use a C++20 compiler and GNU Make. Run from the repository root so the executable can find the rule files.
+
+```sh
+make -j4
+make test
+./geo-writer --points 30 --seed 17 examples/triangle.geo
+./geo-writer --mode proof examples/proof.geo
+```
+
+For a small first run, inspect only the input configuration.
+
+```sh
+./geo-writer --points 0 --show-easy examples/triangle.geo
+```
+
+An omitted file means standard input. Write one statement per line. Use `#` for comments and parentheses for nested constructions.
+
+```text
+triangle(A, B, C)
+M = midpoint(B, C)
+p = perp_bisector(A, M)
+E = intersect(p, line(A, C))
+F = intersect(p, line(A, B))
+prove equal(E, A, E, M)
+prove perpendicular(E, F, A, M)
+```
+
+Generation ignores the goals. Proof mode runs once on the supplied construction without random extensions. Each goal gets a numbered derivation, `NOT PROVED` if the search ran out of deductions, or `NUMERICAL MISMATCH` if a sample failed. The last two statuses are normal results. Input errors exit with code 2.
+
+## Construction language
+
+Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadrilateral(A,B,C,D)` or `quadrilateral(A,B,C,D)`. The four-argument form of `triangle` also puts D on BC. Names are case sensitive. Equivalent objects share their first definition and names such as `_7` identify intermediate objects.
+
+| Expression | Meaning |
+| --- | --- |
+| `line(A,B)`, `midpoint(A,B)`, `perp_bisector(A,B)` | Line AB, midpoint, perpendicular bisector |
+| `perpendicular_line(A,l)`, `parallel_line(A,l)` | Line through A perpendicular or parallel to l |
+| `angle_bisector(A,B,C)`, `external_bisector(A,B,C)` | Internal or external bisector at B |
+| `reflect_line(A,l)`, `reflect_point(A,M)`, `foot(A,l)` | Mirror image, point reflection, orthogonal projection |
+| `parallelogram(A,B,C)`, `trapezoid(A,B,C)` | Fourth vertex D of ABCD. For the isosceles trapezoid AB is parallel to CD |
+| `circumcenter(A,B,C)`, `orthocenter(A,B,C)`, `incenter(A,B,C)`, `excenter(A,B,C)` | Triangle centers. The excenter is opposite A |
+| `circumcircle(A,B,C)`, `incircle(A,B,C)` | Circumcircle or incircle |
+| `diameter(A,B)`, `circle(O,A)` | Circle on diameter AB or centered at O through A |
+| `tangent(k,A)` | Tangent at a known point A on circle k |
+| `intersect(l,m)` | Intersection of two lines |
+| `intersect(l,k,A)`, `intersect(k,h,A)` | Other intersection given a known common point A. Also named `line_circle` and `circle_circle` |
+
+Goal forms are `prove collinear(A,B,C)`, `prove cyclic(A,B,C,D)`, `prove parallel(A,B,C,D)`, `prove perpendicular(A,B,C,D)`, `prove equal(A,B,C,D)`, `prove angle(A,B,C,D,E,F)` and `prove midpoint(M,A,B)`. Four-argument pair comparisons refer to AB and CD. Angles ABC and DEF are directed modulo 180 degrees. The detector omits straight angles.
+
+## Generation controls
+
+| Option | Effect |
+| --- | --- |
+| `--mode generate` or `--mode proof` | Generate by default |
+| `--seed 1 --trials 1 --points 50` | Defaults. Trial i uses seed + i − 1. Points count additional points after initialization |
+| `--tools` | List tool names and types (P point, L line, C circle) |
+| `--disable incircle,excenter` | Exclude tools from random construction only |
+| `--only line,midpoint,intersect` | Start from this set of enabled tools. Further switches apply in order |
+| `--symmetry B,C` | Complete the input and generated constructions under this swap of base points. For the side configuration only the endpoints may swap |
+| `--symmetric-only` | Require symmetric groups. Implies `--symmetry B,C` if no pair is given |
+| `--show-easy` | Include groups fully proved by the prover |
+| `--scope all` or `--scope used` | Use the full trial by default. The second option reruns the prover on the construction ancestors of each group or goal and can be considerably slower |
+| `--bound 10000` | Maximum absolute coefficient in an angle certificate |
+| `--rules rules` | Load all `.rules` files from this directory |
+
+The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and flags for reproducibility.
+
+## Reading the results
+
+Each trial lists the definitions needed to reproduce the displayed groups. A single line or circle collects all incident points. Direction groups use `(parallel family) perp (parallel family)`. The `proved` subgroups identify routine parts of a larger coincidence. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
+
+The symmetry label compares the entire group under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
+
+## Development
+
+- `src/geometry.cpp` defines tool signatures and coordinate formulas. Add a signature and evaluator here, construction premises in `src/facts.cpp`, and specialized operand selection in `src/scene.cpp` if needed.
+- `src/detect.cpp` hashes segments, directions, triples of points defining circles and directed angles. The expected enumeration cost and worst-case storage for ordinary configurations are cubic in the point count. First-sample hash collisions trigger comparisons on up to five samples. Dense degeneracies and hash collisions can cost more. Proof search and reporting have separate costs.
+- `src/linear.hpp` implements sparse elimination over the prime field of order 1,000,000,007. Angle queries require small signed coefficients on the original equations and an even residual multiple of 90 degrees. This rejects ordinary illicit halving but can miss valid proofs. Affine equations have no coefficient limit.
+- `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and both components together can prove midpoints.
+- `src/prover.cpp`, `src/scan.cpp` and `src/facts.cpp` alternate deductions to a fixed point without adding auxiliary points. Read [the rule guide](rules/README.md) to extend the inference corpus.
+- `src/report.cpp` groups proof results and computes the author-facing labels. Add new markers in `special`.
+
+For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make test`. This checks derived angle and vector rows, line incidence and equal lengths against sample coordinates. Build normally again after `make clean`.

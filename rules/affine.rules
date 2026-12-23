@@ -1,0 +1,18 @@
+# Predicate arguments are distinct. Each line emits one conclusion.
+midpoint.midline mid MAB mid NAC -> parallel MNBC
+midpoint.collinear mid MAB -> col MAB
+midpoint.equal mid MAB -> iso MAB
+midpoint.converse iso MAB col MAB -> mid MAB
+midpoint.hypotenuse right ABC mid MAC -> iso MAB
+midpoint.projection iso XAB right XMA col MAB -> mid MAB
+parallelogram.diagonals mid MAB mid MCD -> parallel ACBD
+parallelogram.sides parallel ABCD parallel ADBC -> vec A C -B -D
+parallel.equal parallel ABCD eq ADBC -> ?cyclic ABCD
+parallel.equal parallel ABCD eq ADBC -> ?parallel ADBC
+trapezoid.projection cyclic ABCD parallel ABCD -> proj AB A B -C -D
+trapezoid.legs cyclic ABCD parallel ABCD -> eq ADBC
+trapezoid.chords cyclic ABCD eq ABCD -> ?parallel ACBD
+trapezoid.chords cyclic ABCD eq ABCD -> ?parallel ADBC
+orthocenter.definition orth HABC -> perp AHBC
+orthocenter.converse perp AHBC perp BHAC -> orth HABC
+orthocenter.reflection orth HABC mirror HXJ on BJ on CJ -> cyclic ABCX

@@ -1,0 +1,12 @@
+circle.members member AJ member BJ member CJ member DJ -> cyclic ABCD
+circle.radii center OJ member AJ member BJ -> iso OAB
+circle.four_radii iso OAB iso OAC iso OAD -> cyclic ABCD
+circle.complete cyclic ABCD iso OAB iso OAC -> iso OAD
+circle.central iso OAB iso OAC -> ang BC -AC -AB OA -90
+circle.diameter diameter JAB member XJ -> right AXB
+circle.tangent tangent LJA center OJ -> ang OA -L -90
+circle.alternate tangent LJA member BJ member CJ -> ang AB -L -BC AC
+circle.contact contact LJ member AJ on AL -> tangent LJA
+circle.chord iso XAB iso YAB -> perp XYAB
+circle.bisector iso MBC bisect BACM -> ?cyclic ABCM
+circle.bisector iso MBC bisect BACM -> ?eq ABAC

@@ -1,0 +1,49 @@
+#pragma once
+#include "detect.hpp"
+#include "linear.hpp"
+#include "rules.hpp"
+
+namespace geo {
+struct Step { string text; Ids parents; };
+struct Projection { int axis; Row row; int reason; };
+class Prover {
+    const Scene& g;
+    const vector<Group>& groups;
+    Ids active,pts;
+    int size;
+    Matcher match;
+    Basis angles,affine;
+    vector<Projection> projections;
+    vector<Step> steps{{}};
+    set<pair<string,Ids>> known;
+    map<int,int> parent,link;
+    map<int,Ids> incidence;
+    map<pair<int,int>,int> onReason;
+    bool changed=true;
+
+    int line(int a,int b) const { return (min(a,b)+1)*size+max(a,b); }
+    Ids ends(int l) const { return {l/size-1,l%size}; }
+    string variable(int i,bool direction) const;
+    int step(string text,Ids parents={});
+    int explanation(string text,const Row& reasons);
+    int check(const Basis&,Row,string);
+    void equation(Basis&,Row,int);
+    void projection(int,Row,int);
+    void fact(string,Ids,int);
+    void apply(const Rule&,const Binding&,const Ids&);
+    void seed(int);
+    void scan();
+    void project();
+    int root(int) const;
+    int equal(int,int);
+    Row turn(const Ids& a) const;
+    Row relation(const string&,const Ids&) const;
+    int cyclic(const Ids&);
+    bool included(const Ids&) const;
+public:
+    Prover(const Scene&,const vector<Group>&,const Rules&,Ids scope={});
+    int prove(const Goal&);
+    void print(int) const;
+    vector<Ids> partitions(const Group&) const;
+};
+} // namespace geo

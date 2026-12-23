@@ -1,0 +1,28 @@
+#pragma once
+#include "scene.hpp"
+#include <functional>
+#include <deque>
+
+namespace geo {
+struct Atom { string name, vars; };
+struct Rule { string name; vector<Atom> when; string then; };
+using Binding=array<int,26>;
+using Rules=vector<Rule>;
+Rules readRules(const string& folder);
+
+class Matcher {
+    struct Fact { string name; Ids args; int reason; };
+    const Rules& rules;
+    deque<Fact> facts;
+    size_t cursor=0;
+    map<string,vector<pair<int,int>>> triggers;
+    map<tuple<string,int,int>,Ids> index;
+    set<pair<string,Ids>> seen;
+    using Callback=function<void(const Rule&,const Binding&,const Ids&)>;
+    void join(const Rule&,int skip,int pos,Binding,Ids,const Callback&) const;
+public:
+    explicit Matcher(const Rules&);
+    void put(string name,Ids args,int reason);
+    void run(const Callback&);
+};
+} // namespace geo

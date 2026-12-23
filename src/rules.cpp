@@ -1,0 +1,124 @@
+#include "rules.hpp"
+#include <fstream>
+#include <filesystem>
+
+namespace geo {
+static const map<string,int> predicates={
+    {"iso",3},{"mid",3},{"col",3},{"right",3},{"perp",4},{"parallel",4},
+    {"eq",4},{"cyclic",4},{"on",2},{"member",2},{"center",2},{"mirror",3},
+    {"tangent",3},{"bisect",4},{"incenter",4},{"orth",4},{"turn",5},
+    {"diameter",3},{"contact",2}
+};
+Rules readRules(const string& folder) {
+    Rules result;
+    set<filesystem::path> files;
+    for (auto& entry:filesystem::directory_iterator(folder))
+        if (entry.path().extension()==".rules") files.insert(entry.path());
+    for (auto& path:files) {
+        ifstream in(path);
+        string line;
+        int n=0;
+        while (getline(in,line)) {
+            n++;
+            if (auto i=line.find('#');i!=string::npos) line.resize(i);
+            istringstream stream(line);
+            Rule r;
+            if (!(stream>>r.name)) continue;
+            auto error=[&]{throw runtime_error(path.string()+":"+to_string(n)+": malformed rule");};
+            string op,vars;
+            set<char> bound;
+            while (stream>>op && op!="->") {
+                if (!(stream>>vars) || !predicates.contains(op) ||
+                    int(vars.size())!=predicates.at(op)) error();
+                for (char v:vars) {
+                    if (v<'A' || v>'Z') error();
+                    bound.insert(v);
+                }
+                r.when.push_back({op,vars});
+            }
+            if (op!="->" || r.when.empty()) error();
+            getline(stream,r.then);
+            istringstream tail(r.then);
+            if (!(tail>>op)) error();
+            if (op.starts_with('?')) {
+                op.erase(0,1);
+                if (op!="col" && op!="cyclic" && op!="eq" && op!="parallel" && op!="perp") error();
+            }
+            bool linear=op=="ang" || op=="vec" || op=="proj";
+            if (!linear && !predicates.contains(op)) error();
+            int count=0;
+            while (tail>>vars) {
+                if (linear && vars.starts_with('-')) vars.erase(0,1);
+                if (linear && vars=="90" && op=="ang") { count++; continue; }
+                if (vars.empty() || (linear ? vars.size()>2 : int(vars.size())!=predicates.at(op))) error();
+                for (char v:vars) if (!bound.contains(v)) error();
+                count++;
+            }
+            if (!count || (!linear && count!=1) || (op=="proj" && count<2)) error();
+            result.push_back(move(r));
+        }
+    }
+    if (result.empty()) throw runtime_error("no rules found in "+folder);
+    return result;
+}
+
+Matcher::Matcher(const Rules& r):rules(r) {
+    for (int i=0;i<int(r.size());i++)
+        for (int j=0;j<int(r[i].when.size());j++)
+            triggers[r[i].when[j].name].emplace_back(i,j);
+}
+void Matcher::put(string name,Ids args,int reason) {
+    if (!triggers.contains(name) || !seen.emplace(name,args).second) return;
+    facts.push_back({name,args,reason});
+}
+
+// Different letters must denote different objects.
+static bool bindArgs(Binding& b,const string& vars,const Ids& args) {
+    for (int i=0;i<int(args.size());i++) {
+        int& slot=b[vars[i]-'A'];
+        if (slot<0) {
+            if (ranges::find(b,args[i])!=b.end()) return false;
+            slot=args[i];
+        } else if (slot!=args[i]) return false;
+    }
+    return true;
+}
+void Matcher::join(const Rule& rule,int skip,int pos,Binding b,Ids proof,const Callback& emit) const {
+    if (pos==skip) pos++;
+    if (pos==int(rule.when.size())) { emit(rule,b,proof); return; }
+    auto& [name,vars]=rule.when[pos];
+    const Ids* best=nullptr;
+    for (int i=0;i<int(vars.size());i++) {
+        int id=b[vars[i]-'A'];
+        if (id<0) continue;
+        auto it=index.find({name,i,id});
+        if (it==index.end()) return;
+        if (!best || best->size()>it->second.size()) best=&it->second;
+    }
+    if (!best) {
+        auto it=index.find({name,-1,-1});
+        if (it==index.end()) return;
+        best=&it->second;
+    }
+    for (int id:*best) {
+        auto next=b;
+        if (!bindArgs(next,vars,facts[id].args)) continue;
+        proof.push_back(facts[id].reason);
+        join(rule,skip,pos+1,next,proof,emit);
+        proof.pop_back();
+    }
+}
+void Matcher::run(const Callback& emit) {
+    while (cursor<facts.size()) {
+        const auto& f=facts[cursor];
+        for (auto [i,j]:triggers.at(f.name)) {
+            Binding b;
+            b.fill(-1);
+            if (bindArgs(b,rules[i].when[j].vars,f.args)) join(rules[i],j,0,b,{f.reason},emit);
+        }
+        index[{f.name,-1,-1}].push_back(cursor);
+        for (int i=0;i<int(f.args.size());i++) index[{f.name,i,f.args[i]}].push_back(cursor);
+        cursor++;
+    }
+}
+} // namespace geo
