@@ -1,6 +1,7 @@
 #include "scene.hpp"
 #include <iterator>
 #include <functional>
+#include <numbers>
 
 namespace geo {
 vector<string> tokens(string line) {
@@ -28,7 +29,7 @@ void Scene::base(string kind,vector<string> labels) {
     auto draw=[&]{return generate_canonical<double,53>(rng);};
     for (int s=0;s<samples;s++) {
         for (int i=0;i<roots;i++) {
-            double theta=(i+.6*draw())*2*numbers::pi/roots;
+            double theta=(i+.6*draw())*2*std::numbers::pi/roots;
             Point v=polar(kind=="cyclic_quadrilateral"?1.:.65+.7*draw(),theta);
             if (i==3 && kind=="triangle_side") v=p(1,s)+(.2+.6*draw())*(p(2,s)-p(1,s));
             obj[i].value[s]={v};
