@@ -10,6 +10,7 @@ In a run, the program will do the following.
 Unlike Patrik Bak's geogen (https://github.com/PatrikBak/GeoGen) that aims to enumerate all possible configurations,
 we spawn configurations randomly and attempts to generate a lot of points. The program should be designed to be fast,
 lightweight, and efficient.
+
 # Input
 An input consists of initial geometric configuration. A configuration should start with one of the following.
 - A triangle.
@@ -87,9 +88,15 @@ The prover prove theorems by facing back-and-forth between the following four sy
 - **Affine prover**. This system tracks linear relations between vectors, e.g., ABCD is parallelogram implies A+C=B+D. 
   Again, all operations should be in prime field, but there is no coefficient limit here.
 - **Orthogonal projection prover**. For each relevant direction class, it decomposes point coordinates into components parallel and perpendicular to a chosen direction. Then this system registers linear relations on these x- and y-components. For example, if ABCD is an isosceles trapezoid (with AB||CD), then the projection length of AD and BC onto line CD are equal.
-- **Inference rules**. There is a corpus of inference rules that relates geometric coincidences with angles / affine relations. An inference rule should be coded in file (a file should contain a collection of related inference rules), in a human-readable and human-editable syntax.
+- **Inference rules**. There is a corpus of inference rules that relates geometric coincidences with angles / affine relations. An inference rule should be coded in **an external file** (a file should contain a collection of related inference rules), in a human-readable and human-editable syntax.
 
-Some inference rules are provided below. This list is **not exhaustive**, so please stress-test with a corpus of geometry problems so that it can solve any geometry problems that a human can solve without constructing additional points. In particular, **consider all possible converses** of all these rules. Also, several rules that follows directly from definitions are not listed.
+We do not introduce any auxilary points.
+
+Some inference rules are provided below. This list is **not exhaustive**, so please stress-test.  so that it can solve any geometry The goal is that prover should be able to solve any problem that a human solver can solve without constructing additional points.
+- **Consider all possible converses** and variations of all these rules.
+- Several rules that follows directly from definitions are not listed.
+- Whenever there are more than one possible outcomes, use numerical check to determine which is which.
+If there are more advanced theorem worth implementing, then consider it. However, I believe that several theorems (e.g., Pascal, Pappus) takes a large complexity to detect. Newton-Gauss line might be worth implementing.
 
 ## Midpoint rules
 | Rule | Hypothesis | Conclusion |
@@ -103,19 +110,57 @@ Some inference rules are provided below. This list is **not exhaustive**, so ple
 | Isosceles triangle projection | XA=XB and M is the projection of X onto AB | M= midpoint(A,B) |
 | Projection of midpoint | M=midpoint(A,B), with projections A',M',B' onto one line | M'= midpoint(A',B') |
 
-## Equal length rule
+## Equal length and isosceles triangle
 | Rule | Hypothesis | Conclusion |
 |---|---|---|
 |Transitivity of equal lengths| AB=CD and CD=EF | AB=EF |
 |Isosceles triangle| XA=XB | angle(XA) + angle(XB) = 2 angle(AB) |
+|Angle bisector of isosceles triangle|XA=XB and XY bisects AXB| XY is perp or parallel to AB|
 
+## Quadrilaterals
+If AB=AD and CB=CD, then AC perp BD. 
+
+If angle(AB) + angle(CD) = angle(AC) + angle(BD), then ABCD is cyclic, getting that this angle is also equal to angle(AD)+angle(BC).
+
+If ABCD is cyclic and AB=CD, then ABCD is an isosceles trapezoid.
+
+If AB is parallel to CD and AD=BC, then ABCD is either a parallelogram or an isosceles trapezoid.
+
+## Circle Theorems
+| Rule | Hypothesis | Conclusion |
+|---|---|---|
+| Radius Perpendicular to Tangent | AB is tangent to circle centered at O through A | angle(OAB) = 90|
+| Alternate Segment Theorem | AD is tangent to circumcircle of ABC | angle(DAB) = angle(ACB) |
+| Equal radii | A,B lie on a circle with center O | OA=OB |
+| Equal-radius circle | OA=OB=OC=OD | A,B,C,D cyclic |
+| Radius completion | A,B,C,D cyclic and OA=OB=OC | OD=OA |
+| Circle membership | Four points are constructed on the same circle | They are cyclic |
+| Common chord | Two circles with known centers O_1,O_2 intersect at A,B | O_1O_2 perp AB |
+| Chord reflection | A line through the circle center is perpendicular to chord AB | Reflection in that line exchanges A,B |
+| Circumcenter angles | OA=OB=OC | angle(ACB) + angle(OAB) = 90 |
+
+## Reflections
+Suppose X' is the reflection of X across  l. 
+- XX'  perp l
+- PX = PX' for every known P in l
+- angle(PX) + angle(PX') = 2 angle l)
+
+If l is the perpendicular bisector of AB, then
+- XA=X'B and XB=X'A,
+- angle(XA) + angle(X'B) = 2 angle(l)
+- angle(XB) + angle(X'A) = 2 angle(l).
+
+If X' is the reflection of X in  l, and X'' is the reflection of X about a point M\in l, then X'X''  || l.
 
 ## Orthocenter theorems
 - If AH perp BC and BH perp AC, then CH perp AB.
-- The reflection of orthocenter H across BC lies on the cirumcircle of ABC.
+- The reflection of orthocenter H across BC lies on the cirumcircle of ABC. (Should be directly provable through angle chasing though.)
 
 ## Incenter theorems
-- 
+- If I is an incenter or one of the three excenters, then
+  - 2 angle(AI) = angle(AB) + angle(AC)
+  - angle(BI) + angle(CI) - angle(AI) = angle(BC) + 90. (equivalently, circumcenter of BIC lies on AI)
+- If AM bisects BAC and MB=MC, then either AB=AC or ABCM is cyclic.
 
 # Output
 The output should contain the following.
@@ -126,6 +171,6 @@ The output should contain the following.
   - Whether the theorem is symmetric or not.
   - For a cyclic quadrilateral, indicate whether it is an isosceles trapezoid or it has two right-angles or not.
 
-Future plan (not relevant to the first version yet): implement a scoring system based on how a theorem is approachable with coordinate-bashing (cartesian, complex, and barycentric).
+Future plan (not relevant to the first version yet): implement a scoring system based on how a theorem is resistant to coordinate-bashing (cartesian, complex, and barycentric).
 
 
