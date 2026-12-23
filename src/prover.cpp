@@ -1,4 +1,5 @@
 #include "prover.hpp"
+#include <numbers>
 
 namespace geo {
 int Prover::step(string text,Ids parents) {
@@ -44,7 +45,7 @@ void Prover::equation(Basis& basis,Row row,int why) {
         Point sum{};
         for (auto [i,c]:row) {
             if (!basis.bound) sum+=double(c)*g.p(i,s);
-            else if (i==-1) sum+=numbers::pi*c/2;
+            else if (i==-1) sum+=std::numbers::pi*c/2;
             else if (i<size) sum+=arg(g.obj[i].value[s].d)*c;
             else sum+=arg(g.p(ends(i)[0],s)-g.p(ends(i)[1],s))*c;
         }
