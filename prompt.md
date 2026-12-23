@@ -167,6 +167,11 @@ If X' is the reflection of X in  l, and X'' is the reflection of X about a point
   - angle(BI) + angle(CI) - angle(AI) = angle(BC) + 90. (equivalently, circumcenter of BIC lies on AI)
 - If AM bisects BAC and MB=MC, then either AB=AC or ABCM is cyclic.
 
+## Similarities
+Spiral similarity: if angle(XAB) = angle(XCD) and angle(XBA) = angle(XDC), then angle(XAC) = angle(XBD) and angle(XCA) = angle(XDB).
+
+Might consider implement congruent triangles detection, although this do not show up that often. Full similarities detection will be less useful because we do not allow full ratio chasing.
+
 # Output
 The output (in generate mode) should contain the following.
 - The list of relevant point definitions. Exclude one that ended up not appearing in a theorem.
