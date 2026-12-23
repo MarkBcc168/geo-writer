@@ -1,0 +1,73 @@
+#pragma once
+#include "scene.hpp"
+
+namespace geo {
+using Row = map<int,int>;
+constexpr int prime=1000000007;
+inline int field(long long value) {
+    value%=prime;
+    if (value>prime/2) value-=prime;
+    if (value<-prime/2) value+=prime;
+    return int(value);
+}
+inline int inverse(int a) {
+    int r=1;
+    for (int n=prime-2;n;n>>=1) {
+        if (n&1) r=field(1LL*r*a);
+        a=field(1LL*a*a);
+    }
+    return r;
+}
+inline void add(Row& a,int i,long long c) {
+    int v=field(a[i]+c);
+    if (v) a[i]=v;
+    else a.erase(i);
+}
+inline Row& accumulate(Row& a,const Row& b,int factor=1) {
+    for (auto [i,c]:b) add(a,i,1LL*c*factor);
+    return a;
+}
+inline Row difference(Row a,const Row& b) { return accumulate(a,b,-1); }
+
+// A reduced query is remainder + a linear combination of input reasons.
+// Carry the latter through elimination so the bound applies to the entire
+// derivation, including any divisions made when normalizing pivots.
+struct Reduction { Row remainder, reasons; };
+struct Basis {
+    map<int,Reduction> rows;
+    int bound=0; // nonzero only for directions modulo 180 degrees
+    Reduction reduce(Row r) const {
+        Row reasons;
+        for (auto it=r.rbegin();it!=r.rend() && it->first>=0;) {
+            int id=it->first, c=it->second;
+            if (auto found=rows.find(id);found!=rows.end()) {
+                accumulate(r,found->second.remainder,-c);
+                accumulate(reasons,found->second.reasons,c);
+                it=make_reverse_iterator(r.lower_bound(id));
+            } else ++it;
+        }
+        return {move(r),move(reasons)};
+    }
+    bool valid(const Reduction& r) const {
+        if (!r.remainder.empty()) {
+            if (!bound || r.remainder.rbegin()->first!=-1) return false;
+            int right=r.remainder.at(-1);
+            if (right%2 || abs(right)>bound) return false;
+        }
+        if (bound) for (auto [_,c]:r.reasons) if (abs(c)>bound) return false;
+        return true;
+    }
+    bool proves(const Row& r) const { return valid(reduce(r)); }
+    bool insert(Row r,int reason) {
+        auto [rest,used]=reduce(move(r));
+        if (rest.empty() || rest.rbegin()->first<0) return false;
+        auto [pivot,c]=*rest.rbegin();
+        int scale=inverse(c);
+        auto& entry=rows[pivot];
+        accumulate(entry.remainder,rest,scale);
+        entry.reasons[reason]=scale;
+        accumulate(entry.reasons,used,-scale);
+        return true;
+    }
+};
+} // namespace geo

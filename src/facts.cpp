@@ -1,0 +1,169 @@
+#include "prover.hpp"
+
+namespace geo {
+// Canonicalize before recording, then expose only the valid permutations to
+// rule matching. This also makes repeated firings idempotent.
+void Prover::fact(string k,Ids v,int why) {
+    if (k=="parallel" && (v[0]==v[2] || v[0]==v[3] || v[1]==v[2] || v[1]==v[3] ||
+        trueGoal(g,{"collinear",{v[0],v[1],v[2]}}))) return;
+    if (k=="col" || k=="cyclic") ranges::sort(v);
+    if (k=="iso" || k=="mid" || k=="diameter") {
+        if (v[1]>v[2]) swap(v[1],v[2]);
+    }
+    if ((k=="right" || k=="bisect") && v[0]>v[2]) swap(v[0],v[2]);
+    if (k=="mirror" && v[0]>v[1]) swap(v[0],v[1]);
+    bool pairs=k=="eq" || k=="parallel" || k=="perp";
+    if (pairs) {
+        if (v[0]>v[1]) swap(v[0],v[1]);
+        if (v[2]>v[3]) swap(v[2],v[3]);
+        if (tie(v[0],v[1])>tie(v[2],v[3])) { swap(v[0],v[2]); swap(v[1],v[3]); }
+    }
+    if (!known.emplace(k,v).second) return;
+#ifdef GEO_CHECK
+    if (k=="on" && !g.on(v[0],v[1])) throw logic_error(g.format(k,v));
+    if (k=="eq" && !trueGoal(g,{k,v})) throw logic_error(g.format(k,v));
+#endif
+    changed=true;
+    if (g.opt.proof) why=step(g.format(k,v),{why});
+    int a=v[0],b=v[1],c=v.size()>2?v[2]:-1,d=v.size()>3?v[3]:-1;
+    match.put(k,v,why);
+    if (pairs) {
+        for (int i=0;i<8;i++) {
+            Ids w=v;
+            if (i&1) swap(w[0],w[1]);
+            if (i&2) swap(w[2],w[3]);
+            if (i&4) rotate(w.begin(),w.begin()+2,w.end());
+            match.put(k,w,why);
+        }
+    } else if (k=="col" || k=="cyclic") {
+        auto w=v;
+        while (next_permutation(w.begin(),w.end())) match.put(k,w,why);
+    } else if (k=="iso" || k=="mid" || k=="diameter")
+        match.put(k,{a,c,b},why);
+    else if (k=="right") match.put(k,{c,b,a},why);
+    else if (k=="bisect") match.put(k,{c,b,a,d},why);
+    else if (k=="mirror") match.put(k,{b,a,c},why);
+    else if (k=="incenter" || k=="orth") {
+        auto w=v;
+        sort(w.begin()+1,w.end());
+        do match.put(k,w,why); while (next_permutation(w.begin()+1,w.end()));
+    }
+
+    if (k=="on") {
+        for (int x:incidence[b]) {
+            int id=g.opt.proof?step("two points on a line",{why,onReason.at({x,b})}):why;
+            equation(angles,{{line(x,a),1},{b,-1}},id);
+        }
+        incidence[b].push_back(a);
+        onReason[{a,b}]=why;
+    } else if (k=="eq") {
+        int i=line(a,b),j=line(c,d),x=root(i),y=root(j);
+        if (x!=y) {
+            if (g.opt.proof) why=step("merge equal lengths",{why,equal(i,x),equal(j,y)});
+            parent[x]=y;
+            link[x]=why;
+        }
+        if (a==c) fact("iso",{a,b,d},why);
+        if (a==d) fact("iso",{a,b,c},why);
+        if (b==c) fact("iso",{b,a,d},why);
+        if (b==d) fact("iso",{b,a,c},why);
+    } else if (k=="iso") fact("eq",{a,b,a,c},why);
+    else if (k=="mid") equation(affine,relation("midpoint",v),why);
+    else if (k=="col") {
+        equation(angles,turn(v),why);
+        equation(angles,turn({b,a,c}),why);
+    } else if (k=="cyclic") {
+        equation(angles,relation(k,v),why);
+        equation(angles,relation(k,{a,c,b,d}),why);
+    } else if (k=="parallel" || k=="perp" || k=="right") equation(angles,relation(k,v),why);
+    else if (k=="turn") equation(angles,difference(turn({a,b,c}),turn({a,d,v[4]})),why);
+}
+
+void Prover::apply(const Rule& r,const Binding& b,const Ids& proof) {
+    istringstream stream(r.then);
+    string op,token;
+    stream>>op;
+    auto id=[&](char c){return b.at(c-'A');};
+    int why=g.opt.proof?step(r.name,proof):1;
+    if (op=="ang" || op=="vec" || op=="proj") {
+        auto var=[&](string t){return t.size()==1?id(t[0]):line(id(t[0]),id(t[1]));};
+        int axis=-1;
+        if (op=="proj") { stream>>token; axis=var(token); }
+        Row row;
+        while (stream>>token) {
+            bool minus=token.starts_with('-');
+            if (minus) token.erase(0,1);
+            add(row,token=="90"?-1:var(token),minus?-1:1);
+        }
+        if (op=="proj") projection(axis,row,why);
+        else equation(op=="ang"?angles:affine,row,why);
+    } else {
+        stream>>token;
+        Ids args;
+        for (char c:token) args.push_back(id(c));
+        if (op.starts_with('?')) {
+            op.erase(0,1);
+            if (!trueGoal(g,{op,args})) return;
+        }
+        fact(op,args,why);
+    }
+}
+
+void Prover::seed(int i) {
+    auto& o=g.obj[i];
+    auto& k=o.op;
+    int a=o.args[0],b=o.args[1],c=o.args.size()>2?o.args[2]:-1;
+    int why=step(g.definition(i));
+    auto put=[&](string kind,Ids args){fact(kind,args,why);};
+    auto on=[&](int p,int l){put(g.obj[l].type=='L'?"on":"member",{p,l});};
+    if (k=="line") { on(a,i); on(b,i); }
+    else if (k=="midpoint") put("mid",{i,a,b});
+    else if (k=="reflect_point") put("mid",{b,a,i});
+    else if (k=="perp_bisector" || k=="reflect_line") {
+        put("mirror",k=="perp_bisector"?Ids{a,b,i}:Ids{a,i,b});
+    } else if (k=="foot") {
+        on(i,b);
+        equation(angles,{{line(a,i),1},{b,-1},{-1,-1}},why);
+    } else if (k=="perpendicular_line" || k=="parallel_line") {
+        on(a,i);
+        Row row{{i,1},{b,-1}};
+        if (k=="perpendicular_line") row[-1]=-1;
+        equation(angles,row,why);
+    } else if (k=="angle_bisector" || k=="external_bisector") {
+        on(b,i);
+        equation(angles,{{i,2},{line(a,b),-1},{line(b,c),-1}},why);
+    } else if (k=="parallelogram") {
+        equation(affine,{{a,1},{c,1},{b,-1},{i,-1}},why);
+        put("parallel",{a,b,c,i}); put("parallel",{a,i,b,c});
+    } else if (k=="trapezoid") {
+        put("parallel",{a,b,c,i}); put("cyclic",{a,b,c,i}); put("eq",{a,i,b,c});
+    } else if (k=="circumcenter") {
+        put("iso",{i,a,b}); put("iso",{i,b,c});
+    } else if (k=="orthocenter") put("orth",{i,a,b,c});
+    else if (k=="incenter" || k=="excenter") put("incenter",{i,a,b,c});
+    else if (k=="circumcircle") { on(a,i); on(b,i); on(c,i); }
+    else if (k=="incircle") {
+        auto vertices=o.args;
+        ranges::sort(vertices);
+        for (int j=0;j<size;j++) if (active[j] && g.obj[j].op=="incenter") {
+            auto args=g.obj[j].args;
+            ranges::sort(args);
+            if (args==vertices) {
+                put("center",{j,i});
+                for (int h=0;h<size;h++) if (active[h] && g.obj[h].op=="foot" &&
+                    g.obj[h].args[0]==j && g.on(h,i)) on(h,i);
+            }
+        }
+        for (auto [x,y]:{pair{a,b},pair{b,c},pair{c,a}}) {
+            for (int j=0;j<size;j++) if (active[j] && g.obj[j].type=='L' &&
+                g.on(x,j) && g.on(y,j)) put("contact",{j,i});
+        }
+    } else if (k=="diameter") { on(a,i); on(b,i); put("diameter",{i,a,b}); }
+    else if (k=="circle") { put("center",{a,i}); on(b,i); }
+    else if (k=="tangent") { on(b,a); on(b,i); put("tangent",{i,a,b}); }
+    else if (k=="intersect" || k=="line_circle" || k=="circle_circle") {
+        on(i,a); on(i,b);
+        if (c>=0) { on(c,a); on(c,b); }
+    }
+}
+} // namespace geo
