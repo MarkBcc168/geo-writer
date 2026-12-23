@@ -7,9 +7,10 @@ In a run, the program will do the following.
 - Among those additional points, detect "theorems" (e.g., collinear points, cyclic quadrilaterals).
 - Filter out easy theorems by finding a proof.
 - Report the remaining theorems.
+
 Unlike Patrik Bak's geogen (https://github.com/PatrikBak/GeoGen) that aims to enumerate all possible configurations,
 we spawn configurations randomly and attempts to generate a lot of points. The program should be designed to be fast,
-lightweight, and efficient.
+lightweight, and efficient. Separate the code into multiple files.
 
 # Input
 An input consists of initial geometric configuration. A configuration should start with one of the following.
@@ -20,9 +21,10 @@ An input consists of initial geometric configuration. A configuration should sta
 Then it constructs additional points. A sample input looks like
 ```
 triangle(A, B, C)
-M = midpoint(B, C)
-N = midpoint(A, M)
-P = intersect(line(B,N), line(A,C))
+M = midpoint(B,C)
+p = perp_bisector(A,M)
+E = intersect(p, line(A,C))
+F = intersect(p, line(A,B))
 ```
 The construction should support the following:
 - line joining two points
@@ -35,6 +37,8 @@ The construction should support the following:
 - reflection across line
 - reflection across point
 - foot of altitude
+- the fourth vertex of a parallelogram
+- the fourth vertex of an isosceles trapezoid
 - circumcenter
 - orthocenter
 - incenter
@@ -49,6 +53,8 @@ The construction should support the following:
 - intersect two circles (\*)
   
 (\*) These two tools should only be restricted to when one of the intersections is known.
+
+Keep an option to support additional constructions.
 
 # Options
 The program should support the following options (but not limited to those).
@@ -165,11 +171,13 @@ If X' is the reflection of X in  l, and X'' is the reflection of X about a point
 # Output
 The output should contain the following.
 - The list of relevant point definitions. Exclude one that ended up not appearing in a theorem.
-- The list of all theorems.
+- The list of all nontrivial theorems.
 - Include the following appeal-hint markers.
   - A list of all unused initial points. Perform semantic rephrasing. For example, if the theorem says ABC is a triangle with an incenter I, but all other points depend only on I, B, and C, then point A is considered unused.
   - Whether the theorem is symmetric or not.
   - For a cyclic quadrilateral, indicate whether it is an isosceles trapezoid or it has two right-angles or not.
+
+Keep the code organized so that more appeal-markers could be added. I have a plan to add more.
 
 Future plan (not relevant to the first version yet): implement a scoring system based on how a theorem is resistant to coordinate-bashing (cartesian, complex, and barycentric).
 
