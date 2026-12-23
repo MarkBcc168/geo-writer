@@ -10,7 +10,7 @@ In a run, the program will do the following.
 
 Unlike Patrik Bak's geogen (https://github.com/PatrikBak/GeoGen) that aims to enumerate all possible configurations,
 we spawn configurations randomly and attempts to generate a lot of points. The program should be designed to be fast,
-lightweight, and efficient. Separate the code into multiple files.
+lightweight, and efficient. A typical usage would generate on the order of 50-100 points per round. Separate the code into multiple files to keep it organized for future development.
 
 # Input
 An input consists of initial geometric configuration. A configuration should start with one of the following.
@@ -60,7 +60,7 @@ Keep an option to support additional constructions.
 The program should support the following options (but not limited to those).
 - set mode to generate / proof (default: generate)
   - mode generate runs as describe above (generate theorems)
-  - mode proof asks to prove certain theorems. It should output a human-readable proofs. The output should be enough so that human can trace the steps, but it need not be in natural language.
+  - mode proof asks to prove a certain list of theorems. It should output a human-readable proofs. The output should be enough so that human can trace the steps, but it need not be in natural language.
 - allow turning on/off each of the tools listed above
 - set (reproducible) seeds
 - the number of trials (that the program runs)
@@ -73,7 +73,7 @@ The program should support the following options (but not limited to those).
 # Generation
 - The program should then randomly generate points / lines / circles through the method above. The method is up to the AI, but it should aim to get a diverse collection of points / lines / circles, using all enabled construction tools.
 - Prioritize construction that has low depth. In particular, weight each point by probability 2^(-depth).
-- Do not generate alias of the same name (e.g., perpendicular_line(C, perpendicular_line(B, line(B,C))) should be the same as line(B,C)).
+- Do not generate alias of the same point (e.g., perpendicular_line(C, perpendicular_line(B, line(B,C))) should be the same as line(B,C)). It is acceptable to check those numerically.
 
 # Coincidence Detection
 The program should detect the following coincidences.
@@ -82,27 +82,26 @@ The program should detect the following coincidences.
 - Line WX is parallel to YZ.
 - Line WX is perpendicular to YZ.
 - Equal line segments.
-All of these should be detectable by O(n^3) algorithm. Make sure to run fast algorithm. To test a coincidence, testing numerically using 5 samples suffices.
+- Equal angles (only angles of the form angle(XYZ)).
+All of these should be detectable by O(n^3) algorithm. Make sure to run fast algorithm. To test a coincidence, testing numerically using 5 samples suffices. (In fact, 1 sample should rule out most cases.)
 
 # Prover
-Unlike a typical automated prover, whose goal is to prove a single difficult theorem, our goal is to instead systematically filter
-theorems that would be considered routine for experience Olympiad solvers. 
-Thus, we opt to use systematic method instead of a machine-learning based system capable of introducing clever auxilary points.
+Unlike a typical automated prover, whose goal is to prove a single difficult theorem, our goal is to instead systematically filter theorems that would be considered routine for experience Olympiad solvers. Thus, we opt to use systematic method instead of a machine-learning based system capable of introducing clever auxilary points.
 
 The prover prove theorems by facing back-and-forth between the following four systems until no more theorems can be obtained.
 - **Angle chasing**. This system should track linear relation between angles of line joining every pair of points. (For example, if ABCD is cyclic, then we have an angle relation of angle(AB) + angle(CD) = angle(AD) + angle(BC).) For speed, **all operations will be done in a prime field.** To avoid halving angles, we make sure that the linear combinations used to deduce a theorem is no larger than some limit (e.g., 10^4).
 - **Affine prover**. This system tracks linear relations between vectors, e.g., ABCD is parallelogram implies A+C=B+D. 
   Again, all operations should be in prime field, but there is no coefficient limit here.
-- **Orthogonal projection prover**. For each relevant direction class, it decomposes point coordinates into components parallel and perpendicular to a chosen direction. Then this system registers linear relations on these x- and y-components. For example, if ABCD is an isosceles trapezoid (with AB||CD), then the projection length of AD and BC onto line CD are equal.
-- **Inference rules**. There is a corpus of inference rules that relates geometric coincidences with angles / affine relations. An inference rule should be coded in **an external file** (a file should contain a collection of related inference rules), in a human-readable and human-editable syntax.
+- **Orthogonal projection prover**. For each relevant direction class, it decomposes point coordinates into components parallel and perpendicular to a chosen direction. Then this system registers linear relations on these x- and y-components. For example, if ABCD is an isosceles trapezoid (with AB||CD), then the projection length of AD and BC onto line CD are equal. Work with linear relations only, and working in prime field is acceptable.
+- **Inference rules**. There is a corpus of inference rules that relates geometric coincidences with angles / affine relations. An inference rule should be coded in **an external file** (a file should contain a collection of related inference rules), in a human-readable and human-editable syntax. Provide a documentation for the syntax.
 
-We do not introduce any auxilary points.
+For now, we do not introduce any auxiliary points. Other proof methods (e.g., full polynomial length bashing, trigonometry, projective geometry, inversion) are out of scope.
 
-Some inference rules are provided below. This list is **not exhaustive**, so please stress-test.  so that it can solve any geometry The goal is that prover should be able to solve any problem that a human solver can solve without constructing additional points.
+Some inference rules are provided below. This list is **not exhaustive** and probably contain extraneous rules that can be deduce from others, so please test carefully. The goal is that prover should be able to solve any problem that a human solver can without constructing additional points.
 - **Consider all possible converses** and variations of all these rules.
 - Several rules that follows directly from definitions are not listed.
-- Whenever there are more than one possible outcomes, use numerical check to determine which is which.
-If there are more advanced theorem worth implementing, then consider it. However, I believe that several theorems (e.g., Pascal, Pappus) takes a large complexity to detect. Newton-Gauss line might be worth implementing.
+- Whenever there are more than one possible outcomes, it is acceptable to use numerical check to determine which is which.
+If there are more advanced theorem worth implementing, then consider it. However, I believe that several theorems (e.g., Pascal, Pappus) takes a large complexity to detect. Newton-Gauss line and Brokard's theorem might be worth implementing.
 
 ## Midpoint rules
 | Rule | Hypothesis | Conclusion |
@@ -169,16 +168,18 @@ If X' is the reflection of X in  l, and X'' is the reflection of X about a point
 - If AM bisects BAC and MB=MC, then either AB=AC or ABCM is cyclic.
 
 # Output
-The output should contain the following.
+The output (in generate mode) should contain the following.
 - The list of relevant point definitions. Exclude one that ended up not appearing in a theorem.
 - The list of all nontrivial theorems.
-- Include the following appeal-hint markers.
-  - A list of all unused initial points. Perform semantic rephrasing. For example, if the theorem says ABC is a triangle with an incenter I, but all other points depend only on I, B, and C, then point A is considered unused.
+- Group theorems by transitivity. In particular, if UVWXYZ is cyclic, do not output all (6 choose 4) = 15 cyclic quadrilaterals. Instead, output a single six-point circle.
+  - For parallel and perpendicular lines, group results as (line_1 || line_2) perp (line_3 || line_4).
+- Include the following information so that users can make more informed judgements.
+  - A list of all unused *initial* points. Perform semantic rephrasing. For example, if the theorem says ABC is a triangle with an incenter I, but all other points depend only on I, B, and C, then point A is considered unused.
   - Whether the theorem is symmetric or not.
   - For a cyclic quadrilateral, indicate whether it is an isosceles trapezoid or it has two right-angles or not.
+  - For grouped theorems (e.g., 4 collinear points, 5 concyclic points), indicate which one is proved by the prover. For example, if TWXYZ are collinear and collinearity of {T,W,X} and {T,Y,Z} are known to the prover, indicate as such (so that the user knows which one is nontrivial).
+  - For equal angles, indicate if an angle is 90 degrees.
 
-Keep the code organized so that more appeal-markers could be added. I have a plan to add more.
-
-Future plan (not relevant to the first version yet): implement a scoring system based on how a theorem is resistant to coordinate-bashing (cartesian, complex, and barycentric).
+Keep the code organized so that more appeal-markers could be added. I may have a plan to add more.
 
 
