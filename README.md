@@ -9,19 +9,17 @@ Use a C++20 compiler and GNU Make. Run from the repository root so the executabl
 ```sh
 make -j4
 make test
-./geo-writer --points 30 --seed 17 examples/triangle.geo
-./geo-writer --mode proof examples/proof.geo
+./geo-writer examples/triangle.geo
+./geo-writer examples/proof.geo
 ```
 
-For a small first run, inspect only the input configuration.
-
-```sh
-./geo-writer --points 0 --show-easy examples/triangle.geo
-```
+Put settings at the top of each `.geo` file, before the starting configuration. Omitted settings keep their defaults. For example, save the following as `problem.geo` and run `./geo-writer problem.geo` to check two goals.
 
 An omitted file means standard input. Write one statement per line. Use `#` for comments and parentheses for nested constructions.
 
 ```text
+mode = proof
+
 triangle(A, B, C)
 M = midpoint(B, C)
 p = perp_bisector(A, M)
@@ -53,23 +51,40 @@ Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadri
 
 Goal forms are `prove collinear(A,B,C)`, `prove cyclic(A,B,C,D)`, `prove parallel(A,B,C,D)`, `prove perpendicular(A,B,C,D)`, `prove equal(A,B,C,D)`, `prove angle(A,B,C,D,E,F)` and `prove midpoint(M,A,B)`. Four-argument pair comparisons refer to AB and CD. Angles ABC and DEF are directed modulo 180 degrees. The detector omits straight angles.
 
-## Generation controls
+## File settings
 
-| Option | Effect |
+Use one `key = value` per line. Blank lines and comments are allowed. For example, replace `mode = proof` above with the following settings to generate two symmetric trials.
+
+```text
+mode = generate
+seed = 17
+trials = 2
+points = 30
+symmetry = B, C
+symmetric_only = true
+show_easy = false
+```
+
+Run settings are read from the file or standard input. The informational commands `./geo-writer --help` and `./geo-writer --tools` remain available. The latter lists tool names and types (P point, L line, C circle).
+
+| Setting | Effect |
 | --- | --- |
-| `--mode generate` or `--mode proof` | Generate by default |
-| `--seed 1 --trials 1 --points 50` | Defaults. Trial i uses seed + i − 1. Points count additional points after initialization |
-| `--tools` | List tool names and types (P point, L line, C circle) |
-| `--disable incircle,excenter` | Exclude tools from random construction only |
-| `--only line,midpoint,intersect` | Start from this set of enabled tools. Further switches apply in order |
-| `--symmetry B,C` | Complete the input and generated constructions under this swap of base points. For the side configuration only the endpoints may swap |
-| `--symmetric-only` | Require symmetric groups. Implies `--symmetry B,C` if no pair is given |
-| `--show-easy` | Include groups fully proved by the prover |
-| `--scope all` or `--scope used` | Use the full trial by default. The second option reruns the prover on the construction ancestors of each group or goal and can be considerably slower |
-| `--bound 10000` | Maximum absolute coefficient in an angle certificate |
-| `--rules rules` | Load all `.rules` files from this directory |
+| `mode = generate` or `mode = proof` | Generate by default |
+| `seed = 1` | First seed. Trial i uses seed + i − 1 |
+| `trials = 1` | Number of generation trials |
+| `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
+| `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
+| `disable = incircle, excenter` | Exclude tools from random generation |
+| `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap |
+| `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
+| `show_easy = true` | Include fully proved groups. Defaults to false |
+| `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
+| `bound = 10000` | Maximum absolute coefficient in an angle certificate |
+| `rules = rules` | Directory of `.rules` files, relative to the working directory or absolute |
 
-The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and flags for reproducibility.
+Only `only` and `disable` may be repeated. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
+
+The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility.
 
 ## Reading the results
 
