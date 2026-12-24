@@ -122,7 +122,7 @@ cyclic(A, B, C, D) [two right angles] [symmetric] unused(M)  |  num_points(4) [p
 - `[proved]` identifies a group the prover resolved completely. By default these groups are hidden.
 - `bash(1)` estimates resistance to routine coordinate calculations.
 
-Generation tries [simpler definitions](#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
+Generation tries [simpler definitions](DEVELOPING.md/#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
 
 Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede isosceles trapezoids and right-angle groups. Higher bash scores then come first, with discovery order breaking remaining ties. Set `sort_by_bash_score = false` to omit the score from sorting.
 
