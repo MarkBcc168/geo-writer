@@ -214,11 +214,18 @@ int Scene::construct(const string& op) {
 }
 
 void Scene::generate() {
+    map<string, int> op_to_weight = {
+        {"line", 10},
+        {"intersect", 10},
+        {"circumcircle", 5},
+        {"line_circle", 5},
+        {"circle_circle", 5}
+    };
     vector<string> enabled;
     vector<double> weights;
     for (auto& [op,sig]:tools) if (!opt.disabled.contains(op)) {
         enabled.push_back(op);
-        weights.push_back(op=="line"?10:op=="circumcircle"?5:1);
+        weights.push_back(op_to_weight.contains(op) ? op_to_weight[op] : 1);
     }
     int target=ofType('P').size()+opt.points;
     if (enabled.empty()) {

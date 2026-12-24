@@ -42,6 +42,4 @@ parallelogram(B, orthocenter(A,B,C), C)
 parallelogram(B, antipode(A,circle(A,B,C)), C)
     -> orthocenter(A,B,C)
 
-#foot from orthocenter is the foot from vertex
-foot(orthocenter(A,B,C), line(B,C))
-    -> foot(A,line(B,C))
+
