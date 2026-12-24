@@ -39,7 +39,16 @@ void Prover::fact(string k,Ids v,int why) {
             if (i&4) rotate(w.begin(),w.begin()+2,w.end());
             match.put(k,w,why);
         }
-    } else if (k=="col" || k=="cyclic") {
+    } else if (k=="crossing") {
+        for (int mask=1;mask<8;mask++) {
+            auto w=v;
+            if (mask&1) swap(w[1],w[2]);
+            if (mask&2) swap(w[3],w[4]);
+            if (mask&4) rotate(w.begin()+1,w.begin()+3,w.end());
+            match.put(k,w,why);
+        }
+    } else if (k=="pedal") match.put(k,{a,b,d,c},why);
+    else if (k=="col" || k=="cyclic") {
         auto w=v;
         while (next_permutation(w.begin(),w.end())) match.put(k,w,why);
     } else if (k=="iso" || k=="mid" || k=="diameter")
@@ -48,7 +57,7 @@ void Prover::fact(string k,Ids v,int why) {
     else if (k=="bisector") match.put(k,{a,d,c,b},why);
     else if (k=="bisect") match.put(k,{c,b,a,d},why);
     else if (k=="mirror") match.put(k,{b,a,c},why);
-    else if (k=="incenter" || k=="orth") {
+    else if (k=="incenter" || k=="orth" || k=="circum") {
         auto w=v;
         sort(w.begin()+1,w.end());
         do match.put(k,w,why); while (next_permutation(w.begin()+1,w.end()));
@@ -121,6 +130,16 @@ void Prover::seed(int i) {
     int why=step(g.definition(i));
     auto put=[&](string kind,Ids args){fact(kind,args,why);};
     auto on=[&](int p,int l){put(g.obj[l].type=='L'?"on":"member",{p,l});};
+    // Index only explicit constructions. Expanding arbitrary collinear
+    // triples into every possible intersection makes large joins expensive.
+    if (k=="intersect" && g.obj[a].op=="line" && g.obj[b].op=="line") {
+        auto& u=g.obj[a].args;
+        auto& v=g.obj[b].args;
+        put("crossing",{i,u[0],u[1],v[0],v[1]});
+    }
+    if (k=="foot" && g.obj[b].op=="line")
+        put("pedal",{i,a,g.obj[b].args[0],g.obj[b].args[1]});
+    if (k=="circumcenter") put("circum",{i,a,b,c});
     if (k=="line") { on(a,i); on(b,i); }
     else if (k=="midpoint") put("mid",{i,a,b});
     else if (k=="reflect_point") put("mid",{b,a,i});

@@ -39,7 +39,8 @@ struct Options {
     uint64_t seed = 1;
     int trials = 1, points = 50, bound = 10000;
     bool proof = false, easy = false, symmetric = false, local = false;
-    bool showBash=true, sortBash=false;
+    bool showBash=true, sortBash=true;
+    double depthPenalty=3;
     int minimumBash=0;
     bool showEquivalents = false;
     string swap, rules = "rules";
@@ -65,6 +66,7 @@ struct Scene {
     int add(string op,Ids a,string name = {});
     void parse(istream&);
     void generate();
+    void simplify();
     void identifyTwins();
     Ids ofType(char type) const;
     Ids closure(Ids ids) const;

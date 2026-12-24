@@ -12,6 +12,7 @@ awk '
 /\[symmetric\]|\[asymmetric\]/ {
     asymmetric = /\[asymmetric\]/
     marked = /\[90 degrees\]|\[isosceles trapezoid\]|\[two right angles\]/
+    if ($0 !~ /unused\(/) $0 = ""
     sub(/^.*unused\(/, "")
     sub(/\).*/, "")
     count = length($0) ? split($0, points, ",") : 0
@@ -77,7 +78,7 @@ K=orthocenter(A,D,C)
 M=midpoint(H,B)
 N=midpoint(K,C)
 EOF
-grep -qx '1 theorem groups' "$tmp/affine"
+grep -qx '1 theorem group' "$tmp/affine"
 grep -Fq 'length(B, H) = length(C, K) [symmetric] unused(M, N)' "$tmp/affine"
 grep -Fq 'equivalent: length(B, M) = length(C, N)' "$tmp/affine"
 reject <<'EOF'
@@ -85,7 +86,8 @@ show_equivalents=maybe
 triangle(A,B,C)
 EOF
 
-# A proved base circle needs only three anchors, a line only two.
+# A proved base circle needs three anchors. Cleanup turns P into a point
+# reflection, so the midpoint rule now proves the whole line.
 ./geo-writer >"$tmp/incidence" <<EOF
 rules=$tmp/minimal
 points=0
@@ -96,11 +98,9 @@ M=midpoint(B,C)
 P=reflect_line(C,perpendicular_line(B,line(B,C)))
 X=intersect(line(A,M),circumcircle(A,B,C),A)
 EOF
-grep -qx '2 theorem groups' "$tmp/incidence"
+grep -qx '1 theorem group' "$tmp/incidence"
 grep -Fq 'cyclic(A, B, C, X) [symmetric] unused(D, P)' "$tmp/incidence"
 grep -Fq 'equivalent: cyclic(B, C, D, X)' "$tmp/incidence"
-grep -Fq 'collinear(B, C, P) [asymmetric] unused(A, D, M, X)' "$tmp/incidence"
-grep -Fq 'equivalent: collinear(C, M, P)' "$tmp/incidence"
 
 # A projection on AB, an original orthocenter and affine operations.
 cat >"$tmp/bash" <<'GEO'
@@ -127,3 +127,38 @@ grep -q 'bash(16)$' "$tmp/compact"
 for bad in 'minimum_bash_score=-1' 'show_bash_score=no' 'sort_by_bash_score=1'; do
     printf '%s\n' "$bad" 'triangle(A,B,C)' | reject
 done
+
+# A helpful circle may be absent, already named, or defined after D.
+for where in before after absent; do
+    {
+        echo points=0
+        echo show_easy=true
+        echo 'triangle(A,B,C)'
+        echo 'M=midpoint(A,B)'
+        if [ "$where" = before ]; then echo 'k=circumcircle(A,B,C)'; fi
+        echo 'D=intersect(perpendicular_line(B,line(M,B)),perpendicular_line(C,line(A,C)))'
+        if [ "$where" = after ]; then echo 'k=circumcircle(A,B,C)'; fi
+    } | ./geo-writer >"$tmp/clean"
+    grep -Eq '^D = antipode\([^,]+, A\)' "$tmp/clean"
+    if [ "$where" != absent ]; then grep -Fxq 'D = antipode(k, A)' "$tmp/clean"; fi
+    grep -Eq '^cyclic\(A, B, C, D\).*unused\(M\)  [|]  num_points\(4\)' "$tmp/clean"
+    if grep -Eq 'perpendicular_line|unused\(\)' "$tmp/clean"; then exit 1; fi
+done
+{ echo sort_by_bash_score=false; cat "$tmp/bash"; } | ./geo-writer >"$tmp/unsorted"
+cmp "$tmp/default" "$tmp/sorted"
+if grep -Fq 'unused()' "$tmp/default"; then exit 1; fi
+
+# Even with the diameter rule disabled, promote the circle over its angles.
+./geo-writer >"$tmp/quad" <<GEO
+points=0
+rules=$tmp/minimal
+show_equivalents=true
+triangle(A,B,C)
+D=antipode(A,circle(A,B,C))
+GEO
+grep -q '^cyclic(A, B, C, D)' "$tmp/quad"
+grep -q '^  equivalent: angle(' "$tmp/quad"
+if grep -q '^  equivalent: cyclic(' "$tmp/quad"; then exit 1; fi
+# Default sort is descending even if score display is disabled.
+{ echo show_bash_score=false; cat "$tmp/bash"; } | ./geo-writer >"$tmp/hidden"
+sed 's/  bash([0-9]*)$//' "$tmp/default" | cmp "$tmp/hidden" -

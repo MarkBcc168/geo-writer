@@ -86,6 +86,7 @@ int Scene::add(string op,Ids a,string name) {
         if (types()=="LCP") op="line_circle";
         if (types()=="CCP") op="circle_circle";
     }
+    if (op=="circle" && types()=="PPP") op="circumcircle";
     if (op=="antipode" && types()=="PC") swap(a[0],a[1]);
     if (!tools.contains(op) || tools.at(op).substr(1)!=types())
         throw runtime_error("unknown construction or wrong arguments: "+op);

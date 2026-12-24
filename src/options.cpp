@@ -35,6 +35,13 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     else if (key=="seed") opt.seed=number<uint64_t>(value,0,UINT64_MAX);
     else if (key=="trials") opt.trials=number(value,1,1000000);
     else if (key=="points") opt.points=number(value,0,10000);
+    else if (key=="depth_penalty") {
+        size_t end=0;
+        double c=stod(value,&end);
+        if (end!=value.size() || !isfinite(c) || c<=0)
+            throw runtime_error("depth_penalty must be finite and positive");
+        opt.depthPenalty=c;
+    }
     else if (key=="bound") opt.bound=number(value,1,prime/2-1);
     else if (key=="rules") opt.rules=value;
     else if (key=="symmetry") opt.swap=value;

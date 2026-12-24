@@ -1,0 +1,131 @@
+#include "scene.hpp"
+
+namespace geo {
+// Run after sampling, so changing a description cannot bias future draws.
+// Keep the five evaluated shapes and point identities. A replacement must
+// decrease depth, so every edge continues to point to a shallower object.
+void Scene::simplify() {
+    const int count=obj.size();
+    auto points=ofType('P');
+    auto lines=ofType('L');
+    multimap<double,int> lookup;
+    for (int i:points) lookup.emplace(p(i).real(),i);
+
+    // The base has at most four points. Try all ordered triples without
+    // duplicating the geometry formulas or retaining any new points.
+    for (int a=0;a<roots;a++) for (int b=0;b<roots;b++) if (a!=b)
+        for (int c=0;c<roots;c++) if (c!=a && c!=b) {
+            for (auto op:{"circumcenter","orthocenter","incenter","excenter",
+                          "parallelogram","trapezoid"}) {
+                try {
+                    int i=add(op,{a,b,c});
+                    if (i==count) obj.pop_back();
+                    else if (obj[i].depth>1) {
+                        obj[i].op=op;
+                        obj[i].args={a,b,c};
+                        obj[i].depth=1;
+                    }
+                } catch (Invalid&) {}
+            }
+        }
+
+    set<int> inputHelpers;
+    // Complete a pair of right angles even if its circumcircle was never
+    // sampled. Only add a helper when the diameter is actually present.
+    for (int i:points) {
+        if (obj[i].op!="intersect" || obj[i].depth<=2) continue;
+        auto args=obj[i].args;
+        if (obj[args[0]].op!="perpendicular_line" ||
+            obj[args[1]].op!="perpendicular_line") continue;
+        int b=obj[args[0]].args[0],c=obj[args[1]].args[0];
+        if (b==c || b==i || c==i) continue;
+        for (int a:points) {
+            if (a==b || a==c || a==i || (i<initial && a>=initial)) continue;
+            if (2+max({obj[a].depth,obj[b].depth,obj[c].depth})>=obj[i].depth) continue;
+            if (!close(abs(p(i)+p(a)-2.*p(b))-abs(p(a)-p(i))) ||
+                !close(abs(p(i)+p(a)-2.*p(c))-abs(p(a)-p(i)))) continue;
+            try {
+                int k=add("circumcircle",{a,b,c});
+                // An identical circle may have been sampled in this trial.
+                // Give it the same input-only definition across trials.
+                if (i<initial && k>=initial && inputHelpers.insert(k).second) {
+                    obj[k].op="circumcircle";
+                    obj[k].args={a,b,c};
+                    obj[k].depth=1+max({obj[a].depth,obj[b].depth,obj[c].depth});
+                }
+            } catch (Invalid&) {}
+        }
+    }
+    auto circles=ofType('C');
+    // Keep input definitions independent of the random part of a trial.
+    auto eligible=[&](int j) {
+        return j<initial || inputHelpers.contains(j);
+    };
+    auto propose=[&](const char* op,int a,int b,auto value) {
+        int depth=1+max(obj[a].depth,obj[b].depth);
+        auto z=value(0);
+        if (!isfinite(z.real())) return;
+        for (auto it=lookup.lower_bound(z.real()-eps);
+             it!=lookup.end() && it->first<=z.real()+eps;++it) {
+            int i=it->second;
+            if (depth>=obj[i].depth || (i<initial && (!eligible(a) || !eligible(b)))) continue;
+            bool same=true;
+            for (int s=0;s<samples;s++) if (!close(abs(value(s)-p(i,s)))) {
+                same=false;
+                break;
+            }
+            if (!same) continue;
+            obj[i].op=op;
+            obj[i].args={a,b};
+            obj[i].depth=depth;
+        }
+    };
+    for (int pass=0;pass<2;pass++) {
+        for (int a:points) {
+            for (int k:circles) if (on(a,k))
+                propose("antipode",k,a,[&](int s){return 2.*p(k,s)-p(a,s);});
+            for (int b:points) if (a!=b) {
+                if (a<b) propose("midpoint",a,b,[&](int s){return (p(a,s)+p(b,s))*.5;});
+                propose("reflect_point",a,b,[&](int s){return 2.*p(b,s)-p(a,s);});
+            }
+            for (int l:lines) {
+                auto foot=[&](int s){return obj[l].value[s].project(p(a,s));};
+                propose("foot",a,l,foot);
+                propose("reflect_line",a,l,[&](int s){return 2.*foot(s)-p(a,s);});
+            }
+        }
+        // A shorter parent can shorten all its descendants as well.
+        Ids order(obj.size());
+        iota(order.begin(),order.end(),0);
+        ranges::sort(order,{},[&](int i){return obj[i].depth;});
+        for (int i:order) if (i>=roots) {
+            int depth=0;
+            for (int j:obj[i].args) depth=max(depth,obj[j].depth);
+            obj[i].depth=depth+1;
+        }
+    }
+
+    // A better definition may reference a later object. Restore topological
+    // order, including any new circle, before closure and report generation.
+    Ids order,remap(obj.size(),-1);
+    auto visit=[&](auto&& self,int i)->void {
+        if (remap[i]>=0) return;
+        for (int j:obj[i].args) self(self,j);
+        remap[i]=order.size();
+        order.push_back(i);
+    };
+    for (int i=0;i<initial;i++) visit(visit,i);
+    initial=order.size();
+    for (int i=0;i<count;i++) visit(visit,i);
+    vector<Object> sorted;
+    for (int i:order) {
+        auto& o=obj[i];
+        for (int& j:o.args) j=remap[j];
+        if (o.twin>=0) o.twin=remap[o.twin];
+        sorted.push_back(move(o));
+    }
+    obj=move(sorted);
+    for (auto& [_,i]:names) i=remap[i];
+    for (auto& goal:goals) for (int& i:goal.ids) i=remap[i];
+}
+} // namespace geo

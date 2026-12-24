@@ -7,6 +7,7 @@ static const map<string,int> predicates={
     {"iso",3},{"mid",3},{"col",3},{"right",3},{"perp",4},{"parallel",4},
     {"eq",4},{"cyclic",4},{"on",2},{"member",2},{"center",2},{"mirror",3},
     {"tangent",3},{"bisect",4},{"bisector",4},{"foot",3},{"incenter",4},{"orth",4},{"turn",5},{"indirect",5},
+    {"crossing",5},{"pedal",4},{"circum",4},
     {"diameter",3},{"contact",2}
 };
 Rules readRules(const string& folder) {

@@ -1,7 +1,7 @@
 sed -n '/^triangle(/,$p' examples/triangle.geo >"$tmp/base"
 { echo 'points = 0'; echo 'show_easy = true'; echo 'scope = used'; cat "$tmp/base"; } |
     ./geo-writer >"$tmp/out"
-grep -Fq 'collinear(A, C, E) [asymmetric] unused(B, F) [proved]' "$tmp/out"
+grep -Fq 'collinear(A, C, E) [asymmetric] unused(B, F)  |  num_points(5) [proved]' "$tmp/out"
 { echo 'points = 0'; cat "$tmp/base"; } | ./geo-writer | grep -q '^0 theorem groups'
 cat >"$tmp/run.geo" <<'EOF'
 # Repeated runs
@@ -20,7 +20,7 @@ grep -Fxq 'Trial 1/2 (seed 31)' "$tmp/progress"
 grep -Fxq 'Trial 2/2 (seed 32)' "$tmp/progress"
 ./geo-writer <"$tmp/run.geo" >"$tmp/b"
 cmp "$tmp/a" "$tmp/b"
-test "$(grep -c 'theorem groups$' "$tmp/a")" = 1
+test "$(grep -Ec 'theorem groups?$' "$tmp/a")" = 1
 if grep -q '^Trial ' "$tmp/a"; then exit 1; fi
 grep -q '\[symmetric\]' "$tmp/a"
 if grep -q '\[asymmetric\]' "$tmp/a"; then exit 1; fi
@@ -99,3 +99,14 @@ triangle(A,B,C)
 X = line(A,Z)
 EOF
 grep -q 'line 4:' "$tmp/out"
+
+# Depth settings apply to random selection, independently of proof scoring.
+for bad in 0 -1 nan inf 2x; do
+    printf 'depth_penalty=%s\ntriangle(A,B,C)\n' "$bad" | reject
+done
+for c in 1 2 2.5 3; do
+    printf 'depth_penalty=%s\nonly=midpoint\npoints=6\nshow_easy=true\ntriangle(A,B,C)\n' "$c" |
+        ./geo-writer >"$tmp/c$c"
+done
+printf 'only=midpoint\npoints=6\nshow_easy=true\ntriangle(A,B,C)\n' |
+    ./geo-writer | cmp "$tmp/c3" -

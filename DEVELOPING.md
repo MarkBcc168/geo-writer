@@ -1,0 +1,129 @@
+# Developing geo-writer
+
+## Design and scope
+
+Geo-writer samples configurations to help Olympiad authors find interesting problems. The typical workload is 50–100 extra points per trial. The design favors diverse random trials over exhaustive enumeration such as [GeoGen](https://github.com/PatrikBak/GeoGen). See [the user guide](README.md) for the input grammar, complete construction and setting tables, examples and report markers.
+
+Keep the program lightweight and C++20 compatible. Proof search filters routine claims by alternating directed angles, affine vectors, orthogonal projections and editable geometry rules until no new information appears. It introduces no auxiliary points. General polynomial elimination, trigonometry, inversion and unrestricted projective searches are outside this design. Proof traces retain the premises of each step. Numerical sampling and field arithmetic make the system heuristic.
+
+## Pipeline
+
+1. `src/options.cpp` reads settings before the construction and preserves input line numbers. `src/scene.cpp` parses nested expressions and evaluates a triangle, triangle with a side point, cyclic quadrilateral or general quadrilateral across five samples. Keep symmetry swaps involutive. The source of truth for types is the output-first signature table. Intersections involving circles require a known common point. Reject degenerate samples and intern coincident objects before forming angles.
+2. In generation mode draw operands with relative weights $c^{-d}$, default $c=3$. Normalize by the largest weight in the eligible pool to avoid underflow of all weights. Use the stored construction depth during sampling. Each trial has an independent seed. Proof mode skips extension and cleanup.
+3. `src/simplify.cpp` tries base-triangle centers and fourth vertices, then two passes over midpoint, reflection, projection and antipode alternatives. A pair of perpendiculars can supply a missing circumcircle. Look up plausible targets on the first sample, then require agreement on all five. Replace only at strictly smaller depth. Topologically reorder the result and remap references, twins and names. Keep the initial prefix independent of generated points so trial catalogs agree.
+4. Detect candidates, run the prover on the full configuration or the requested dependency closures, then reduce groups by proved relations. Reuse collinear arms, aggregate whole circles and lines, and group parallel families with their perpendicular partners. Keep one term per proved class and enough anchors to recover proved incidences. Fully proved groups remain optional. Representative selection examines up to 512 combinations before using a greedy fallback. Prefer eligible cyclic fours, respecting symmetric-only filtering. Compute point counts and unused labels from the selected dependencies. Intern definitions across trials and emit only those needed for displayed results.
+
+## Code map
+
+- `src/geometry.cpp` defines tool signatures and coordinate formulas. Add a signature and evaluator here, construction premises in `src/facts.cpp`, and specialized operand selection in `src/scene.cpp` if needed.
+- `src/detect.cpp` hashes segments, directions, triples of points defining circles and directed angles. The expected enumeration cost and worst-case storage for ordinary configurations are cubic in the point count. First-sample hash collisions trigger comparisons on up to five samples. Dense degeneracies and hash collisions can cost more. Proof search and reporting have separate costs.
+- `src/linear.hpp` implements sparse elimination over the prime field of order 1,000,000,007. Angle queries require small signed coefficients on the original equations and an even residual multiple of 90 degrees. Euclidean elimination keeps direction pivots integral so a stronger relation can replace a doubled one. This rejects ordinary illicit halving but can miss valid proofs. Affine equations have no coefficient limit.
+- `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and the two components together can prove vector relations, equal lengths and scaled reflections.
+- `src/bisectors.cpp` compares known bisectors. It checks the parent equations first and uses five samples to distinguish the two possible branches. `src/congruence.cpp` checks corresponding angles and equal sides for ASA and SAS.
+- `src/prover.cpp`, `src/scan.cpp` and `src/facts.cpp` alternate deductions to a fixed point without adding auxiliary points. Read [the rule guide](#writing-inference-rules) to extend the inference corpus.
+- `src/equivalence.cpp` hashes reduced direction equations across angle, direction, collinear and cyclic statements. It accounts for sign and right-angle parity and checks the original equations against the coefficient bound before merging. For lengths it compares affine displacements up to endpoint reversal and one common scale. Matching is conservative. Different proof scopes, different bases for large systems, or equivalences requiring extra inference rules can leave separate statements.
+- `src/report.cpp` groups proof results and computes the author-facing labels. Add new markers in `special`.
+
+For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make test`. This checks derived angle and vector rows, line incidence and equal lengths against sample coordinates. Build normally again after `make clean`.
+
+### Test and benchmark commands
+
+| Command | Coverage |
+| --- | --- |
+| `make test` | Linear algebra, proof traces, antipodes, generation, ordering and representative selection |
+| `make stress` | 240 small seeded configurations. See [counts and remaining examples](tests/stress.md) |
+| `make benchmark` | One complete generation run per size with seed 1 and 100, 150 or 200 additional points on a generic triangle |
+
+The last two commands require Python 3. Benchmark times include detection, proof search and report generation. Compare builds on the same machine with the same compiler, enabled tools and rules. For a fixed scene, the prover reuses numerical right-angle candidates and skips unchanged projection frames. It uses finite-field evaluations to reject incompatible projected components early. Every surviving match still needs a proof using the full equations.
+
+## Bash resistance
+
+For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.
+
+The score is `2G + 2D + N + H + 3R + V`.
+
+- **G** sums the depths of every point occurrence in the conclusion, including repeats.
+- **D** is the maximum depth and **N** counts nonlinear operations after discounts.
+- **H** counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles and angle bisectors. **R** is 1 if any of the latter four types occur and 0 otherwise.
+- **V** is 2 for angle groups, 1 for equal lengths and 0 otherwise.
+
+Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.
+
+
+## Rule coverage and performance
+
+The rule files are the executable inventory. Check both implications and converse hypotheses when extending them. Numerical checks can select a valid branch of a proved disjunction.
+
+| File | Main deductions |
+| --- | --- |
+| `affine.rules` | Midpoint incidence and equality, midlines, hypotenuse and isosceles projections, parallelogram diagonals and side vectors, trapezoid projections and equal legs, orthocenter altitudes, reflections and Euler relation |
+| `angles.rules` | Isosceles base angles and axes, incenter and excenter directions, internal and external bisectors, reflection distance and direction, spiral and indirect similarities |
+| `circles.rules` | Membership, radii and their completion, chord bisectors, central angles, diameters, tangents and alternate segments |
+| `configurations.rules` | Newton–Gauss, Brocard, Pascal on a circle, Pappus, Simson and its converse, two nine-point circle cases |
+
+A point reflection supplies a midpoint. The affine basis and projection engine also handle projections of midpoints. Equal-length classes are transitive. Circle and angle queries use directed lines modulo 180 degrees. For branch-dependent rules such as equal legs with parallel bases, retain both the parallelogram and cyclic possibilities until a sample distinguishes them.
+
+The larger configurations start from explicit construction facts. The matcher indexes every argument position and chooses a small candidate list for each next premise. Avoid generating every possible crossing from collinear triples. On a dense line this would expose many interchangeable descriptions. The restricted rules deliberately miss intersections or feet known only indirectly. No rule searches all hexagons.
+
+### Named configuration references
+
+- [Newton–Gauss](https://www.cut-the-knot.org/Curriculum/Geometry/Quadri.shtml) uses the three existing diagonal midpoints of a complete quadrilateral. [Brocard](https://mathwo.github.io/assets/files/Proof_of_Brocards_Theorem_Shounak_Kar.pdf) relates the three diagonal intersections to the circumcenter.
+- [Pascal](https://mathworld.wolfram.com/PascalsTheorem.html) uses three crossings and three cyclic facts sharing the same noncollinear triple. [Pappus](https://mathworld.wolfram.com/PappussHexagonTheorem.html) instead checks two alternating collinear triples.
+- [Simson](https://mathworld.wolfram.com/SimsonLine.html) uses three explicit pedal feet. The [nine-point circle](https://mathworld.wolfram.com/FeuerbachsTheorem.html) rules use three feet and a side midpoint or three side midpoints and a foot.
+
+## Writing inference rules
+
+The program reads every `.rules` file in the configured rules directory in filename order at startup. Save a change and rerun the executable. Each nonempty line gives a name, one or more premise pairs, an arrow, and one conclusion. Text after `#` is ignored.
+
+```text
+midpoint.midline mid MAB mid NAC -> parallel MNBC
+isosceles.base iso XAB -> ang XA XB -AB -AB
+parallelogram.sides parallel ABCD parallel ADBC -> vec A C -B -D
+trapezoid.projection cyclic ABCD parallel ABCD -> proj AB A B -C -D
+```
+
+Use one uppercase letter per object. Letters are local to a rule. Repeated letters match the same object, different letters match distinct objects, and all conclusion variables must appear in the premises. To emit several conclusions, write several lines. Put premises sharing variables next to each other to reduce the number of joins.
+
+### Facts
+
+| Predicate and argument order | Meaning |
+| --- | --- |
+| `crossing XABCD` | X explicitly constructed as AB intersect CD |
+| `pedal XPAB` | X explicitly constructed as the foot of P on AB |
+| `circum OABC` | O explicitly constructed as circumcenter of ABC |
+| `mid MAB`, `col ABC`, `iso XAB` | M is the midpoint of AB, A B C collinear, XA = XB |
+| `right ABC`, `bisect ABCD` | ABC is right, or BD bisects ABC internally or externally |
+| `parallel ABCD`, `perp ABCD`, `eq ABCD` | AB and CD are distinct parallel lines, perpendicular lines, or equal segments |
+| `cyclic ABCD` | A B C D on one circle |
+| `on AL`, `member AJ`, `center OJ` | A on line L, A on circle J, O the center of J |
+| `mirror XYL` | X and Y exchanged by reflection in L |
+| `diameter JAB`, `contact LJ`, `tangent LJA` | AB a diameter of J, L tangent to J, L tangent to J at A |
+| `incenter IABC`, `orth HABC` | I an incenter or excenter of ABC, H the orthocenter |
+| `bisector LABC`, `foot FAL` | L is an internal or external bisector at B of ABC, F the projection of A onto L |
+| `indirect XABCD` | Triangles XAB and XCD are similar with opposite orientations |
+| `turn XABCD` | Directed angle XAB equals XCD |
+
+Both `k = diameter(A,D)` and `D = antipode(k,A)` supply the fact `diameter kAD` and membership of both endpoints. The rule `circle.diameter` gives `right AXD` for every other known member X. When the center O is available, `circle.diameter_center` also gives `mid OAD`.
+
+The matcher registers equivalent orders for undirected pairs, collinear and cyclic sets, triangle vertices of centers, base endpoints, and right-angle endpoints. A direction shared by coincident lines is handled by the angle system. The `parallel` predicate excludes coincident lines to keep the parallelogram converse valid.
+
+Some facts are exposed selectively to limit work. For example, the angle scan looks for shared-endpoint turns that can participate in spiral similarity and bisectors relevant to isosceles triangles. A predicate may be mathematically true without ever being materialized for a join.
+
+### Linear conclusions
+
+All terms are added and the sum is set to zero. A leading minus subtracts a term. Repeat a term for an integer multiple.
+
+- `ang XA XB -AB -AB` means the sum of the two line directions equals twice the direction of AB modulo 180 degrees. One letter denotes a line object, two letters denote the line through two points. The constant `90` denotes a right angle.
+- `vec A C -B -D` gives the vector relation A + C = B + D.
+- `proj AB A B -C -D` projects A + B − C − D along the direction AB. The first argument can also be a line object.
+
+### Alternative outcomes and validation
+
+When geometry gives a finite set of outcomes, prefix a conclusion with `?` to select the branch numerically over all five samples. Supported predicates are `?col`, `?cyclic`, `?eq`, `?parallel` and `?perp`. For example, a common pair of angle bisectors may be coincident or perpendicular.
+
+```text
+bisectors.same bisect BACI bisect BACJ -> ?col AIJ
+bisectors.opposite bisect BACI bisect BACJ -> ?perp AIAJ
+```
+
+Treat rules as trusted mathematical input. The parser checks syntax and bindings, but cannot establish logical validity. Check object types, nondegeneracy and converse hypotheses yourself. A numerical guard alone is insufficient justification for a new inference. Use `make clean && make CPPFLAGS=-DGEO_CHECK` and a small proof input to check new rules. Rule names appear in proof traces.

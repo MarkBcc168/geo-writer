@@ -1,6 +1,6 @@
 # geo-writer
 
-An experimental Olympiad geometry problem generator in C++20. Start with a short construction, add random points, and look for coincidences that survive a routine proof search. The original design is in [prompt.md](prompt.md).
+An experimental Olympiad geometry problem generator in C++20. Start with a short construction, add random points, and look for coincidences that survive a routine proof search. See the [developer guide](DEVELOPING.md) for algorithms, rule syntax and tests.
 
 ## Quick start
 
@@ -8,7 +8,6 @@ Use a C++20 compiler and GNU Make. Run from the repository root so the executabl
 
 ```sh
 make -j4
-make test
 ./geo-writer examples/triangle.geo
 ./geo-writer examples/proof.geo
 ```
@@ -35,7 +34,7 @@ Generation ignores the goals. Proof mode runs once on the supplied construction 
 
 ## Construction language
 
-Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadrilateral(A,B,C,D)` or `quadrilateral(A,B,C,D)`. The four-argument form of `triangle` also puts D on BC. Names are case sensitive. Equivalent objects share their first definition and names such as `_7` identify intermediate objects.
+Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadrilateral(A,B,C,D)` or `quadrilateral(A,B,C,D)`. The four-argument form of `triangle` also puts D on BC. Names are case sensitive. Equivalent objects share one identity and names such as `_7` identify intermediate objects.
 
 | Expression | Meaning |
 | --- | --- |
@@ -45,7 +44,7 @@ Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadri
 | `reflect_line(A,l)`, `reflect_point(A,M)`, `foot(A,l)` | Mirror image, point reflection, orthogonal projection |
 | `parallelogram(A,B,C)`, `trapezoid(A,B,C)` | Fourth vertex D of ABCD. For the isosceles trapezoid AB is parallel to CD |
 | `circumcenter(A,B,C)`, `orthocenter(A,B,C)`, `incenter(A,B,C)`, `excenter(A,B,C)` | Triangle centers. The excenter is opposite A |
-| `circumcircle(A,B,C)`, `incircle(A,B,C)` | Circumcircle or incircle |
+| `circumcircle(A,B,C)` (also `circle(A,B,C)`), `incircle(A,B,C)` | Circumcircle or incircle |
 | `diameter(A,B)`, `circle(O,A)` | Circle on diameter AB or centered at O through A |
 | `antipode(k,A)` | Point diametrically opposite A on circle k. A must lie on k. The reversed argument order also works |
 | `tangent(k,A)` | Tangent at a known point A on circle k |
@@ -86,6 +85,7 @@ Run settings are read from the file or standard input. The informational command
 | `mode = generate` or `mode = proof` | Generate by default |
 | `seed = 1` | First seed. Trial i uses seed + i − 1 |
 | `trials = 1` | Number of generation trials |
+| `depth_penalty = 3` | Relative weight of a depth-d operand is $c^{-d}$ for positive finite $c$. Use 1 for uniform draws or 2 for the previous weighting |
 | `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
 | `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
@@ -95,7 +95,7 @@ Run settings are read from the file or standard input. The informational command
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |
 | `minimum_bash_score = 0` | Keep groups scoring at least this nonnegative integer |
-| `sort_by_bash_score = false` | When enabled, rank higher scores first after symmetry, unused count and special markers |
+| `sort_by_bash_score = true` | When enabled, rank higher scores first after symmetry, unused count and special markers |
 | `show_easy = true` | Include fully proved groups. Defaults to false |
 | `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
 | `bound = 10000` | Maximum absolute coefficient in an angle certificate |
@@ -103,13 +103,26 @@ Run settings are read from the file or standard input. The informational command
 
 You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
 
-The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Antipode is enabled by default. Use `disable = antipode` to replay seeds from the previous tool set.
+The sampler chooses an enabled tool and draws its operands by construction depth. Base points have depth zero. Each construction adds one to the greatest depth of its inputs. At the default setting, an individual depth-2 object has one ninth the weight of a base vertex. Values below 1 favor deeper objects. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Changing the penalty changes which constructions a seed produces. A stronger penalty can create denser configurations and slower proof searches.
 
 Disabling parallelism leaves separate perpendicular pairs. Disabling perpendicularity leaves the two parallel families separate. The prover still uses internal line and distance relations even when hidden. Disabling `angle` or `cyclic` skips the corresponding cubic search, so some similarity or cyclic deductions can be lost during generation. Explicit proof mode always retains all searches.
 
 ## Reading the results
 
-Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede isosceles trapezoids and right-angle groups. Ties retain discovery order.
+A report starts with the definitions used in the selected statements, followed by the combined theorem groups. For example, with `show_easy = true` a line might read
+
+```text
+cyclic(A, B, C, D) [two right angles] [symmetric] unused(M)  |  num_points(4) [proved]  bash(1)
+```
+
+- `unused(M)` identifies an initial point the problem can omit. This label disappears when every initial point is used.
+- `num_points(4)` counts the distinct points in the primary statement and all their construction ancestors. Lines and circles contribute their defining points. Shared points count once. The semantic unused-point heuristic can flag a vertex still present in these definitions.
+- `[proved]` identifies a group the prover resolved completely. By default these groups are hidden.
+- `bash(1)` estimates resistance to routine coordinate calculations.
+
+Generation tries shallower definitions before assessing theorems. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
+
+Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede isosceles trapezoids and right-angle groups. Higher bash scores then come first, with discovery order breaking remaining ties. Set `sort_by_bash_score = false` to omit the score from sorting.
 
 All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
 
@@ -134,48 +147,14 @@ minimum_bash_score = 10
 sort_by_bash_score = true
 ```
 
-The generator takes the minimum over the formulations considered for a family in a trial, including hidden equivalents, and over candidate horizontal axes. It tries the three original triangle sides or all six vertex pairs of a quadrilateral. In `triangle_side` the fourth point is also on BC. The existing search limit for equivalent statements still applies. For a fully proved group shown with `show_easy`, the score describes the full group. Proof mode is unchanged.
-
-For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.
-
-The score is `2G + 2D + N + H + 3R + V`.
-
-- **G** sums the depths of every point occurrence in the conclusion, including repeats.
-- **D** is the maximum depth and **N** counts nonlinear operations after discounts.
-- **H** counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles and angle bisectors. **R** is 1 if any of the latter four types occur and 0 otherwise.
-- **V** is 2 for angle groups, 1 for equal lengths and 0 otherwise.
-
-Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.
+The generator takes the minimum over the formulations considered for a family in a trial, including hidden equivalents, and over candidate horizontal axes. It tries the three original triangle sides or all six vertex pairs of a quadrilateral. In `triangle_side` the fourth point is also on BC. See the [scoring formula](DEVELOPING.md#bash-resistance) for details. For a fully proved group shown with `show_easy`, the score describes the full group. Proof mode is unchanged.
 
 ### Choosing a statement
 
 The report keeps one term from each class already proved equal or parallel up to a right angle. For collinear and cyclic groups, it can drop a point when a proved subline or subcircle retains enough anchors to recover it. Fully proved groups are visible in their original form only with `show_easy = true`.
 
-Equivalent claims within one trial and proof scope share a representative. The search prefers symmetry, then fewer required initial points, fewer distinct construction steps and lower maximum depth. It counts shared dependencies once. A symmetric statement may need a pair of terms exchanged by the swap. The search tries up to 512 combinations and uses a greedy fallback for larger products.
+Equivalent claims within one trial and proof scope share a representative. A cyclic quadrilateral is preferred whenever one is eligible. The remaining preferences are symmetry, fewer required initial points, fewer distinct construction steps and lower maximum depth. It counts shared dependencies once. A symmetric statement may need a pair of terms exchanged by the swap. The search may miss alternatives in large groups.
 
 For example, if the prover already knows that EF is perpendicular to AM, the same new claim can appear as XY parallel to EF or XY perpendicular to AM. When AM needs fewer inputs, the second formulation can mark E and F unused. Set `show_equivalents = true` to also see the other formulations and their definitions. The unused list always describes the primary statement. Alternatives may be asymmetric even for a symmetric primary.
 
 The symmetry label compares the selected statement under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
-
-## Development
-
-- `src/geometry.cpp` defines tool signatures and coordinate formulas. Add a signature and evaluator here, construction premises in `src/facts.cpp`, and specialized operand selection in `src/scene.cpp` if needed.
-- `src/detect.cpp` hashes segments, directions, triples of points defining circles and directed angles. The expected enumeration cost and worst-case storage for ordinary configurations are cubic in the point count. First-sample hash collisions trigger comparisons on up to five samples. Dense degeneracies and hash collisions can cost more. Proof search and reporting have separate costs.
-- `src/linear.hpp` implements sparse elimination over the prime field of order 1,000,000,007. Angle queries require small signed coefficients on the original equations and an even residual multiple of 90 degrees. Euclidean elimination keeps direction pivots integral so a stronger relation can replace a doubled one. This rejects ordinary illicit halving but can miss valid proofs. Affine equations have no coefficient limit.
-- `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and the two components together can prove vector relations, equal lengths and scaled reflections.
-- `src/bisectors.cpp` compares known bisectors. It checks the parent equations first and uses five samples to distinguish the two possible branches. `src/congruence.cpp` checks corresponding angles and equal sides for ASA and SAS.
-- `src/prover.cpp`, `src/scan.cpp` and `src/facts.cpp` alternate deductions to a fixed point without adding auxiliary points. Read [the rule guide](rules/README.md) to extend the inference corpus.
-- `src/equivalence.cpp` hashes reduced direction equations across angle, direction, collinear and cyclic statements. It accounts for sign and right-angle parity and checks the original equations against the coefficient bound before merging. For lengths it compares affine displacements up to endpoint reversal and one common scale. Matching is conservative. Different proof scopes, different bases for large systems, or equivalences requiring extra inference rules can leave separate statements.
-- `src/report.cpp` groups proof results and computes the author-facing labels. Add new markers in `special`.
-
-For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make test`. This checks derived angle and vector rows, line incidence and equal lengths against sample coordinates. Build normally again after `make clean`.
-
-### Test and benchmark commands
-
-| Command | Coverage |
-| --- | --- |
-| `make test` | Linear algebra, proof traces, antipodes, generation, ordering and representative selection |
-| `make stress` | 240 small seeded configurations. See [counts and remaining examples](tests/stress.md) |
-| `make benchmark` | One complete generation run per size with seed 1 and 100, 150 or 200 additional points on a generic triangle |
-
-The last two commands require Python 3. Benchmark times include detection, proof search and report generation. Compare builds on the same machine with the same compiler, enabled tools and rules. For a fixed scene, the prover reuses numerical right-angle candidates and skips unchanged projection frames. It uses finite-field evaluations to reject incompatible projected components early. Every surviving match still needs a proof using the full equations.
