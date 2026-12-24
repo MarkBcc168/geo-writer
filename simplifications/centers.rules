@@ -1,0 +1,15 @@
+# A triangle center in place of an intersection of defining lines.
+intersect(perp_bisector(A,B), perp_bisector(A,C))
+    -> circumcenter(A,B,C)
+intersect(perpendicular_line(A,line(B,C)), perpendicular_line(B,line(A,C)))
+    -> orthocenter(A,B,C)
+intersect(angle_bisector(A,B,C), angle_bisector(B,A,C))
+    -> incenter(A,B,C)
+intersect(external_bisector(A,B,C), external_bisector(A,C,B))
+    -> excenter(A,B,C)
+intersect(angle_bisector(B,A,C), external_bisector(A,B,C))
+    -> excenter(A,B,C)
+
+# Keep the circle when it is already present, or construct it on demand.
+intersect(perpendicular_line(B,line(A,B)), perpendicular_line(C,line(A,C)))
+    -> antipode(circumcircle(A,B,C),A)

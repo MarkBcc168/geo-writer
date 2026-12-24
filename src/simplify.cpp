@@ -1,13 +1,12 @@
-#include "scene.hpp"
+#include "rewrite.hpp"
 
 namespace geo {
 // Run after sampling, so changing a description cannot bias future draws.
-// Keep the five evaluated shapes and point identities. A replacement must
-// decrease depth, so every edge continues to point to a shallower object.
-void Scene::simplify() {
+// A parent must always have strictly smaller depth, including on ties.
+void Scene::rewriteDefinitions(const Rewrites& rules) {
     const int count=obj.size();
     auto points=ofType('P');
-    auto lines=ofType('L');
+    bool changed=false;
     multimap<double,int> lookup;
     for (int i:points) lookup.emplace(p(i).real(),i);
 
@@ -56,7 +55,7 @@ void Scene::simplify() {
             } catch (Invalid&) {}
         }
     }
-    auto circles=ofType('C');
+
     // Keep input definitions independent of the random part of a trial.
     auto eligible=[&](int j) {
         return j<initial || inputHelpers.contains(j);
@@ -68,19 +67,21 @@ void Scene::simplify() {
         for (auto it=lookup.lower_bound(z.real()-eps);
              it!=lookup.end() && it->first<=z.real()+eps;++it) {
             int i=it->second;
-            if (depth>=obj[i].depth || (i<initial && (!eligible(a) || !eligible(b)))) continue;
+            if (depth>obj[i].depth || (i<initial && (!eligible(a) || !eligible(b)))) continue;
             bool same=true;
             for (int s=0;s<samples;s++) if (!close(abs(value(s)-p(i,s)))) {
                 same=false;
                 break;
             }
             if (!same) continue;
-            obj[i].op=op;
-            obj[i].args={a,b};
-            obj[i].depth=depth;
+            changed |= improve(*this,i,op,{a,b});
         }
     };
-    for (int pass=0;pass<2;pass++) {
+    do {
+        changed=false;
+        int end=obj.size();
+        for (int i=roots;i<end;i++) changed |= rules.apply(*this,i,inputHelpers);
+        auto lines=ofType('L'), circles=ofType('C');
         for (int a:points) {
             for (int k:circles) if (on(a,k))
                 propose("antipode",k,a,[&](int s){return 2.*p(k,s)-p(a,s);});
@@ -101,9 +102,10 @@ void Scene::simplify() {
         for (int i:order) if (i>=roots) {
             int depth=0;
             for (int j:obj[i].args) depth=max(depth,obj[j].depth);
+            changed |= obj[i].depth!=depth+1;
             obj[i].depth=depth+1;
         }
-    }
+    } while (changed);
 
     // A better definition may reference a later object. Restore topological
     // order, including any new circle, before closure and report generation.
@@ -127,5 +129,13 @@ void Scene::simplify() {
     obj=move(sorted);
     for (auto& [_,i]:names) i=remap[i];
     for (auto& goal:goals) for (int& i:goal.ids) i=remap[i];
+}
+
+// A locally equivalent substitution can amplify roundoff in a distant
+// descendant. Commit only if the whole graph replays from the same roots.
+void Scene::simplify(const Rewrites& rules) {
+    Scene candidate=*this;
+    candidate.rewriteDefinitions(rules);
+    if (candidate.replays()) *this=move(candidate);
 }
 } // namespace geo

@@ -20,3 +20,9 @@ benchmark: geo-writer
 	python3 tests/benchmark.py
 clean:
 	rm -f geo-writer src/*.o src/*.d
+
+.PHONY: stress-cleanup
+stress-cleanup: src/scene.o src/geometry.o src/rewrite.o src/simplify.o
+	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/rewrite_stress.cpp $^ $(LDFLAGS) -o "$$bin"; \
+	"$$bin"
