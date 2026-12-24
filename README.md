@@ -86,7 +86,7 @@ Run settings are read from the file or standard input. The informational command
 | `mode = generate` or `mode = proof` | Generate by default |
 | `seed = 1` | First seed. Trial i uses seed + i − 1 |
 | `trials = 1` | Number of generation trials |
-| `depth_penalty = 3` | Relative weight of a depth-d operand is $c^{-d}$ for positive finite $c$. Use 1 for uniform draws or 2 for the previous weighting |
+| `depth_penalty = 3` | Relative weight of a depth-d operand is $c^{-d}$ for positive finite $c$. Use 1 for uniform draws. |
 | `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
 | `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
@@ -105,7 +105,7 @@ Run settings are read from the file or standard input. The informational command
 
 You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
 
-The sampler chooses an enabled tool (`line` is weighted 10× higher and circumcircle is weighted 5× higher than each other tool) and draws its operands by construction depth. Base points have depth zero. Each construction adds one to the greatest depth of its inputs. At the default setting, an individual depth-2 object has one ninth the weight of a base vertex. Values below 1 favor deeper objects. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Changing the penalty changes which constructions a seed produces. A stronger penalty can create denser configurations and slower proof searches.
+The sampler chooses an enabled tool and draws its operands by construction depth. Base points have depth zero. Each point construction adds one to the greatest depth of its inputs (lines and circles do not add depths). At the default setting, an individual depth-2 object has one ninth the weight of a base vertex. Values below 1 favor deeper objects. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Changing the penalty changes which constructions a seed produces. A stronger penalty can create denser configurations and slower proof searches.
 
 Disabling parallelism leaves separate perpendicular pairs. Disabling perpendicularity leaves the two parallel families separate. The prover still uses internal line and distance relations even when hidden. Disabling `angle` or `cyclic` skips the corresponding cubic search, so some similarity or cyclic deductions can be lost during generation. Explicit proof mode always retains all searches.
 
