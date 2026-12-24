@@ -9,6 +9,7 @@ const map<string,string> tools = {
     {"parallelogram","PPPP"}, {"trapezoid","PPPP"},
     {"circumcenter","PPPP"}, {"orthocenter","PPPP"},
     {"incenter","PPPP"}, {"excenter","PPPP"},
+    {"arc_midpoint","PPPP"}, {"opposite_arc_midpoint","PPPP"},
     {"circumcircle","CPPP"}, {"incircle","CPPP"},
     {"diameter","CPP"}, {"circle","CPP"}, {"tangent","LCP"},
     {"antipode","PCP"},
@@ -59,6 +60,11 @@ static Shape evaluate(const string& op, Shape a, Shape b, Shape c) {
     if (op=="circumcircle") return {o,{},abs(x-o)};
     if (op=="circumcenter") return {o};
     if (op=="orthocenter") return {x+y+z-2.*o};
+    if (op=="arc_midpoint" || op=="opposite_arc_midpoint") {
+        Point w=I*unit(z-x);
+        if (dot(y-x,w)<0) w=-w;
+        return {o+(op=="arc_midpoint"?1.:-1.)*abs(x-o)*w};
+    }
     throw logic_error("no evaluator for "+op);
 }
 

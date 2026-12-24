@@ -167,6 +167,9 @@ void Prover::seed(int i) {
         put("iso",{i,a,b}); put("iso",{i,b,c});
     } else if (k=="orthocenter") put("orth",{i,a,b,c});
     else if (k=="incenter" || k=="excenter") put("incenter",{i,a,b,c});
+    else if (k=="arc_midpoint" || k=="opposite_arc_midpoint") {
+        put("cyclic",{i,a,b,c}); put("iso",{i,a,c}); put("bisect",{a,b,c,i});
+    }
     else if (k=="antipode") { on(b,a); on(i,a); put("diameter",{a,b,i}); }
     else if (k=="circumcircle" || k=="incircle") {
         bool circum=k=="circumcircle";

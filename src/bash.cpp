@@ -30,7 +30,8 @@ BashIndex::BashIndex(const Scene& g) {
             else if (op=="parallel_line" || op=="perpendicular_line") e.aligned=y.aligned;
 
             e.bisector=op=="incenter" || op=="excenter" || op=="incircle" ||
-                       op=="angle_bisector" || op=="external_bisector";
+                       op=="angle_bisector" || op=="external_bisector" ||
+                       op=="arc_midpoint" || op=="opposite_arc_midpoint";
             if (op=="circumcenter" || op=="orthocenter" || op=="circumcircle") {
                 e.center=original;
                 e.nonlinear=!original;

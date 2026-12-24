@@ -52,7 +52,7 @@ The score is `2G + 2D + N + H + 3R + V`.
 
 - **G** sums the depths of every point occurrence in the conclusion, including repeats.
 - **D** is the maximum depth and **N** counts nonlinear operations after discounts.
-- **H** counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles and angle bisectors. **R** is 1 if any of the latter four types occur and 0 otherwise.
+- **H** counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles, angle bisectors and arc midpoints. **R** is 1 if any of the latter five types occur and 0 otherwise.
 - **V** is 2 for angle groups, 1 for equal lengths and 0 otherwise.
 
 Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.

@@ -12,7 +12,8 @@ Ids operands(const string& op,Ids a) {
         op=="circumcircle" || op=="incircle") ranges::sort(a);
     else if (op=="excenter" && a[1]>a[2]) swap(a[1],a[2]);
     else if (op=="circle_circle" && a[0]>a[1]) swap(a[0],a[1]);
-    else if ((op=="angle_bisector" || op=="external_bisector" || op=="parallelogram")
+    else if ((op=="angle_bisector" || op=="external_bisector" || op=="parallelogram" ||
+              op=="arc_midpoint" || op=="opposite_arc_midpoint")
              && a[0]>a[2]) swap(a[0],a[2]);
     return a;
 }

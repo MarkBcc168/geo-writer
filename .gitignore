@@ -67,3 +67,5 @@ Testing/
 .cache/
 
 /geo-writer
+
+.DS_Store

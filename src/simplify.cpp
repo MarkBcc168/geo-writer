@@ -16,6 +16,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
     for (int a=0;a<roots;a++) for (int b=0;b<roots;b++) if (a!=b)
         for (int c=0;c<roots;c++) if (c!=a && c!=b) {
             for (auto op:{"circumcenter","orthocenter","incenter","excenter",
+                          "arc_midpoint","opposite_arc_midpoint",
                           "parallelogram","trapezoid"}) {
                 try {
                     int i=add(op,{a,b,c});
