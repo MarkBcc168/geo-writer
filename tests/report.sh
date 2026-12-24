@@ -182,12 +182,16 @@ points=0
 show_equivalents=true
 disable_coincidences=equal, cyclic, collinear
 triangle(A,B,C)
-H=orthocenter(A,B,C)
-Q=intersect(perpendicular_line(A,line(A,B)),line(B,C))
+H=trapezoid(A,B,C)
+Q=reflect_line(C,line(A,B))
 EOF
-grep -qx '1 theorem group' "$tmp/dir_pref"
-grep -Fq 'perp (line(B, C))' "$tmp/dir_pref"
-grep -Fq 'equivalent: angle(' "$tmp/dir_pref"
+# Without direction priority the shorter angle statement wins. Check
+# that it appears under the parallel claim, regardless of other groups.
+awk '
+/^[^ ]/ { direction = index($0, "(line(A, Q) || line(B, H)) ") == 1 }
+direction && $0 == "  equivalent: angle(B, A, C) = angle(Q, A, B)" { found = 1 }
+END { exit !found }
+' "$tmp/dir_pref"
 
 # Default sort is descending even if score display is disabled.
 { echo show_bash_score=false; cat "$tmp/bash"; } | ./geo-writer >"$tmp/hidden"
