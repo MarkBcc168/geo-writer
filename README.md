@@ -88,7 +88,9 @@ The sampler chooses an enabled tool and weights eligible input objects by 2 rais
 
 ## Reading the results
 
-Each trial lists the definitions needed to reproduce the displayed groups. A single line or circle collects all incident points. Direction groups use `(parallel family) perp (parallel family)`. The `proved` subgroups identify routine parts of a larger coincidence. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
+All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
+
+Angles at a vertex use one representative per incident line. For example, when P, Q and R are collinear, angle XPQ and angle XPR count as one term. Equalities that collapse to a single term disappear. A single line or circle collects all incident points. Direction groups use `(parallel family) perp (parallel family)`. A `proved` line appears only when there are proved subgroups to list. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
 
 The symmetry label compares the entire group under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
 

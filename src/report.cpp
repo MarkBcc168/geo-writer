@@ -1,24 +1,97 @@
-#include "prover.hpp"
+#include "report.hpp"
 #include <memory>
 
 namespace geo {
 namespace {
 using Blocks=vector<Ids>;
-bool symmetric(const Scene& g,const Group& group) {
-    auto canonical=[&](bool mirror,bool reverse) {
-        Blocks items=group.terms;
-        for (auto& term:items) {
-            if (mirror) for (int& i:term) i=g.obj[i].twin;
-            if (term.size()==2 || (group.right && term.size()==3)) {
-                if (term.front()>term.back()) swap(term.front(),term.back());
-            } else if (reverse) swap(term.front(),term.back());
-        }
-        ranges::sort(items);
-        return items;
-    };
-    auto original=canonical(false,false);
-    return original==canonical(true,false) || (group.kind==Angle && original==canonical(true,true));
+// Normalize the interchangeable operands of each construction.
+Ids operands(const string& op,Ids a) {
+    if (op=="line" || op=="midpoint" || op=="perp_bisector" || op=="diameter" ||
+        op=="intersect" || op=="circumcenter" || op=="orthocenter" || op=="incenter" ||
+        op=="circumcircle" || op=="incircle") ranges::sort(a);
+    else if (op=="excenter" && a[1]>a[2]) swap(a[1],a[2]);
+    else if (op=="circle_circle" && a[0]>a[1]) swap(a[0],a[1]);
+    else if ((op=="angle_bisector" || op=="external_bisector" || op=="parallelogram")
+             && a[0]>a[2]) swap(a[0],a[2]);
+    return a;
 }
+
+// Match groups independently of enumeration order, the choice of first
+// perpendicular family and simultaneous reversal of directed angles.
+Blocks signature(const Group& group) {
+    auto terms=group.terms;
+    for (auto& t:terms) if ((t.size()==2 || group.right) && t.front()>t.back())
+        swap(t.front(),t.back());
+    if (group.kind==Direction) {
+        Blocks other(terms.begin()+group.split,terms.end());
+        terms.resize(group.split);
+        ranges::sort(terms);
+        ranges::sort(other);
+        if (other<terms) swap(terms,other);
+        terms.push_back({});
+        terms.insert(terms.end(),other.begin(),other.end());
+    } else {
+        ranges::sort(terms);
+        if (group.kind==Angle && !group.right) {
+            auto reversed=terms;
+            for (auto& t:reversed) swap(t.front(),t.back());
+            ranges::sort(reversed);
+            return min(terms,reversed);
+        }
+    }
+    return terms;
+}
+
+// Opposite rays define the same arm modulo 180 degrees. Use the same
+// representatives for display and symmetry checks, keeping all original
+// terms available to the prover.
+class LineIndex {
+    map<pair<int,int>,int> arms;
+    map<pair<int,int>,Ids> lines;
+
+    void normalize(Group& group) const {
+        if (group.kind==Angle) {
+            set<Ids> unique;
+            for (auto& t:group.terms) {
+                for (int end:{0,2}) {
+                    auto it=arms.find({t[1],t[end]});
+                    if (it!=arms.end()) t[end]=it->second;
+                }
+                if (group.right && t[0]>t[2]) swap(t[0],t[2]);
+                unique.insert(t);
+            }
+            group.terms.assign(unique.begin(),unique.end());
+        } else if (group.kind==Direction) {
+            // The detector already takes one pair per line. Choose the
+            // same pair across trials even if the local ID order changes.
+            for (auto& t:group.terms) {
+                auto it=lines.find({t[0],t[1]});
+                if (it!=lines.end()) t=it->second;
+            }
+        }
+    }
+public:
+    LineIndex(const vector<Group>& groups,const Ids& global) {
+        for (auto& group:groups) if (group.kind==Collinear) {
+            auto points=group.points();
+            ranges::sort(points,{},[&](int i){return global[i];});
+            for (int v:points) for (int p:points) if (p!=v) {
+                arms[{v,p}]=points[v==points.front()?1:0];
+                lines[{v,p}]={points[0],points[1]};
+            }
+        }
+    }
+    bool prepare(Group& group,const Scene& g) const {
+        normalize(group);
+        Group mirror=group;
+        for (auto& t:mirror.terms) for (int& i:t) {
+            i=g.obj[i].twin;
+            if (i<0) return false;
+        }
+        normalize(mirror);
+        return signature(group)==signature(mirror);
+    }
+};
 
 Ids unused(const Scene& g,const Ids& points,const Ids& deps) {
     Ids unused;
@@ -100,7 +173,32 @@ Blocks proved(const Group& group,Prover& prover) {
 }
 } // namespace
 
-void report(const Scene& g,const Rules& rules) {
+Ids Report::registerObjects(const Scene& g) {
+    if (!catalog.roots) {
+        catalog.start=g.start;
+        catalog.roots=g.roots;
+        catalog.names=g.names;
+        catalog.obj.assign(g.obj.begin(),g.obj.begin()+g.initial);
+    }
+    Ids ids(g.obj.size());
+    iota(ids.begin(),ids.end(),0);
+    for (int i=g.initial;i<int(g.obj.size());i++) {
+        Object o=g.obj[i];
+        for (int& j:o.args) j=ids[j];
+        auto key=pair{o.op,operands(o.op,o.args)};
+        auto [it,fresh]=constructions.try_emplace(key,catalog.obj.size());
+        ids[i]=it->second;
+        if (fresh) {
+            o.name="_"+to_string(ids[i]);
+            while (catalog.names.contains(o.name)) o.name+="_";
+            catalog.names[o.name]=ids[i];
+            catalog.obj.push_back(move(o));
+        }
+    }
+    return ids;
+}
+
+void Report::collect(const Scene& g,const Rules& rules) {
     auto groups=detect(g,g.ofType('P'));
     vector<Group> localGroups;
     unique_ptr<Prover> prover;
@@ -122,44 +220,52 @@ void report(const Scene& g,const Rules& rules) {
         }
         return;
     }
-    set<int> used;
-    vector<string> lines;
+    auto global=registerObjects(g);
+    auto display=groups;
+    LineIndex index(groups,global);
+    vector<bool> symmetry(display.size());
     // Reuse a prover for groups with identical construction ancestry.
     // A fresh local index also restores line representatives excluded
     // by the scope and avoids rescanning the full trial for every goal.
     map<Ids,vector<int>> batches;
-    for (int i=0;i<int(groups.size());i++) {
-        if (g.opt.symmetric && !symmetric(g,groups[i])) continue;
-        batches[g.opt.local?g.closure(groups[i].points()):Ids{}].push_back(i);
+    for (int i=0;i<int(display.size());i++) {
+        symmetry[i]=index.prepare(display[i],g);
+        if (display[i].terms.size()<2 || (g.opt.symmetric && !symmetry[i])) continue;
+        batches[g.opt.local?g.closure(display[i].points()):Ids{}].push_back(i);
     }
     for (auto& [scope,indices]:batches) {
         if (g.opt.local) selectScope(scope);
         for (int i:indices) {
-            auto& group=groups[i];
-            bool sym=symmetric(g,group);
+            auto& group=display[i];
+            bool sym=symmetry[i];
             auto pts=group.points(),deps=g.closure(pts);
             auto blocks=proved(group,*prover);
             bool easy=blocks.size()==1 && blocks.front().size()==group.terms.size();
             if (easy && !g.opt.easy) continue;
-            used.insert(deps.begin(),deps.end());
+            Group named=group;
+            for (auto& term:named.terms) for (int& id:term) id=global[id];
+            if (!seen.emplace(group.kind,signature(named)).second) continue;
+            for (int id:deps) used.insert(global[id]);
             Ids all(group.terms.size());
             iota(all.begin(),all.end(),0);
-            string text=describe(g,group,all)+special(g,group);
+            string text=describe(catalog,named,all)+special(g,group);
             text+=sym?" [symmetric]":" [asymmetric]";
             text+=" "+g.format("unused",unused(g,pts,deps));
             if (easy) text+=" [proved]";
             else {
-                text+="\n  proved:";
                 bool any=false;
                 for (auto& block:blocks) if (block.size()>1) {
-                    text+=(any?" ; ":" ")+describe(g,group,block);
+                    text+=(any?" ; ":"\n  proved: ")+describe(catalog,named,block);
                     any=true;
                 }
-                if (!any) text+=" none";
             }
             lines.push_back(move(text));
         }
     }
+}
+
+void Report::print() const {
+    const auto& g=catalog;
     Ids base(g.roots);
     iota(base.begin(),base.end(),0);
     cout<<g.format(g.start,base)<<'\n';

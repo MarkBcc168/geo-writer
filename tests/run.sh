@@ -123,9 +123,10 @@ cat "$tmp/base" >>"$tmp/run.geo"
 ./geo-writer "$tmp/run.geo" >"$tmp/a"
 ./geo-writer <"$tmp/run.geo" >"$tmp/b"
 cmp "$tmp/a" "$tmp/b"
-grep -q 'Trial 2 seed 32' "$tmp/a"
+test "$(grep -c 'theorem groups$' "$tmp/a")" = 1
+if grep -q '^Trial ' "$tmp/a"; then exit 1; fi
 grep -q '\[symmetric\]' "$tmp/a"
-! grep -q '\[asymmetric\]' "$tmp/a"
+if grep -q '\[asymmetric\]' "$tmp/a"; then exit 1; fi
 ./geo-writer >"$tmp/out" <<'EOF'
 mode = generate
 only = midpoint, orthocenter
@@ -134,7 +135,7 @@ points = 5
 show_easy = true
 triangle(A,B,C)
 EOF
-grep -q 'points 8' "$tmp/out"
+test "$(grep -c '^_.* = midpoint(' "$tmp/out")" = 5
 ! grep ' = ' "$tmp/out" | grep '^_' | grep -v 'midpoint'
 reject <<'EOF'
 triangle(A,B,C)
@@ -154,7 +155,36 @@ triangle(A,B,C)
 prove angle(A,A,B,B,C,A)
 EOF
 ./geo-writer <"$tmp/base" >"$tmp/out"
-grep -q '^Trial 1 seed 1 points 56$' "$tmp/out"
+{ echo 'seed=1'; echo 'points=50'; cat "$tmp/base"; } | ./geo-writer | cmp "$tmp/out" -
+if grep -q 'proved: none' "$tmp/out"; then exit 1; fi
+
+# Adding an alias for the arm PQ must not introduce another angle or line.
+./geo-writer >"$tmp/out" <<'EOF'
+points=0
+show_easy=true
+trials=3
+triangle(X,P,Q)
+R=midpoint(P,Q)
+Y=foot(X,line(P,Q))
+Z=midpoint(X,P)
+EOF
+test "$(grep -c '^collinear(P, Q, R, Y)' "$tmp/out")" = 1
+test "$(grep -c '^[(]line(X, Y)) perp (line(P, Q))' "$tmp/out")" = 1
+if grep -E 'line[(]P, R[)]|angle[(](X, P, R|R, P, X)[)]' "$tmp/out"; then exit 1; fi
+
+# Many trials reuse local ID 3 for different midpoints. Each distinct
+# construction and its collinearity should appear once across the run.
+./geo-writer >"$tmp/out" <<'EOF'
+trials=100
+points=1
+only=midpoint
+show_easy=true
+triangle(A,B,C)
+EOF
+test "$(grep -c '^_.* = midpoint(' "$tmp/out")" = 3
+test "$(grep -c '^collinear(' "$tmp/out")" = 3
+test "$(grep '^_.* = ' "$tmp/out" | cut -d' ' -f1 | sort -u | wc -l)" -eq 3
+grep -q '^6 theorem groups$' "$tmp/out"
 for bad in 'seed = -1' 'points = 1.5' 'mode = unknown' 'show_easy = maybe' 'disable = blah' 'typo = 5'; do
     printf '%s\n' "$bad" 'triangle(A,B,C)' | reject
     grep -q 'line 1:' "$tmp/out"

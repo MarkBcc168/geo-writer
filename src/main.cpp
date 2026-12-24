@@ -1,9 +1,9 @@
-#include "prover.hpp"
+#include "report.hpp"
 #include <fstream>
 #include <utility>
 
 namespace geo {
-void report(const Scene&,const Rules&);
+
 
 pair<Options,string> readInput(istream&);
 
@@ -29,6 +29,7 @@ static int run(int argc,char** argv) {
     }
     auto [opt,source]=readInput(path.empty()?cin:file);
     auto rules=readRules(opt.rules);
+    Report report;
     for (int i=0;i<(opt.proof?1:opt.trials);i++) {
         Scene scene(opt,opt.seed+i);
         istringstream input(source);
@@ -37,10 +38,10 @@ static int run(int argc,char** argv) {
         if (!opt.proof) {
             scene.generate();
             scene.identifyTwins();
-            cout<<"Trial "<<i+1<<" seed "<<opt.seed+i<<" points "<<scene.ofType('P').size()<<'\n';
         }
-        report(scene,rules);
+        report.collect(scene,rules);
     }
+    if (!opt.proof) report.print();
     return 0;
 }
 } // namespace geo
