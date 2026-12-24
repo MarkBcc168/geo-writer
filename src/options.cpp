@@ -23,7 +23,8 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     replace(key.begin(),key.end(),'-','_');
     if (value.empty()) throw runtime_error("missing value for "+key);
     bool first=seen.insert(key).second;
-    if (!first && key!="only" && key!="disable") throw runtime_error("duplicate setting "+key);
+    if (!first && key!="only" && key!="disable" && key!="disable_coincidences")
+        throw runtime_error("duplicate setting "+key);
     auto choice=[&](string a,string b) {
         if (value!=a && value!=b) throw runtime_error(key+" expects "+a+" or "+b);
         return value==b;
@@ -38,14 +39,20 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     else if (key=="symmetry") opt.swap=value;
     else if (key=="symmetric_only") opt.symmetric=choice("false","true");
     else if (key=="show_easy") opt.easy=choice("false","true");
-    else if (key=="disable" || key=="only") {
+    else if (key=="disable" || key=="only" || key=="disable_coincidences") {
         if (key=="only" && first)
             for (auto& [op,_]:tools) opt.disabled.insert(op);
-        if (value.back()==',') throw runtime_error("missing tool after comma");
+        if (value.back()==',') throw runtime_error("missing entry after comma");
         istringstream list(value);
         string item;
         while (getline(list,item,',')) {
             string op=trim(item);
+            if (key=="disable_coincidences") {
+                static const set<string> types={"collinear","cyclic","equal","angle","parallel","perpendicular"};
+                if (!types.contains(op)) throw runtime_error("unknown coincidence: "+op);
+                opt.disabledCoincidences.insert(op);
+                continue;
+            }
             if (!tools.contains(op)) throw runtime_error("unknown tool: "+op);
             if (key=="only") opt.disabled.erase(op);
             else opt.disabled.insert(op);

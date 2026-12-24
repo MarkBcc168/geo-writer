@@ -4,6 +4,8 @@ namespace geo {
 // Canonicalize before recording, then expose only the valid permutations to
 // rule matching. This also makes repeated firings idempotent.
 void Prover::fact(string k,Ids v,int why) {
+    if (k=="bisect" && trueGoal(g,{"collinear",{v[0],v[1],v[2]}})) return;
+    if (k=="incenter" && trueGoal(g,{"collinear",{v[1],v[2],v[3]}})) return;
     if (k=="parallel" && (v[0]==v[2] || v[0]==v[3] || v[1]==v[2] || v[1]==v[3] ||
         trueGoal(g,{"collinear",{v[0],v[1],v[2]}}))) return;
     if (k=="col" || k=="cyclic") ranges::sort(v);
@@ -27,6 +29,8 @@ void Prover::fact(string k,Ids v,int why) {
     if (g.opt.proof) why=step(g.format(k,v),{why});
     int a=v[0],b=v[1],c=v.size()>2?v[2]:-1,d=v.size()>3?v[3]:-1;
     match.put(k,v,why);
+    if (k=="bisect") bisectors.emplace(v,why);
+    if (k=="bisector") bisectors.emplace(Ids{b,c,d,a},why);
     if (pairs) {
         for (int i=0;i<8;i++) {
             Ids w=v;
@@ -41,6 +45,7 @@ void Prover::fact(string k,Ids v,int why) {
     } else if (k=="iso" || k=="mid" || k=="diameter")
         match.put(k,{a,c,b},why);
     else if (k=="right") match.put(k,{c,b,a},why);
+    else if (k=="bisector") match.put(k,{a,d,c,b},why);
     else if (k=="bisect") match.put(k,{c,b,a,d},why);
     else if (k=="mirror") match.put(k,{b,a,c},why);
     else if (k=="incenter" || k=="orth") {
@@ -122,6 +127,7 @@ void Prover::seed(int i) {
     else if (k=="perp_bisector" || k=="reflect_line") {
         put("mirror",k=="perp_bisector"?Ids{a,b,i}:Ids{a,i,b});
     } else if (k=="foot") {
+        put("foot",{i,a,b});
         on(i,b);
         equation(angles,{{line(a,i),1},{b,-1},{-1,-1}},why);
     } else if (k=="perpendicular_line" || k=="parallel_line") {
@@ -130,6 +136,7 @@ void Prover::seed(int i) {
         if (k=="perpendicular_line") row[-1]=-1;
         equation(angles,row,why);
     } else if (k=="angle_bisector" || k=="external_bisector") {
+        put("bisector",{i,a,b,c});
         on(b,i);
         equation(angles,{{i,2},{line(a,b),-1},{line(b,c),-1}},why);
     } else if (k=="parallelogram") {

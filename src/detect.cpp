@@ -100,6 +100,7 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
                 return close(abs(g.p(a,s)-g.p(b,s))/abs(g.p(t[0],s)-g.p(t[1],s)),1);
             });
         });
+        if (!g.opt.proof && g.opt.disabledCoincidences.contains("cyclic")) continue;
         for (int c:pts) if (c>b) {
             Term abc{a,b,c};
             if (!every([&](int s){return !close(angle(g,abc,s).real(),1) ||
@@ -157,6 +158,7 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
         for (auto t:group) equal.terms.push_back({t[0],t[1]});
         out.push_back(move(equal));
     }
+    if (!g.opt.proof && g.opt.disabledCoincidences.contains("angle")) return out;
     for (int b:pts) for (int a:pts) if (a!=b) for (int c:pts) if (c>a && c!=b) {
         Term abc{a,b,c};
         Point z=angle(g,abc,0);

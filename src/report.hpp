@@ -9,7 +9,8 @@ class Report {
     map<pair<string,Ids>,int> constructions;
     set<pair<Kind,vector<Ids>>> seen;
     set<int> used;
-    vector<string> lines;
+    // Stable buckets by symmetry, then unmarked / special / unused.
+    array<vector<string>,6> buckets;
     Ids registerObjects(const Scene&);
 public:
     void collect(const Scene&,const Rules&);

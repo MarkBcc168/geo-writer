@@ -63,17 +63,73 @@ void Prover::project() {
                 }
             }
         }
-        // A relation true on both axes is a vector relation. Test the
-        // potential midpoints identified by equal numerical distances.
+        // Equal absolute components on both axes certify equal length.
+        // Matching signs also give a vector identity, opposite signs a
+        // reflection in the axis. Use samples only to shortlist segments.
         for (auto& group:groups) if (group.kind==Length)
             for (auto& u:group.terms) if (included(u)) for (auto& v:group.terms)
-                if (u<v && included(v)) for (int m:u) if (v[0]==m || v[1]==m) {
-                    int a=u[0]==m?u[1]:u[0],b=v[0]==m?v[1]:v[0];
-                    Row r=relation("midpoint",{m,a,b});
-                    if (!affine.proves(r) && coords[0].proves(r) && coords[1].proves(r))
-                        fact("mid",{m,a,b},step("both projections",
-                            {check(coords[0],r,"x midpoint"),check(coords[1],r,"y midpoint")}));
+                if (u<v && included(v)) {
+                    int a=u[0],b=u[1],c=v[0],d=v[1];
+                    Row diff{{a,1},{b,-1}},sum=diff;
+                    add(diff,c,-1); add(diff,d,1);
+                    add(sum,c,1); add(sum,d,-1);
+                    if (affine.proves(diff) || affine.proves(sum)) continue;
+                    for (int sx:{1,-1}) {
+                        const auto& x=sx==1?diff:sum;
+                        if (!coords[0].proves(x)) continue;
+                        for (int sy:{1,-1}) {
+                            const auto& y=sy==1?diff:sum;
+                            if (!coords[1].proves(y)) continue;
+                            Row reflection;
+                            add(reflection,line(a,b),1);
+                            add(reflection,line(c,d),1);
+                            add(reflection,l,-2);
+                            if (sx!=sy && root(line(a,b))==root(line(c,d)) &&
+                                angles.proves(reflection)) continue;
+                            int id=step("both projections of "+g.format("vector",u)+" and "+
+                                g.format("vector",v)+" along "+variable(l,true),{
+                                check(coords[0],x,sx==1?"equal x":"opposite x"),
+                                check(coords[1],y,sy==1?"equal y":"opposite y")});
+                            if (sx==sy) equation(affine,x,id);
+                            else equation(angles,reflection,id);
+                            fact("eq",{a,b,c,d},id);
+                        }
+                    }
                 }
+        // Look for reflected segments up to a common rational scale.
+        // Normalize the two reduced components together, then search
+        // for a partner with the same x form and negated y form.
+        set<int> relevant;
+        for (auto& basis:coords) for (auto& [_,row]:basis.rows)
+            for (auto [i,c]:row.remainder) relevant.insert(i);
+        map<pair<Row,Row>,pair<int,int>> forms;
+        for (int a:relevant) for (int b:relevant) if (a<b) {
+            Row delta{{a,1},{b,-1}};
+            Row x=coords[0].reduce(delta).remainder;
+            if (x.empty()) continue;
+            Row y=coords[1].reduce(delta).remainder;
+            if (y.empty()) continue;
+            int scale=x.begin()->second,inv=inverse(scale);
+            for (auto& [_,c]:x) c=field(1LL*c*inv);
+            for (auto& [_,c]:y) c=field(-1LL*c*inv);
+            auto found=forms.find({x,y});
+            for (auto& [_,c]:y) c=-c;
+            forms.try_emplace({x,y},line(a,b),scale);
+            if (found==forms.end()) continue;
+            auto [other,denom]=found->second;
+            Row reflection;
+            add(reflection,line(a,b),1); add(reflection,other,1); add(reflection,l,-2);
+            if (angles.proves(reflection)) continue;
+            int ratio=field(1LL*scale*inverse(denom));
+            auto v=ends(other);
+            Row dx=delta,dy=delta;
+            add(dx,v[0],-ratio); add(dx,v[1],ratio);
+            add(dy,v[0],ratio); add(dy,v[1],-ratio);
+            int ix=check(coords[0],dx,"x components proportional");
+            int iy=check(coords[1],dy,"y components oppositely proportional");
+            if (ix && iy) equation(angles,reflection,step("reflection along "+variable(l,true)+
+                " with scale "+to_string(ratio)+" modulo "+to_string(prime),{ix,iy}));
+        }
     }
 }
 } // namespace geo

@@ -23,6 +23,8 @@ Use one uppercase letter per object. Letters are local to a rule. Repeated lette
 | `mirror XYL` | X and Y exchanged by reflection in L |
 | `diameter JAB`, `contact LJ`, `tangent LJA` | AB a diameter of J, L tangent to J, L tangent to J at A |
 | `incenter IABC`, `orth HABC` | I an incenter or excenter of ABC, H the orthocenter |
+| `bisector LABC`, `foot FAL` | L is an internal or external bisector at B of ABC, F the projection of A onto L |
+| `indirect XABCD` | Triangles XAB and XCD are similar with opposite orientations |
 | `turn XABCD` | Directed angle XAB equals XCD |
 
 The matcher registers equivalent orders for undirected pairs, collinear and cyclic sets, triangle vertices of centers, base endpoints, and right-angle endpoints. A direction shared by coincident lines is handled by the angle system. The `parallel` predicate excludes coincident lines to keep the parallelogram converse valid.

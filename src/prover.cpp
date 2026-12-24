@@ -141,7 +141,9 @@ Prover::Prover(const Scene& scene,const vector<Group>& found,const Rules& rules,
         changed=false;
         match.run([&](auto& r,auto& b,auto& proof){apply(r,b,proof);});
         scan();
+        compareBisectors();
         project();
+        if (!changed) congruence();
     }
 }
 } // namespace geo

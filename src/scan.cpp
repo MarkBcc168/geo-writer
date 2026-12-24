@@ -11,7 +11,35 @@ static void combinations(const Ids& pool,int count,F visit,Ids picked={},int sta
     }
 }
 
+// Reduce each displacement in the affine quotient, then hash by its
+// one-dimensional span. This covers arbitrary rational scale factors.
+void Prover::affineDirections() {
+    if (lastRank==affine.rows.size()) return;
+    lastRank=affine.rows.size();
+    map<Row,pair<int,int>> representatives;
+    for (int a:pts) for (int b:pts) if (a<b) {
+        Row delta{{a,1},{b,-1}};
+        auto reduced=affine.reduce(delta).remainder;
+        if (reduced.empty()) continue;
+        int coeff=reduced.begin()->second;
+        Row key;
+        accumulate(key,reduced,inverse(coeff));
+        int l=line(a,b);
+        auto [it,fresh]=representatives.try_emplace(key,l,coeff);
+        if (fresh) continue;
+        auto [other,scale]=it->second;
+        auto v=ends(other);
+        int ratio=field(1LL*coeff*inverse(scale));
+        add(delta,v[0],-ratio);
+        add(delta,v[1],ratio);
+        int why=check(affine,delta,g.format("vector",{a,b})+" = "+to_string(ratio)+
+                      "*"+g.format("vector",v)+" (mod "+to_string(prime)+")");
+        if (why) equation(angles,{{l,1},{other,-1}},why);
+    }
+}
+
 void Prover::scan() {
+    affineDirections();
     for (auto& group:groups) {
         auto& terms=group.terms;
         if (group.kind==Collinear || group.kind==Cyclic) {
@@ -51,7 +79,10 @@ void Prover::scan() {
                 if (a==c || a==d || b==c || b==d) {
                     // Test both bisector configurations involving this isosceles candidate.
                     int x=a==c || a==d?a:b, y=a==x?b:a,z=c==x?d:c;
-                    if (int id=check(angles,{{line(x,y),1},{line(x,z),1},{line(y,z),-2}},
+                    // On a straight line both base angles vanish for
+                    // every X, so they cannot certify a midpoint.
+                    if (!trueGoal(g,{"collinear",{x,y,z}}))
+                        if (int id=check(angles,{{line(x,y),1},{line(x,z),1},{line(y,z),-2}},
                                      "equal base angles")) fact("iso",{x,y,z},id);
                     auto bisector=[&](int vertex,int through) {
                         auto w=g.p(through)-g.p(vertex);
@@ -81,6 +112,22 @@ void Prover::scan() {
             // Only instantiate shared-endpoint angle pairs which can take
             // part in the two-angle spiral similarity rule.
             for (auto& u:terms) if (included(u)) for (auto& v:terms) if (u<v && included(v)) {
+                // For an orientation-reversing similarity XAB ~ XCD,
+                // the common endpoint is at opposite ends of the terms.
+                for (int end:{0,2}) if (u[end]==v[2-end]) {
+                    int x=u[end],a=u[1],b=u[2-end],c=v[1],d=v[end];
+                    if (a==c || a==d || b==c || b==d) continue;
+                    if (!trueGoal(g,{"angle",{x,b,a,c,d,x}})) continue;
+                    int p=check(angles,difference(turn(u),turn(v)),"opposite angles");
+                    if (!p) continue;
+                    int q=check(angles,difference(turn({x,b,a}),turn({c,d,x})),"opposite angles");
+                    if (!q) continue;
+                    int id=step("indirect AA similarity",{p,q});
+                    fact("indirect",{x,a,b,c,d},id);
+                    fact("indirect",{x,b,a,d,c},id);
+                    fact("indirect",{x,c,d,a,b},id);
+                    fact("indirect",{x,d,c,b,a},id);
+                }
                 for (int end:{0,2}) if (u[end]==v[end]) {
                     int x=u[end],a=u[1],b=u[2-end],c=v[1],d=v[2-end];
                     if (a==c || a==d || b==c || b==d) continue;

@@ -40,7 +40,7 @@ struct Options {
     int trials = 1, points = 50, bound = 10000;
     bool proof = false, easy = false, symmetric = false, local = false;
     string swap, rules = "rules";
-    set<string> disabled;
+    set<string> disabled, disabledCoincidences;
 };
 struct Goal { string kind; Ids ids; };
 struct Invalid {}; // a degenerate construction, retry during generation
