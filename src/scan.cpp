@@ -140,13 +140,16 @@ void Prover::scan() {
             }
         }
     }
-    // A single right angle or bisector need not belong to an angle group.
+    for (const auto& v:rightCandidates) if (!known.contains({"right",v})) {
+        if (int why=check(angles,relation("right",v),"right angle")) fact("right",v,why);
+    }
+}
+
+// Numerical candidates are fixed for the entire proof scope.
+void Prover::findRightAngles() {
     for (int b:pts) for (int a:pts) if (a!=b) for (int c:pts) if (a<c && c!=b) {
         auto u=g.p(a)-g.p(b),v=g.p(c)-g.p(b);
-        if (close(dot(u,v)/(abs(u)*abs(v)))) {
-            if (int why=check(angles,relation("right",{a,b,c}),"right angle"))
-                fact("right",{a,b,c},why);
-        }
+        if (close(dot(u,v)/(abs(u)*abs(v)))) rightCandidates.push_back({a,b,c});
     }
 }
 

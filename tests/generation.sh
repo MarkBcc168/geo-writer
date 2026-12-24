@@ -1,0 +1,101 @@
+sed -n '/^triangle(/,$p' examples/triangle.geo >"$tmp/base"
+{ echo 'points = 0'; echo 'show_easy = true'; echo 'scope = used'; cat "$tmp/base"; } |
+    ./geo-writer >"$tmp/out"
+grep -Fq 'collinear(A, C, E) [asymmetric] unused(B, F) [proved]' "$tmp/out"
+{ echo 'points = 0'; cat "$tmp/base"; } | ./geo-writer | grep -q '^0 theorem groups'
+cat >"$tmp/run.geo" <<'EOF'
+# Repeated runs
+points=10
+trials = 2
+seed = 31 # first trial
+symmetry = B, C
+symmetric_only = true
+show_easy = true
+bound = 10000
+rules = rules
+EOF
+cat "$tmp/base" >>"$tmp/run.geo"
+./geo-writer "$tmp/run.geo" >"$tmp/a" 2>"$tmp/progress"
+grep -Fxq 'Trial 1/2 (seed 31)' "$tmp/progress"
+grep -Fxq 'Trial 2/2 (seed 32)' "$tmp/progress"
+./geo-writer <"$tmp/run.geo" >"$tmp/b"
+cmp "$tmp/a" "$tmp/b"
+test "$(grep -c 'theorem groups$' "$tmp/a")" = 1
+if grep -q '^Trial ' "$tmp/a"; then exit 1; fi
+grep -q '\[symmetric\]' "$tmp/a"
+if grep -q '\[asymmetric\]' "$tmp/a"; then exit 1; fi
+./geo-writer >"$tmp/out" <<'EOF'
+mode = generate
+only = midpoint, orthocenter
+disable = orthocenter
+points = 5
+show_easy = true
+triangle(A,B,C)
+EOF
+test "$(grep -c '^_.* = midpoint(' "$tmp/out")" = 5
+! grep ' = ' "$tmp/out" | grep '^_' | grep -v 'midpoint'
+reject <<'EOF'
+triangle(A,B,C)
+X=intersect(line(A,B),circle(A,B))
+EOF
+reject <<'EOF'
+triangle(A,B,C)
+X=tangent(circle(A,B),C)
+EOF
+reject <<'EOF'
+triangle(A,B,C)
+p=perpendicular_line(C,perpendicular_line(B,line(B,C)))
+X=intersect(p,line(B,C))
+EOF
+reject <<'EOF'
+triangle(A,B,C)
+prove angle(A,A,B,B,C,A)
+EOF
+./geo-writer <"$tmp/base" >"$tmp/out"
+{ echo 'seed=1'; echo 'points=50'; cat "$tmp/base"; } | ./geo-writer | cmp "$tmp/out" -
+if grep -q 'proved: none' "$tmp/out"; then exit 1; fi
+
+# Adding an alias for the arm PQ must not introduce another angle or line.
+./geo-writer >"$tmp/out" <<'EOF'
+points=0
+show_easy=true
+trials=3
+triangle(X,P,Q)
+R=midpoint(P,Q)
+Y=foot(X,line(P,Q))
+Z=midpoint(X,P)
+EOF
+test "$(grep -c '^collinear(P, Q, R, Y)' "$tmp/out")" = 1
+test "$(grep -c '^[(]line(X, Y)) perp (line(P, Q))' "$tmp/out")" = 1
+if grep -E 'line[(]P, R[)]|angle[(](X, P, R|R, P, X)[)]' "$tmp/out"; then exit 1; fi
+
+# Many trials reuse local ID 3 for different midpoints. Each distinct
+# construction and its collinearity should appear once across the run.
+./geo-writer >"$tmp/out" <<'EOF'
+trials=100
+points=1
+only=midpoint
+show_easy=true
+triangle(A,B,C)
+EOF
+test "$(grep -c '^_.* = midpoint(' "$tmp/out")" = 3
+test "$(grep -c '^collinear(' "$tmp/out")" = 3
+test "$(grep '^_.* = ' "$tmp/out" | cut -d' ' -f1 | sort -u | wc -l)" -eq 3
+grep -q '^6 theorem groups$' "$tmp/out"
+for bad in 'seed = -1' 'points = 1.5' 'mode = unknown' 'show_easy = maybe' 'disable = blah' 'typo = 5'; do
+    printf '%s\n' "$bad" 'triangle(A,B,C)' | reject
+    grep -q 'line 1:' "$tmp/out"
+done
+reject <<'EOF'
+points = 0
+points = 1
+triangle(A,B,C)
+EOF
+grep -q 'line 2: duplicate' "$tmp/out"
+reject <<'EOF'
+# Preserve construction line numbers
+points = 0
+triangle(A,B,C)
+X = line(A,Z)
+EOF
+grep -q 'line 4:' "$tmp/out"

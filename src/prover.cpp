@@ -3,7 +3,8 @@
 
 namespace geo {
 int Prover::step(string text,Ids parents) {
-    steps.push_back(g.opt.proof?Step{move(text),move(parents)}:Step{});
+    if (!g.opt.proof) return ++nextReason;
+    steps.push_back({move(text),move(parents)});
     return int(steps.size())-1;
 }
 int Prover::explanation(string text,const Row& reasons) {
@@ -131,12 +132,14 @@ bool Prover::included(const Ids& v) const {
 Prover::Prover(const Scene& scene,const vector<Group>& found,const Rules& rules,Ids scope)
     :g(scene),groups(found),active(g.obj.size(),scope.empty()),size(g.obj.size()),match(rules) {
     angles.bound=g.opt.bound;
+    affine.trackReasons=g.opt.proof;
     for (int i:scope) active[i]=1;
     for (int i:g.ofType('P')) if (active[i]) pts.push_back(i);
     if (g.start=="cyclic_quadrilateral" && included({0,1,2,3}))
         fact("cyclic",{0,1,2,3},step(g.start));
     if (g.start=="triangle_side" && included({1,2,3})) fact("col",{1,2,3},step(g.start));
     for (int i=g.roots;i<size;i++) if (active[i]) seed(i);
+    findRightAngles();
     while (changed) {
         changed=false;
         match.run([&](auto& r,auto& b,auto& proof){apply(r,b,proof);});

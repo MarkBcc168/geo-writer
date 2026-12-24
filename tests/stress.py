@@ -18,7 +18,7 @@ for points, start in [(8, 1), (12, 31)]:
         for seed in range(start, start + 30):
             source = f"points={points}\nseed={seed}\n{base}\n"
             output = subprocess.check_output(
-                [root / "geo-writer"], cwd=root, input=source, text=True
+                [root / "geo-writer"], cwd=root, input=source, text=True, stderr=subprocess.PIPE
             )
             count = int(re.search(r"^(\d+) theorem groups$", output, re.M)[1])
             counts.append(count)

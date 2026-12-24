@@ -27,6 +27,8 @@ Use one uppercase letter per object. Letters are local to a rule. Repeated lette
 | `indirect XABCD` | Triangles XAB and XCD are similar with opposite orientations |
 | `turn XABCD` | Directed angle XAB equals XCD |
 
+Both `k = diameter(A,D)` and `D = antipode(k,A)` supply the fact `diameter kAD` and membership of both endpoints. The rule `circle.diameter` gives `right AXD` for every other known member X. When the center O is available, `circle.diameter_center` also gives `mid OAD`.
+
 The matcher registers equivalent orders for undirected pairs, collinear and cyclic sets, triangle vertices of centers, base endpoints, and right-angle endpoints. A direction shared by coincident lines is handled by the angle system. The `parallel` predicate excludes coincident lines to keep the parallelogram converse valid.
 
 Some facts are exposed selectively to limit work. For example, the angle scan looks for shared-endpoint turns that can participate in spiral similarity and bisectors relevant to isosceles triangles. A predicate may be mathematically true without ever being materialized for a join.

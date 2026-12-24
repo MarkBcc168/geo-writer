@@ -453,8 +453,7 @@ void Report::collect(const Scene& g,const Rules& rules) {
                         text+="\n  equivalent: "+render(f);
                 }
             }
-            int priority=!best->missing.empty()?2:!marker.empty()?1:0;
-            buckets[(best->symmetric?0:3)+priority].push_back(move(text));
+            buckets[{!best->symmetric,best->missing.size(),!marker.empty()}].push_back(move(text));
         }
     }
 }
@@ -466,8 +465,8 @@ void Report::print() const {
     cout<<g.format(g.start,base)<<'\n';
     for (int i:used) if (i>=g.roots) cout<<g.definition(i)<<'\n';
     size_t count=0;
-    for (auto& bucket:buckets) count+=bucket.size();
+    for (auto& [_,bucket]:buckets) count+=bucket.size();
     cout<<count<<" theorem groups\n";
-    for (auto& bucket:buckets) for (auto& line:bucket) cout<<line<<'\n';
+    for (auto& [_,bucket]:buckets) for (auto& line:bucket) cout<<line<<'\n';
 }
 } // namespace geo
