@@ -19,7 +19,7 @@ void Prover::affineDirections() {
     map<Row,pair<int,int>> representatives;
     for (int a:pts) for (int b:pts) if (a<b) {
         Row delta{{a,1},{b,-1}};
-        auto reduced=affine.reduce(delta).remainder;
+        auto reduced=affine.normalForm(delta);
         if (reduced.empty()) continue;
         int coeff=reduced.begin()->second;
         Row key;
@@ -176,7 +176,7 @@ vector<Ids> Prover::partitions(const Group& group) const {
                 r[l]=1;
                 if (i>=group.split) r[-1]=-1;
             }
-            key=angles.reduce(r).remainder;
+            key=angles.normalForm(r);
             key.erase(-1);
         }
         auto& bucket=buckets[key];

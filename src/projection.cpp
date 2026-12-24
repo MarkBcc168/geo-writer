@@ -7,12 +7,12 @@ void Prover::project() {
     // numerical match must never serve as a projection premise.
     map<Row,Ids> buckets;
     for (auto& [pivot,row]:angles.rows) {
-        Row key=angles.reduce({{pivot,1}}).remainder;
+        Row key=angles.normalForm({{pivot,1}});
         key.erase(-1);
         buckets[key].push_back(pivot);
     }
     for (auto& p:projections) {
-        auto key=angles.reduce({{p.axis,1}}).remainder;
+        auto key=angles.normalForm({{p.axis,1}});
         key.erase(-1);
         buckets[key].push_back(p.axis);
     }
@@ -64,7 +64,7 @@ void Prover::project() {
         for (int k:{0,1}) {
             map<Row,Ids> classes;
             for (int i:pts) {
-                auto form=coords[k].reduce({{i,1}}).remainder;
+                auto form=coords[k].normalForm({{i,1}});
                 for (auto [j,c]:form)
                     value[i][k]=field(value[i][k]+1LL*c*field(1LL*j*j+31*j+1));
                 classes[move(form)].push_back(i);
@@ -139,23 +139,37 @@ void Prover::scaledReflections(int l,const array<Basis,2>& coords,
     // Under the same evaluation, reflected segments have opposite
     // slopes. Keep zero components unconditionally (a nonzero form
     // can evaluate to zero). Only exact rows below may certify a hit.
-    vector<array<int,3>> segments;
-    unordered_set<int> slopes;
+    // Batch inversion: one field inverse per frame instead of one per
+    // segment. Store the product preceding x, then remove factors in
+    // reverse order. Keep the original traversal order for exact checks.
+    struct Segment { int a,b,slope; };
+    vector<Segment> segments;
+    int product=1;
     for (int a:relevant) for (int b:relevant) if (a<b) {
         int x=field(value[a][0]-value[b][0]);
         int y=field(value[a][1]-value[b][1]);
-        int slope=0;
-        if (x && y) slope=x==y?1:field(1LL*y*inverse(x));
+        segments.push_back({a,b,x && y?product:0});
+        if (x && y) product=field(1LL*product*x);
+    }
+    unordered_set<int> slopes;
+    int reciprocal=inverse(product);
+    for (auto it=segments.rbegin();it!=segments.rend();++it) {
+        auto& [a,b,slope]=*it;
+        if (slope) {
+            int x=field(value[a][0]-value[b][0]);
+            int y=field(value[a][1]-value[b][1]);
+            slope=field(1LL*y*field(1LL*reciprocal*slope));
+            reciprocal=field(1LL*reciprocal*x);
+        }
         slopes.insert(slope);
-        segments.push_back({a,b,slope});
     }
     map<pair<Row,Row>,pair<int,int>> forms;
     for (auto [a,b,slope]:segments) {
         if (!slopes.contains(-slope)) continue;
         Row delta{{a,1},{b,-1}};
-        Row x=coords[0].reduce(delta).remainder;
+        Row x=coords[0].normalForm(delta);
         if (x.empty()) continue;
-        Row y=coords[1].reduce(delta).remainder;
+        Row y=coords[1].normalForm(delta);
         if (y.empty()) continue;
         int scale=x.begin()->second,inv=inverse(scale);
         for (auto& [_,c]:x) c=field(1LL*c*inv);

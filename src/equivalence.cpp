@@ -16,7 +16,7 @@ vector<Row> EquivalenceIndex::affineKey(const Group& group) const {
     System vectors,best;
     set<int> factors;
     for (auto& t:group.terms) {
-        auto v=p.affine.reduce({{t[0],1},{t[1],-1}}).remainder;
+        auto v=p.affine.normalForm({{t[0],1},{t[1],-1}});
         if (v.empty()) return {};
         factors.insert(abs(v.begin()->second));
         vectors.push_back(move(v));
@@ -81,7 +81,7 @@ vector<vector<Row>> EquivalenceIndex::equations(const Group& g) const {
 pair<vector<Row>,vector<Row>> EquivalenceIndex::normalize(const System& rows) const {
     vector<pair<Row,Row>> sorted;
     auto residue=[&](const Row& r) {
-        Row key=p.angles.reduce(r).remainder;
+        Row key=p.angles.normalForm(r);
         if (key.contains(-1)) {
             if (key.at(-1)%2) key[-1]=1;
             else key.erase(-1);
