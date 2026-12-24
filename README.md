@@ -78,6 +78,7 @@ Run settings are read from the file or standard input. The informational command
 | `disable = incircle, excenter` | Exclude tools from random generation |
 | `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
+| `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_easy = true` | Include fully proved groups. Defaults to false |
 | `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
 | `bound = 10000` | Maximum absolute coefficient in an angle certificate |
@@ -95,9 +96,17 @@ Symmetric groups appear first. Within each symmetry class, unmarked groups come 
 
 All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
 
-Angles at a vertex use one representative per incident line. For example, when P, Q and R are collinear, angle XPQ and angle XPR count as one term. Equalities that collapse to a single term disappear. A single line or circle collects all incident points. Direction groups use `(parallel family) perp (parallel family)`. A `proved` line appears only when there are proved subgroups to list. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
+Angles at a vertex use one representative per incident line. For example, when P, Q and R are collinear, angle XPQ and angle XPR count as one term. Equalities that collapse to a single term disappear. Direction groups use `(parallel family) perp (parallel family)`. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
 
-The symmetry label compares the entire group under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
+### Choosing a statement
+
+The report keeps one term from each class already proved equal or parallel up to a right angle. For collinear and cyclic groups, it can drop a point when a proved subline or subcircle retains enough anchors to recover it. Fully proved groups are visible in their original form only with `show_easy = true`.
+
+Equivalent claims within one trial and proof scope share a representative. The search prefers symmetry, then fewer required initial points, fewer distinct construction steps and lower maximum depth. It counts shared dependencies once. A symmetric statement may need a pair of terms exchanged by the swap. The search tries up to 512 combinations and uses a greedy fallback for larger products.
+
+For example, if the prover already knows that EF is perpendicular to AM, the same new claim can appear as XY parallel to EF or XY perpendicular to AM. When AM needs fewer inputs, the second formulation can mark E and F unused. Set `show_equivalents = true` to also see the other formulations and their definitions. The unused list always describes the primary statement. Alternatives may be asymmetric even for a symmetric primary.
+
+The symmetry label compares the selected statement under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
 
 ## Development
 
@@ -107,6 +116,7 @@ The symmetry label compares the entire group under the chosen swap, or the secon
 - `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and the two components together can prove vector relations, equal lengths and scaled reflections.
 - `src/bisectors.cpp` compares known bisectors. It checks the parent equations first and uses five samples to distinguish the two possible branches. `src/congruence.cpp` checks corresponding angles and equal sides for ASA and SAS.
 - `src/prover.cpp`, `src/scan.cpp` and `src/facts.cpp` alternate deductions to a fixed point without adding auxiliary points. Read [the rule guide](rules/README.md) to extend the inference corpus.
+- `src/equivalence.cpp` hashes reduced direction equations across angle, direction, collinear and cyclic statements. It accounts for sign and right-angle parity and checks the original equations against the coefficient bound before merging. For lengths it compares affine displacements up to endpoint reversal and one common scale. Matching is conservative. Different proof scopes, different bases for large systems, or equivalences requiring extra inference rules can leave separate statements.
 - `src/report.cpp` groups proof results and computes the author-facing labels. Add new markers in `special`.
 
 For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make test`. This checks derived angle and vector rows, line incidence and equal lengths against sample coordinates. Build normally again after `make clean`.

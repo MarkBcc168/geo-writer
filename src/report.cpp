@@ -1,4 +1,6 @@
 #include "report.hpp"
+#include "equivalence.hpp"
+#include <iterator>
 #include <memory>
 
 namespace geo {
@@ -81,7 +83,7 @@ public:
             }
         }
     }
-    bool prepare(Group& group,const Scene& g) const {
+    bool prepare(Group& group,const Scene& g,Group* image=nullptr) const {
         normalize(group);
         Group mirror=group;
         for (auto& t:mirror.terms) for (int& i:t) {
@@ -89,7 +91,9 @@ public:
             if (i<0) return false;
         }
         normalize(mirror);
-        return signature(group)==signature(mirror);
+        bool same=signature(group)==signature(mirror);
+        if (image) *image=move(mirror);
+        return same;
     }
 };
 
@@ -198,6 +202,140 @@ Blocks proved(const Group& group,Prover& prover) {
     }
     return result;
 }
+// A formulation is a complete statement of the outstanding claim.
+// Score the union of dependencies so shared constructions count once.
+struct Formulation {
+    Group group;
+    bool symmetric;
+    Ids deps,missing;
+    int steps=0,depth=0;
+    bool expanded=false;
+    auto cost() const {
+        return tuple{!symmetric,-int(missing.size()),steps,depth,group.terms.size()};
+    }
+};
+
+Formulation evaluate(const Scene& g,const LineIndex& index,Group group) {
+    bool symmetric=index.prepare(group,g);
+    auto points=group.points(),deps=g.closure(points);
+    auto missing=unused(g,points,deps);
+    int depth=0;
+    for (int i:points) depth=max(depth,g.obj[i].depth);
+    int steps=ranges::count_if(deps,[&](int i){return i>=g.roots;});
+    return {move(group),symmetric,move(deps),move(missing),steps,depth};
+}
+
+Group subset(const Group& group,Ids ids) {
+    ranges::sort(ids);
+    Group result{group.kind,{},0,group.right};
+    for (int i:ids) {
+        result.terms.push_back(group.terms[i]);
+        if (i<group.split) result.split++;
+    }
+    return result;
+}
+
+vector<Formulation> variants(const Scene& g,const LineIndex& index,
+                             const Group& group,const Blocks& blocks) {
+    vector<Formulation> result;
+    constexpr size_t limit=512;
+    if (group.kind==Collinear || group.kind==Cyclic) {
+        // Incidence is not pairwise equality. Remove a point only if a
+        // proved subline/subcircle still has enough anchors to restore it.
+        int m=group.kind==Cyclic?3:2;
+        Ids all(group.terms.size());
+        iota(all.begin(),all.end(),0);
+        set<Ids> visited;
+        auto trim=[&](auto&& self,const Ids& ids)->void {
+            if (visited.size()>=limit || !visited.insert(ids).second) return;
+            bool smaller=false;
+            for (auto& block:blocks) {
+                Ids common;
+                ranges::set_intersection(ids,block,back_inserter(common));
+                if (int(common.size())<=m) continue;
+                for (int i:common) {
+                    auto next=ids;
+                    erase(next,i);
+                    self(self,next);
+                    smaller=true;
+                    if (visited.size()>=limit) break;
+                }
+            }
+            if (!smaller) result.push_back(evaluate(g,index,subset(group,ids)));
+        };
+        trim(trim,all);
+    } else {
+        // Pick one term from each proved class. For large products use
+        // incremental dependency cost instead of exponential enumeration.
+        size_t count=1;
+        for (auto& b:blocks) {
+            count*=b.size();
+            if (count>limit) break;
+        }
+        Ids chosen;
+        if (count<=limit) {
+            for (size_t n=0;n<count;n++) {
+                size_t code=n;
+                chosen.clear();
+                for (auto& b:blocks) {
+                    chosen.push_back(b[code%b.size()]);
+                    code/=b.size();
+                }
+                result.push_back(evaluate(g,index,subset(group,chosen)));
+            }
+        } else {
+            for (auto& b:blocks) {
+                int best=b.front();
+                auto score=[&](int i){
+                    auto ids=chosen;
+                    ids.push_back(i);
+                    return evaluate(g,index,subset(group,ids)).cost();
+                };
+                auto cost=score(best);
+                for (int i:b) if (auto c=score(i);c<cost) { best=i; cost=c; }
+                chosen.push_back(best);
+            }
+            result.push_back(evaluate(g,index,subset(group,chosen)));
+        }
+    }
+    // If the swap interchanges two members of the same class, a
+    // symmetric statement can require both. Keep that option available.
+    if (result.empty() || ranges::none_of(result,&Formulation::symmetric)) {
+        auto full=evaluate(g,index,group);
+        if (result.empty()) result.push_back(move(full));
+        else if (full.symmetric) {
+            // Complete just the chosen terms under the involution,
+            // keeping the dependencies of unrelated terms out.
+            size_t n=result.size();
+            for (size_t i=0;i<n;i++) {
+                Group image;
+                index.prepare(result[i].group,g,&image);
+                set<Ids> wanted;
+                auto include=[&](Ids t) {
+                    if (t.size()==2 && t.front()>t.back()) swap(t.front(),t.back());
+                    wanted.insert(t);
+                };
+                for (auto t:result[i].group.terms) include(t);
+                for (auto t:image.terms) {
+                    if (group.kind==Angle && ranges::find(group.terms,t)==group.terms.end())
+                        swap(t.front(),t.back());
+                    include(t);
+                }
+                Ids ids;
+                for (int j=0;j<int(group.terms.size());j++) {
+                    auto t=group.terms[j];
+                    if (t.size()==2 && t.front()>t.back()) swap(t.front(),t.back());
+                    if (wanted.contains(t)) ids.push_back(j);
+                }
+                auto candidate=evaluate(g,index,subset(group,ids));
+                if (candidate.symmetric && candidate.cost()<full.cost()) full=move(candidate);
+            }
+            full.expanded=true;
+            result.push_back(move(full));
+        }
+    }
+    return result;
+}
 } // namespace
 
 Ids Report::registerObjects(const Scene& g) {
@@ -254,46 +392,69 @@ void Report::collect(const Scene& g,const Rules& rules) {
     auto global=registerObjects(g);
     auto display=selectGroups(groups,g.opt.disabledCoincidences);
     LineIndex index(groups,global);
-    vector<bool> symmetry(display.size());
-    // Reuse a prover for groups with identical construction ancestry.
-    // A fresh local index also restores line representatives excluded
-    // by the scope and avoids rescanning the full trial for every goal.
     map<Ids,vector<int>> batches;
     for (int i=0;i<int(display.size());i++) {
-        symmetry[i]=index.prepare(display[i],g);
-        if (display[i].terms.size()<2 || (g.opt.symmetric && !symmetry[i])) continue;
+        index.prepare(display[i],g);
+        if (display[i].terms.size()<2) continue;
         batches[g.opt.local?g.closure(display[i].points()):Ids{}].push_back(i);
     }
     for (auto& [scope,indices]:batches) {
         if (g.opt.local) selectScope(scope);
+        EquivalenceIndex classes(*prover);
+        map<int,vector<Formulation>> families;
         for (int i:indices) {
             auto& group=display[i];
-            bool sym=symmetry[i];
-            auto pts=group.points(),deps=g.closure(pts);
             auto blocks=proved(group,*prover);
             bool easy=blocks.size()==1 && blocks.front().size()==group.terms.size();
-            if (easy && !g.opt.easy) continue;
-            Group named=group;
-            for (auto& term:named.terms) for (int& id:term) id=global[id];
-            if (!seen.emplace(group.kind,signature(named)).second) continue;
-            for (int id:deps) used.insert(global[id]);
-            Ids all(group.terms.size());
-            iota(all.begin(),all.end(),0);
-            string marker=special(g,group);
-            auto missing=unused(g,pts,deps);
-            string text=describe(catalog,named,all)+marker;
-            text+=sym?" [symmetric]":" [asymmetric]";
-            text+=" "+g.format("unused",missing);
-            if (easy) text+=" [proved]";
-            else {
-                bool any=false;
-                for (auto& block:blocks) if (block.size()>1) {
-                    text+=(any?" ; ":"\n  proved: ")+describe(catalog,named,block);
-                    any=true;
+            if (easy) {
+                if (g.opt.easy) families[i-int(display.size())].push_back(evaluate(g,index,group));
+                continue;
+            }
+            auto choices=variants(g,index,group,blocks);
+            if (g.opt.symmetric && ranges::none_of(choices,&Formulation::symmetric)) continue;
+            // Use the compact claim for matching, even if it takes a
+            // larger formulation to make the symmetry visible.
+            int id=classes.classify(choices.front().group);
+            auto& family=families[id];
+            if (g.opt.showEquivalents) {
+                for (auto& choice:choices) family.push_back(move(choice));
+            } else {
+                auto best=ranges::min_element(choices,{},&Formulation::cost);
+                if (family.empty()) family.push_back(move(*best));
+                else if (best->cost()<family.front().cost()) family.front()=move(*best);
+            }
+        }
+        for (auto& [id,family]:families) {
+            auto best=ranges::min_element(family,{},&Formulation::cost);
+            if (g.opt.symmetric && !best->symmetric) continue;
+            auto named=[&](Group group) {
+                for (auto& term:group.terms) for (int& point:term) point=global[point];
+                return group;
+            };
+            auto primary=named(best->group);
+            if (!seen.emplace(primary.kind,signature(primary)).second) continue;
+            auto render=[&](const Formulation& f) {
+                for (int j:f.deps) used.insert(global[j]);
+                Ids all(f.group.terms.size());
+                iota(all.begin(),all.end(),0);
+                return describe(catalog,named(f.group),all);
+            };
+            string marker=special(g,best->group);
+            string text=render(*best)+marker;
+            text+=best->symmetric?" [symmetric]":" [asymmetric]";
+            text+=" "+g.format("unused",best->missing);
+            if (id<0) text+=" [proved]";
+            if (g.opt.showEquivalents && family.size()>1) {
+                set<pair<Kind,Blocks>> printed{{primary.kind,signature(primary)}};
+                for (auto& f:family) {
+                    if (f.expanded) continue;
+                    auto other=named(f.group);
+                    if (printed.emplace(other.kind,signature(other)).second)
+                        text+="\n  equivalent: "+render(f);
                 }
             }
-            int priority=!missing.empty()?2:!marker.empty()?1:0;
-            buckets[(sym?0:3)+priority].push_back(move(text));
+            int priority=!best->missing.empty()?2:!marker.empty()?1:0;
+            buckets[(best->symmetric?0:3)+priority].push_back(move(text));
         }
     }
 }
