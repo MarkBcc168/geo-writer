@@ -8,6 +8,8 @@ spiral.swap turn XABCD turn XBADC -> turn XACBD
 spiral.swap turn XABCD turn XBADC -> turn XCADB
 spiral.midpoint turn XABCD turn XBADC mid MAB mid NCD -> turn XACMN
 spiral.midpoint turn XABCD turn XBADC mid AEB mid CFD -> turn XACEF
+spiral.orth turn XABCD turn XBADC orth PXAB orth QXCD -> turn XACPQ
+spiral.circum turn XABCD turn XBADC circum PXAB circum QXCD -> turn XACPQ
 reflection.normal mirror XYL -> ang XY -L -90
 reflection.radius mirror XYL on PL -> iso PXY
 reflection.direction mirror XYL on PL -> ang PX PY -L -L

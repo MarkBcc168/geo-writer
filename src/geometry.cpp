@@ -105,7 +105,7 @@ int Scene::add(string op,Ids a,string name) {
         name="_"+to_string(id);
         while (names.contains(name)) name+="_";
     }
-    Object o{name,op,a,tools.at(op)[0],1};
+    Object o{name,op,a,tools.at(op)[0],0};
     for (int i:a) o.depth=max(o.depth,obj[i].depth);
     if(tools.find(o.op)->second.front() == 'P') 
         o.depth += 1;
