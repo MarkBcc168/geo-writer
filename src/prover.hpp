@@ -16,6 +16,9 @@ class Prover {
     Basis angles,affine;
     vector<Projection> projections;
     vector<Step> steps{{}};
+    int nextReason=0;
+    vector<Ids> rightCandidates;
+    set<Ids> processedFrames;
     set<pair<string,Ids>> known;
     map<int,int> parent,link;
     map<int,Ids> incidence;
@@ -33,6 +36,7 @@ class Prover {
     void fact(string,Ids,int);
     void apply(const Rule&,const Binding&,const Ids&);
     void seed(int);
+    void findRightAngles();
     void scan();
     void affineDirections();
     map<Ids,int> bisectors;
@@ -40,6 +44,8 @@ class Prover {
     void congruence();
     size_t lastRank=0;
     void project();
+    void scaledReflections(int axis,const array<Basis,2>&,
+                           const vector<array<int,2>>& values);
     int root(int) const;
     int equal(int,int);
     Row turn(const Ids& a) const;

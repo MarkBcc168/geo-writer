@@ -11,6 +11,7 @@ inline int field(long long value) {
     return int(value);
 }
 inline int inverse(int a) {
+    if (a==1 || a==-1) return a;
     int r=1;
     for (int n=prime-2;n;n>>=1) {
         if (n&1) r=field(1LL*r*a);
@@ -35,6 +36,7 @@ inline Row difference(Row a,const Row& b) { return accumulate(a,b,-1); }
 struct Reduction { Row remainder, reasons; };
 struct Basis {
     map<int,Reduction> rows;
+    bool trackReasons=true;
     int bound=0; // nonzero only for directions modulo 180 degrees
     Reduction reduce(Row r) const {
         Row reasons;
@@ -70,6 +72,7 @@ struct Basis {
         int scale=inverse(c);
         auto& entry=rows[pivot];
         accumulate(entry.remainder,rest,scale);
+        if (!trackReasons) return true;
         entry.reasons[reason]=scale;
         accumulate(entry.reasons,used,-scale);
         return true;

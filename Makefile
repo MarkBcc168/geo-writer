@@ -11,8 +11,12 @@ src/%.o: src/%.cpp
 
 -include $(OBJECTS:.o=.d)
 
-.PHONY: test clean
+.PHONY: test stress benchmark clean
 test: geo-writer
 	sh tests/run.sh
+stress: geo-writer
+	python3 tests/stress.py
+benchmark: geo-writer
+	python3 tests/benchmark.py
 clean:
 	rm -f geo-writer src/*.o src/*.d

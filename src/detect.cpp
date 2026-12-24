@@ -37,24 +37,33 @@ namespace {
 using Term=array<int,3>;
 struct Entry {
     Term t;
-    int next, group=-1;
+    int next, cell, group=-1;
 };
 // Store only representatives in the hash chains. Probe adjacent cells so
 // rounding at a cell boundary cannot split an otherwise identical key.
 struct Index {
-    unordered_map<long long,int> head;
+    vector<int> head;
     vector<Entry> entries;
     vector<vector<Term>> matches;
 
+    // Contiguous chains keep the cubic searches free of per-key allocations.
+    // The mask only selects a chain. Compare the full cell and all samples.
+    explicit Index(size_t expected) {
+        expected=min(expected,size_t(1)<<23);
+        size_t capacity=16;
+        while (capacity<expected) capacity*=2;
+        head.assign(capacity,-1);
+        entries.reserve(expected);
+    }
+    int& chain(int cell) { return head[size_t(cell)&(head.size()-1)]; }
+
     template<class Equal>
     void insert(double key,Term t,Equal equal) {
-        auto cell=llround(key*1e7);
-        for (auto k=cell-1;k<=cell+1;k++) {
-            auto it=head.find(k);
-            if (it==head.end()) continue;
-            for (int i=it->second;i>=0;i=entries[i].next) {
+        int cell=int(llround(key*1e7));
+        for (int k=cell-1;k<=cell+1;k++) {
+            for (int i=chain(k);i>=0;i=entries[i].next) {
                 auto& e=entries[i];
-                if (!equal(e.t)) continue;
+                if (e.cell!=k || !equal(e.t)) continue;
                 if (e.group<0) {
                     e.group=matches.size();
                     matches.push_back({e.t});
@@ -63,17 +72,14 @@ struct Index {
                 return;
             }
         }
-        int& h=head.try_emplace(cell,-1).first->second;
-        entries.push_back({t,h});
+        int& h=chain(cell);
+        entries.push_back({t,h,cell});
         h=int(entries.size())-1;
     }
 };
 double key(Point z) { return z.real()+.417*z.imag(); }
 Point direction(const Scene& g,Term t,int s) {
     return dir(g.p(t[0],s)-g.p(t[1],s));
-}
-Point angle(const Scene& g,Term t,int s) {
-    return phase(g.p(t[0],s),g.p(t[1],s),g.p(t[2],s));
 }
 Point center(const Scene& g,Term t,int s) {
     Point x=g.p(t[0],s),u=g.p(t[1],s)-x,v=g.p(t[2],s)-x;
@@ -86,7 +92,24 @@ template<class F> bool every(F check) {
 } // namespace
 
 vector<Group> detect(const Scene& g,const Ids& pts) {
-    Index lengths,dirs,circles,angles;
+    if (pts.size()<3) return {};
+    size_t n=pts.size(),pairs=n*(n-1)/2,triples=pairs*(n-2)/3;
+    bool cyclic=g.opt.proof || !g.opt.disabledCoincidences.contains("cyclic");
+    Index lengths(pairs),dirs(pairs),circles(cyclic?triples:0);
+    // Reuse each arm across all triples at its vertex. Index by the
+    // active points only, including in a restricted proof scope.
+    vector<size_t> index(g.obj.size());
+    for (size_t i=0;i<n;i++) index[pts[i]]=i;
+    bool needAngles=g.opt.proof || !g.opt.disabledCoincidences.contains("angle");
+    vector<array<Point,samples>> arms(cyclic || needAngles?n*n:0);
+    auto arm=[&](int a,int b) -> auto& { return arms[index[a]*n+index[b]]; };
+    if (!arms.empty()) {
+        for (int a:pts) for (int b:pts) if (a<b)
+            for (int s=0;s<samples;s++) arm(a,b)[s]=arm(b,a)[s]=direction(g,{a,b},s);
+    }
+    auto angle=[&](Term t,int s) {
+        return arm(t[1],t[2])[s]*conj(arm(t[1],t[0])[s]);
+    };
     vector<Group> out;
     for (int a:pts) for (int b:pts) if (a<b) {
         Term ab{a,b};
@@ -100,11 +123,11 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
                 return close(abs(g.p(a,s)-g.p(b,s))/abs(g.p(t[0],s)-g.p(t[1],s)),1);
             });
         });
-        if (!g.opt.proof && g.opt.disabledCoincidences.contains("cyclic")) continue;
+        if (!cyclic) continue;
         for (int c:pts) if (c>b) {
             Term abc{a,b,c};
-            if (!every([&](int s){return !close(angle(g,abc,s).real(),1) ||
-                                              !close(angle(g,abc,s).imag());})) continue;
+            if (!every([&](int s){return !close(angle(abc,s).real(),1) ||
+                                              !close(angle(abc,s).imag());})) continue;
             auto o=center(g,abc,0);
             double r=abs(o-g.p(a));
             circles.insert(key(o/(1.+abs(o)))+.31*log(r),abc,[&](Term t){
@@ -122,6 +145,7 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
         for (int i:ids) circle.terms.push_back({i});
         out.push_back(move(circle));
     }
+    circles=Index(0); // Release the circle index before allocating the angle index.
     for (auto& group:dirs.matches) {
         Group lines{Direction,{}};
         vector<Ids> perp;
@@ -158,19 +182,20 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
         for (auto t:group) equal.terms.push_back({t[0],t[1]});
         out.push_back(move(equal));
     }
-    if (!g.opt.proof && g.opt.disabledCoincidences.contains("angle")) return out;
+    if (!needAngles) return out;
+    Index angles(3*triples);
     for (int b:pts) for (int a:pts) if (a!=b) for (int c:pts) if (c>a && c!=b) {
         Term abc{a,b,c};
-        Point z=angle(g,abc,0);
+        Point z=angle(abc,0);
         if (close(abs(z-1.))) continue;
         if (z.imag()<0 && !close(z.imag())) { swap(abc[0],abc[2]); z=conj(z); }
         angles.insert(key(z),abc,[&](Term t){
-            return every([&](int s){return close(abs(angle(g,abc,s)-angle(g,t,s)));});
+            return every([&](int s){return close(abs(angle(abc,s)-angle(t,s)));});
         });
     }
     for (auto& group:angles.matches) {
         Group equal{Angle,{}};
-        equal.right=every([&](int s){return close(abs(angle(g,group[0],s)+1.));});
+        equal.right=every([&](int s){return close(abs(angle(group[0],s)+1.));});
         for (auto t:group) equal.terms.emplace_back(t.begin(),t.end());
         out.push_back(move(equal));
     }

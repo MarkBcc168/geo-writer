@@ -11,6 +11,7 @@ const map<string,string> tools = {
     {"incenter","PPPP"}, {"excenter","PPPP"},
     {"circumcircle","CPPP"}, {"incircle","CPPP"},
     {"diameter","CPP"}, {"circle","CPP"}, {"tangent","LCP"},
+    {"antipode","PCP"},
     {"intersect","PLL"}, {"line_circle","PLCP"}, {"circle_circle","PCCP"}
 };
 
@@ -31,6 +32,7 @@ static Shape evaluate(const string& op, Shape a, Shape b, Shape c) {
     if (op=="reflect_point") return {2.*y-x};
     if (op=="diameter") return {m,{},abs(x-m)};
     if (op=="circle") return {x,{},abs(x-y)};
+    if (op=="antipode") return {2.*x-y};
     if (op=="tangent") return {y,I*unit(y-x)};
     if (op=="intersect") {
         double t=cross(a.d,b.d);
@@ -84,10 +86,11 @@ int Scene::add(string op,Ids a,string name) {
         if (types()=="LCP") op="line_circle";
         if (types()=="CCP") op="circle_circle";
     }
+    if (op=="antipode" && types()=="PC") swap(a[0],a[1]);
     if (!tools.contains(op) || tools.at(op).substr(1)!=types())
         throw runtime_error("unknown construction or wrong arguments: "+op);
     if (set<int>(a.begin(),a.end()).size()!=a.size()) throw Invalid{};
-    if (op=="tangent" && !on(a[1],a[0])) throw Invalid{};
+    if ((op=="antipode" || op=="tangent") && !on(a[1],a[0])) throw Invalid{};
     if ((op=="line_circle" || op=="circle_circle") && (!on(a[2],a[0]) || !on(a[2],a[1])))
         throw Invalid{};
     int id=obj.size();

@@ -189,7 +189,7 @@ int Scene::construct(const string& op) {
         erase_if(pool,[&](int i){return ranges::find(args,i)!=args.end();});
         args.push_back(pick(pool));
     }
-    if (op=="tangent" || op=="line_circle" || op=="circle_circle") {
+    if (op=="antipode" || op=="tangent" || op=="line_circle" || op=="circle_circle") {
         int circle=op=="line_circle"?args[1]:args[0];
         Ids pts=ofType('P');
         erase_if(pts,[&](int i){return !on(i,circle);});

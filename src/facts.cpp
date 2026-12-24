@@ -148,19 +148,24 @@ void Prover::seed(int i) {
         put("iso",{i,a,b}); put("iso",{i,b,c});
     } else if (k=="orthocenter") put("orth",{i,a,b,c});
     else if (k=="incenter" || k=="excenter") put("incenter",{i,a,b,c});
-    else if (k=="circumcircle") { on(a,i); on(b,i); on(c,i); }
-    else if (k=="incircle") {
+    else if (k=="antipode") { on(b,a); on(i,a); put("diameter",{a,b,i}); }
+    else if (k=="circumcircle" || k=="incircle") {
+        bool circum=k=="circumcircle";
+        if (circum) { on(a,i); on(b,i); on(c,i); }
+        string center=circum?"circumcenter":"incenter";
         auto vertices=o.args;
         ranges::sort(vertices);
-        for (int j=0;j<size;j++) if (active[j] && g.obj[j].op=="incenter") {
+        for (int j=0;j<size;j++) if (active[j] && g.obj[j].op==center) {
             auto args=g.obj[j].args;
             ranges::sort(args);
             if (args==vertices) {
                 put("center",{j,i});
+                if (circum) continue;
                 for (int h=0;h<size;h++) if (active[h] && g.obj[h].op=="foot" &&
                     g.obj[h].args[0]==j && g.on(h,i)) on(h,i);
             }
         }
+        if (circum) return;
         for (auto [x,y]:{pair{a,b},pair{b,c},pair{c,a}}) {
             for (int j=0;j<size;j++) if (active[j] && g.obj[j].type=='L' &&
                 g.on(x,j) && g.on(y,j)) put("contact",{j,i});

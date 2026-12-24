@@ -31,6 +31,7 @@ static int run(int argc,char** argv) {
     auto rules=readRules(opt.rules);
     Report report;
     for (int i=0;i<(opt.proof?1:opt.trials);i++) {
+        if (!opt.proof) cerr<<"Trial "<<i+1<<"/"<<opt.trials<<" (seed "<<opt.seed+i<<")\n";
         Scene scene(opt,opt.seed+i);
         istringstream input(source);
         scene.parse(input);
@@ -38,6 +39,7 @@ static int run(int argc,char** argv) {
         if (!opt.proof) {
             scene.generate();
             scene.identifyTwins();
+            cerr<<"  Checking "<<scene.ofType('P').size()<<" points\n";
         }
         report.collect(scene,rules);
     }

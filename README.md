@@ -29,6 +29,8 @@ prove equal(E, A, E, M)
 prove perpendicular(E, F, A, M)
 ```
 
+Generation writes the trial number, seed and actual point count to standard error. Use `./geo-writer problem.geo > theorems.txt` to save just the combined report. Add `2> progress.log` to save the progress messages and warnings separately.
+
 Generation ignores the goals. Proof mode runs once on the supplied construction without random extensions. Each goal gets a numbered derivation, `NOT PROVED` if the search ran out of deductions, or `NUMERICAL MISMATCH` if a sample failed. The last two statuses are normal results. Input errors exit with code 2.
 
 ## Construction language
@@ -45,11 +47,23 @@ Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadri
 | `circumcenter(A,B,C)`, `orthocenter(A,B,C)`, `incenter(A,B,C)`, `excenter(A,B,C)` | Triangle centers. The excenter is opposite A |
 | `circumcircle(A,B,C)`, `incircle(A,B,C)` | Circumcircle or incircle |
 | `diameter(A,B)`, `circle(O,A)` | Circle on diameter AB or centered at O through A |
+| `antipode(k,A)` | Point diametrically opposite A on circle k. A must lie on k. The reversed argument order also works |
 | `tangent(k,A)` | Tangent at a known point A on circle k |
 | `intersect(l,m)` | Intersection of two lines |
 | `intersect(l,k,A)`, `intersect(k,h,A)` | Other intersection given a known common point A. Also named `line_circle` and `circle_circle` |
 
 Goal forms are `prove collinear(A,B,C)`, `prove cyclic(A,B,C,D)`, `prove parallel(A,B,C,D)`, `prove perpendicular(A,B,C,D)`, `prove equal(A,B,C,D)`, `prove angle(A,B,C,D,E,F)` and `prove midpoint(M,A,B)`. Four-argument pair comparisons refer to AB and CD. Angles ABC and DEF are directed modulo 180 degrees. The detector omits straight angles.
+
+For example, the diameter AD gives both right angles immediately, even without constructing the center.
+
+```text
+mode = proof
+triangle(A,B,C)
+k = circumcircle(A,B,C)
+D = antipode(k,A)
+prove perpendicular(A,B,B,D)
+prove perpendicular(A,C,C,D)
+```
 
 ## File settings
 
@@ -86,13 +100,13 @@ Run settings are read from the file or standard input. The informational command
 
 You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
 
-The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility.
+The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Antipode is enabled by default. Use `disable = antipode` to replay seeds from the previous tool set.
 
 Disabling parallelism leaves separate perpendicular pairs. Disabling perpendicularity leaves the two parallel families separate. The prover still uses internal line and distance relations even when hidden. Disabling `angle` or `cyclic` skips the corresponding cubic search, so some similarity or cyclic deductions can be lost during generation. Explicit proof mode always retains all searches.
 
 ## Reading the results
 
-Symmetric groups appear first. Within each symmetry class, unmarked groups come first, followed by groups tagged as isosceles trapezoids or right angles. Any group with unused initial points goes last in its class. Ties retain discovery order.
+Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede isosceles trapezoids and right-angle groups. Ties retain discovery order.
 
 All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
 
@@ -121,4 +135,12 @@ The symmetry label compares the selected statement under the chosen swap, or the
 
 For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make test`. This checks derived angle and vector rows, line incidence and equal lengths against sample coordinates. Build normally again after `make clean`.
 
-Run `python3 tests/stress.py` to reproduce the [stress test and remaining examples](tests/stress.md).
+### Test and benchmark commands
+
+| Command | Coverage |
+| --- | --- |
+| `make test` | Linear algebra, proof traces, antipodes, generation, ordering and representative selection |
+| `make stress` | 240 small seeded configurations. See [counts and remaining examples](tests/stress.md) |
+| `make benchmark` | One complete generation run per size with seed 1 and 100, 150 or 200 additional points on a generic triangle |
+
+The last two commands require Python 3. Benchmark times include detection, proof search and report generation. Compare builds on the same machine with the same compiler, enabled tools and rules. For a fixed scene, the prover reuses numerical right-angle candidates and skips unchanged projection frames. It uses finite-field evaluations to reject incompatible projected components early. Every surviving match still needs a proof using the full equations.

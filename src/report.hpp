@@ -1,5 +1,6 @@
 #pragma once
 #include "prover.hpp"
+#include <tuple>
 
 namespace geo {
 // Trial-local IDs are reusable. Intern construction expressions in a shared
@@ -9,8 +10,8 @@ class Report {
     map<pair<string,Ids>,int> constructions;
     set<pair<Kind,vector<Ids>>> seen;
     set<int> used;
-    // Stable buckets by symmetry, then unmarked / special / unused.
-    array<vector<string>,6> buckets;
+    // Preserve discovery order within each symmetry, unused count and marker class.
+    map<tuple<bool,size_t,bool>,vector<string>> buckets;
     Ids registerObjects(const Scene&);
 public:
     void collect(const Scene&,const Rules&);
