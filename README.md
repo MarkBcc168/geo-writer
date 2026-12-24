@@ -195,7 +195,7 @@ The report defines a line through B and C and prints X as a foot. Both definitio
 
 ### Choosing a replacement
 
-The generator checks the replacement against all five samples. It discards invalid constructions, mismatches and proposals that do not improve the current definition. Among alternatives it prefers, in order, lower depth, fewer distinct ancestor points, fewer distinct ancestor construction steps and a cheaper final operation. Exact ties retain the current definition.
+The generator checks the replacement against all five samples. It discards invalid constructions, mismatches and proposals that do not improve the current definition. Among alternatives it prefers, in order, lower depth, fewer distinct ancestor points, fewer distinct ancestor construction steps and a cheaper final operation. If those costs tie, fewer distinct circle ancestors win. Each circle counts once, whether constructed with `circle`, `diameter`, `circumcircle` or `incircle`. For example, `tangent(diameter(A,P),P)` simplifies to `perpendicular_line(P,line(A,P))` because the latter uses a line instead of a circle. Exact ties retain the current definition.
 
 | Final operation | Cost |
 | --- | ---: |
@@ -207,4 +207,3 @@ The generator checks the replacement against all five samples. It discards inval
 | Circle-circle intersection | 6 |
 
 Rules and numerical cleanup run until a pass finds no improvement. The search is greedy. A different rule order can lead to different final forms. The program replays the cleaned diagram from its original vertices and falls back to the original diagram if a descendant fails the numerical checks. Numerical agreement cannot prove an identity. Test new rules on a small input with `show_easy = true` and inspect the definitions.
-
