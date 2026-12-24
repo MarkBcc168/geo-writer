@@ -6,6 +6,8 @@ incenter.angle incenter IABC -> ang BI CI -AI -BC -90
 bisector.definition bisect BACI -> ang AI AI -AB -AC
 spiral.swap turn XABCD turn XBADC -> turn XACBD
 spiral.swap turn XABCD turn XBADC -> turn XCADB
+spiral.midpoint turn XABCD turn XBADC mid MAB mid NCD -> turn XACMN
+spiral.midpoint turn XABCD turn XBADC mid AEB mid CFD -> turn XACEF
 reflection.normal mirror XYL -> ang XY -L -90
 reflection.radius mirror XYL on PL -> iso PXY
 reflection.direction mirror XYL on PL -> ang PX PY -L -L
