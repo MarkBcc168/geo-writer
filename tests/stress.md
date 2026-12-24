@@ -10,6 +10,8 @@ Build with `make`, then run `python3 tests/stress.py` from the repository root. 
 | Cyclic quadrilateral | 140 → 0 | 252 → 23 |
 | Total | 844 → 4 | 2053 → 141 |
 
+The table above counts groups before report simplification. Running the same inputs with representative selection on GCC 14 gives one displayed representative for +8 and 46 for +12 (13 triangle, 26 symmetric, 0 affine, 7 cyclic). The reduction from 145 groups to 47 comes from grouping equivalent statements. The underlying proof search is unchanged.
+
 A single missing fact may account for many groups. For example, all four remaining groups in the first batch come from the same configuration. The second batch was also used to refine rules. These counts measure regression coverage, not the probability of proving a new problem. Sample-based branch choices and prime-field elimination are heuristic. The test does not certify completeness or soundness.
 
 ## How some misses were resolved

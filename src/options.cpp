@@ -39,6 +39,7 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     else if (key=="symmetry") opt.swap=value;
     else if (key=="symmetric_only") opt.symmetric=choice("false","true");
     else if (key=="show_easy") opt.easy=choice("false","true");
+    else if (key=="show_equivalents") opt.showEquivalents=choice("false","true");
     else if (key=="disable" || key=="only" || key=="disable_coincidences") {
         if (key=="only" && first)
             for (auto& [op,_]:tools) opt.disabled.insert(op);

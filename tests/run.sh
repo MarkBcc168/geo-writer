@@ -257,4 +257,67 @@ prove angle(A,C,M,D,T,B)
 prove parallel(Q,R,S,W)
 EOF
 check_proofs "$tmp/input"
+
+# All four statements from the fixed trial reduce to two claims. Explicit
+# replay makes the formerly generated objects additional input points.
+./geo-writer tests/representatives.geo >"$tmp/compact"
+grep -qx '2 theorem groups' "$tmp/compact"
+grep -Fq '(line(A, M)) perp (line(_63, _64)) [symmetric] unused(E, F,' "$tmp/compact"
+grep -Fq 'angle(_103, F, A) = angle(_104, E, A)' "$tmp/compact"
+if grep -Eq 'equivalent:|^_57 =|^_58 =|^  proved:' "$tmp/compact"; then exit 1; fi
+{ echo 'show_equivalents = false'; cat tests/representatives.geo; } | ./geo-writer | cmp "$tmp/compact" -
+{ echo 'show_equivalents = true'; cat tests/representatives.geo; } | ./geo-writer >"$tmp/verbose"
+grep -Fq 'equivalent: angle(_14, _104, E) = angle(_15, _103, F)' "$tmp/verbose"
+grep -Fq 'equivalent: angle(A, M, B) = angle(_63, _64, C)' "$tmp/verbose"
+grep -Fq 'equivalent: (line(E, F) || line(_63, _64))' "$tmp/verbose"
+grep -q '^_57 = ' "$tmp/verbose"
+grep -v '^  equivalent:' "$tmp/verbose" | sed -n '/theorem groups/,$p' >"$tmp/primary"
+sed -n '/theorem groups/,$p' "$tmp/compact" | cmp "$tmp/primary" -
+
+# The replay contains different proof scopes. An index
+# must never reuse row IDs after the underlying basis has changed.
+{ echo 'scope = used'; cat tests/representatives.geo; } | ./geo-writer >"$tmp/local"
+grep -Fq '(line(A, M)) perp (line(_63, _64))' "$tmp/local"
+
+# Remove the equal-chord rule to expose two scaled copies of the same
+# unresolved length claim.
+mkdir "$tmp/minimal"
+echo 'midpoint.collinear mid MAB -> col MAB' >"$tmp/minimal/min.rules"
+./geo-writer >"$tmp/affine" <<EOF
+points=0
+show_equivalents=true
+rules=$tmp/minimal
+disable_coincidences=angle,cyclic,parallel,perpendicular,collinear
+triangle(A,B,C)
+D=trapezoid(A,B,C)
+E=trapezoid(A,C,B)
+H=orthocenter(A,E,B)
+K=orthocenter(A,D,C)
+M=midpoint(H,B)
+N=midpoint(K,C)
+EOF
+grep -qx '1 theorem groups' "$tmp/affine"
+grep -Fq 'length(B, H) = length(C, K) [symmetric] unused(M, N)' "$tmp/affine"
+grep -Fq 'equivalent: length(B, M) = length(C, N)' "$tmp/affine"
+reject <<'EOF'
+show_equivalents=maybe
+triangle(A,B,C)
+EOF
+
+# A proved base circle needs only three anchors, a line only two.
+./geo-writer >"$tmp/incidence" <<EOF
+rules=$tmp/minimal
+points=0
+show_equivalents=true
+disable_coincidences=equal, angle, parallel, perpendicular
+cyclic_quadrilateral(A,B,C,D)
+M=midpoint(B,C)
+P=reflect_line(C,perpendicular_line(B,line(B,C)))
+X=intersect(line(A,M),circumcircle(A,B,C),A)
+EOF
+grep -qx '2 theorem groups' "$tmp/incidence"
+grep -Fq 'cyclic(A, B, C, X) [symmetric] unused(D, P)' "$tmp/incidence"
+grep -Fq 'equivalent: cyclic(B, C, D, X)' "$tmp/incidence"
+grep -Fq 'collinear(B, C, P) [asymmetric] unused(A, D, M, X)' "$tmp/incidence"
+grep -Fq 'equivalent: collinear(C, M, P)' "$tmp/incidence"
 echo 'All tests passed'

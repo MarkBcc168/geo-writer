@@ -7,6 +7,7 @@ namespace geo {
 struct Step { string text; Ids parents; };
 struct Projection { int axis; Row row; int reason; };
 class Prover {
+    friend class EquivalenceIndex;
     const Scene& g;
     const vector<Group>& groups;
     Ids active,pts;
