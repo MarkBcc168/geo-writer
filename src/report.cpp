@@ -405,8 +405,10 @@ void Report::collect(const Scene& g,const Rules& rules) {
         };
         map<int,Family> families;
         auto rank=[&](const Formulation& f) {
-            bool quad=f.group.kind==Cyclic && f.group.terms.size()==4;
-            return tuple{g.opt.symmetric && !f.symmetric,!quad,f.cost()};
+            int priority=f.group.kind==Collinear?0:
+                         f.group.kind==Cyclic && f.group.terms.size()==4?1:
+                         f.group.kind==Direction?2:3;
+            return tuple{g.opt.symmetric && !f.symmetric,priority,f.cost()};
         };
         for (int i:indices) {
             auto& group=display[i];

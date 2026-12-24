@@ -1,4 +1,10 @@
-sed -n '/^triangle(/,$p' examples/triangle.geo >"$tmp/base"
+cat >"$tmp/base" <<'EOF'
+triangle(A, B, C)
+M = midpoint(B,C)
+p = perp_bisector(A,M)
+E = intersect(p, line(A,C))
+F = intersect(p, line(A,B))
+EOF
 { echo 'points = 0'; echo 'show_easy = true'; echo 'scope = used'; cat "$tmp/base"; } |
     ./geo-writer >"$tmp/out"
 grep -Fq 'collinear(A, C, E) [asymmetric] unused(B, F)  |  num_points(5) [proved]' "$tmp/out"

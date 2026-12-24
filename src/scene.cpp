@@ -215,14 +215,23 @@ int Scene::construct(const string& op) {
 
 void Scene::generate() {
     vector<string> enabled;
-    for (auto& [op,sig]:tools) if (!opt.disabled.contains(op)) enabled.push_back(op);
+    vector<double> weights;
+    for (auto& [op,sig]:tools) if (!opt.disabled.contains(op)) {
+        enabled.push_back(op);
+        weights.push_back(op=="line"?10:op=="circumcircle"?5:1);
+    }
     int target=ofType('P').size()+opt.points;
+    if (enabled.empty()) {
+        if (int(ofType('P').size())<target) cerr<<"warning: exhausted enabled constructions\n";
+        return;
+    }
+    discrete_distribution<size_t> choose(weights.begin(),weights.end());
     int misses=0;
-    while (int(ofType('P').size())<target && !enabled.empty() && misses<500 &&
+    while (int(ofType('P').size())<target && misses<500 &&
            int(obj.size())<initial+20*(opt.points+10)) {
         int old=obj.size();
         try {
-            auto& op=enabled[uniform_int_distribution<size_t>(0,enabled.size()-1)(rng)];
+            auto& op=enabled[choose(rng)];
             int id=construct(op);
             if (id<old) throw Invalid{};
             if (!opt.swap.empty()) {

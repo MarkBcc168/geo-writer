@@ -1,4 +1,22 @@
-check_proofs examples/proof.geo
+cat >"$tmp/input" <<'EOF'
+mode = proof
+
+triangle(A,B,C)
+M = midpoint(B,C)
+N = midpoint(A,C)
+H = orthocenter(A,B,C)
+D = foot(A,line(B,C))
+E = foot(B,line(A,C))
+O = circumcenter(A,B,C)
+T = tangent(circumcircle(A,B,C),A)
+X = intersect(T,line(B,C))
+prove parallel(M,N,A,B)
+prove cyclic(A,B,D,E)
+prove perpendicular(C,H,A,B)
+prove equal(O,A,O,C)
+prove angle(X,A,B,A,C,B)
+EOF
+check_proofs "$tmp/input"
 
 # Exercise the alternate segment rule without a named circumcenter.
 cat >"$tmp/input" <<'GEO'

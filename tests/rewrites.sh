@@ -35,5 +35,12 @@ for bad in 'foot(P,L) -> midpoint(P,Q)' 'line(A,B) -> midpoint(A,B)' \
     grep -q 'local.rules:1:' "$tmp/out"
 done
 # Proof mode never loads presentation rules.
-{ echo "simplifications=$tmp/rewrites"; cat examples/proof.geo; } >"$tmp/input"
+cat >"$tmp/input" <<EOF
+simplifications=$tmp/rewrites
+mode = proof
+triangle(A,B,C)
+M = midpoint(B,C)
+N = midpoint(A,C)
+prove parallel(M,N,A,B)
+EOF
 check_proofs "$tmp/input"

@@ -159,6 +159,36 @@ GEO
 grep -q '^cyclic(A, B, C, D)' "$tmp/quad"
 grep -q '^  equivalent: angle(' "$tmp/quad"
 if grep -q '^  equivalent: cyclic(' "$tmp/quad"; then exit 1; fi
+# Prefer collinear statements over equivalent cyclic quadrilaterals.
+./geo-writer >"$tmp/col_pref" <<EOF
+rules=$tmp/minimal
+points=0
+show_equivalents=true
+disable_coincidences=equal, angle, parallel, perpendicular
+triangle(A,B,C)
+P=intersect(perp_bisector(B,C),angle_bisector(B,A,C))
+X=foot(P,line(B,C))
+Y=foot(P,line(A,C))
+Z=foot(P,line(A,B))
+EOF
+grep -qx '1 theorem group' "$tmp/col_pref"
+grep -Fq 'collinear(X, Y, Z)' "$tmp/col_pref"
+grep -Fq 'equivalent: cyclic(' "$tmp/col_pref"
+
+# Prefer parallel/perpendicular directions over equivalent equal angles.
+./geo-writer >"$tmp/dir_pref" <<EOF
+rules=$tmp/minimal
+points=0
+show_equivalents=true
+disable_coincidences=equal, cyclic, collinear
+triangle(A,B,C)
+H=orthocenter(A,B,C)
+Q=intersect(perpendicular_line(A,line(A,B)),line(B,C))
+EOF
+grep -qx '1 theorem group' "$tmp/dir_pref"
+grep -Fq 'perp (line(B, C))' "$tmp/dir_pref"
+grep -Fq 'equivalent: angle(' "$tmp/dir_pref"
+
 # Default sort is descending even if score display is disabled.
 { echo show_bash_score=false; cat "$tmp/bash"; } | ./geo-writer >"$tmp/hidden"
 sed 's/  bash([0-9]*)$//' "$tmp/default" | cmp "$tmp/hidden" -

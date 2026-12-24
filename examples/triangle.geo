@@ -1,9 +1,11 @@
 # Settings apply to this construction.
-points = 30
-seed = 17
+mode = generate
+seed = 2026
+trials = 20
+points = 50
+symmetry = B, C
+symmetric_only = true
+disable = angle_bisector, external_bisector, incenter, excenter
+disable_coincidences = angle
 
 triangle(A, B, C)
-M = midpoint(B,C)
-p = perp_bisector(A,M)
-E = intersect(p, line(A,C))
-F = intersect(p, line(A,B))

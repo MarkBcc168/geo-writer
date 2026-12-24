@@ -14,6 +14,7 @@ intersect(angle_bisector(B,A,C), external_bisector(A,B,C))
 intersect(perpendicular_line(B,line(A,B)), perpendicular_line(C,line(A,C)))
     -> antipode(circumcircle(A,B,C),A)
 
+#arc midpoints + fact 5
 line_circle(external_bisector(B,A,C), circumcircle(A,B,C), A)
     -> arc_midpoint(B,A,C)
 line_circle(angle_bisector(B,A,C), circumcircle(A,B,C), A)
@@ -28,3 +29,19 @@ antipode(circumcircle(A,B,C), opposite_arc_midpoint(B,A,C))
     -> arc_midpoint(B,A,C)
 antipode(circumcircle(A,B,C), arc_midpoint(B,A,C))
     -> opposite_arc_midpoint(B,A,C)
+midpoint(incenter(A,B,C), excenter(B,A,C))
+    -> opposite_arc_midpoint(B,A,C)
+midpoint(excenter(A,B,C), excenter(A,C,B))
+    -> arc_midpoint(B,A,C)
+
+#orthocenter reflections
+line_circle(perpendicular_line(A,line(B,C)), circle(A,B,C), A)
+    -> reflect_line(orthocenter(A,B,C), line(B,C))
+parallelogram(B, orthocenter(A,B,C), C)
+    -> antipode(A,circle(A,B,C))
+parallelogram(B, antipode(A,circle(A,B,C)), C)
+    -> orthocenter(A,B,C)
+
+#foot from orthocenter is the foot from vertex
+foot(orthocenter(A,B,C), line(B,C))
+    -> foot(A,line(B,C))
