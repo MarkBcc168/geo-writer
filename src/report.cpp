@@ -1,4 +1,5 @@
 #include "report.hpp"
+#include "rewrite.hpp"
 #include "bash.hpp"
 #include <limits>
 #include "equivalence.hpp"
@@ -8,18 +9,6 @@
 namespace geo {
 namespace {
 using Blocks=vector<Ids>;
-// Normalize the interchangeable operands of each construction.
-Ids operands(const string& op,Ids a) {
-    if (op=="line" || op=="midpoint" || op=="perp_bisector" || op=="diameter" ||
-        op=="intersect" || op=="circumcenter" || op=="orthocenter" || op=="incenter" ||
-        op=="circumcircle" || op=="incircle") ranges::sort(a);
-    else if (op=="excenter" && a[1]>a[2]) swap(a[1],a[2]);
-    else if (op=="circle_circle" && a[0]>a[1]) swap(a[0],a[1]);
-    else if ((op=="angle_bisector" || op=="external_bisector" || op=="parallelogram")
-             && a[0]>a[2]) swap(a[0],a[2]);
-    return a;
-}
-
 // Match groups independently of enumeration order, the choice of first
 // perpendicular family and simultaneous reversal of directed angles.
 Blocks signature(const Group& group) {
@@ -341,24 +330,29 @@ vector<Formulation> variants(const Scene& g,const LineIndex& index,
 } // namespace
 
 Ids Report::registerObjects(const Scene& g) {
-    if (!catalog.roots) {
+    bool first=!catalog.roots;
+    if (first) {
         catalog.start=g.start;
         catalog.roots=g.roots;
         catalog.names=g.names;
-        catalog.obj.assign(g.obj.begin(),g.obj.begin()+g.initial);
+        catalog.obj.assign(g.obj.begin(),g.obj.begin()+g.roots);
         for (int i=0;i<g.initial;i++) catalog.names.emplace(g.obj[i].name,i);
     }
     Ids ids(g.obj.size());
     iota(ids.begin(),ids.end(),0);
-    for (int i=g.initial;i<int(g.obj.size());i++) {
+    // Helpers introduced by cleanup can change the prefix length and order.
+    // Only the base vertices have guaranteed stable IDs across trials.
+    for (int i=g.roots;i<int(g.obj.size());i++) {
         Object o=g.obj[i];
         for (int& j:o.args) j=ids[j];
         auto key=pair{o.op,operands(o.op,o.args)};
         auto [it,fresh]=constructions.try_emplace(key,catalog.obj.size());
         ids[i]=it->second;
         if (fresh) {
-            o.name="_"+to_string(ids[i]);
-            while (catalog.names.contains(o.name)) o.name+="_";
+            if (!first || i>=g.initial) {
+                o.name="_"+to_string(ids[i]);
+                while (catalog.names.contains(o.name)) o.name+="_";
+            }
             catalog.names[o.name]=ids[i];
             catalog.obj.push_back(move(o));
         }

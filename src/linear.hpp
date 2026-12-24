@@ -20,15 +20,15 @@ inline int inverse(int a) {
     return r;
 }
 inline void add(Row& a,int i,long long c) {
-    int v=field(a[i]+c);
-    if (v) a[i]=v;
-    else a.erase(i);
+    auto [it,_]=a.try_emplace(i,0);
+    it->second=field(it->second+c);
+    if (!it->second) a.erase(it);
 }
 inline Row& accumulate(Row& a,const Row& b,int factor=1) {
-    for (auto [i,c]:b) add(a,i,1LL*c*factor);
+    if (factor) for (auto [i,c]:b) add(a,i,1LL*c*factor);
     return a;
 }
-inline Row difference(Row a,const Row& b) { return accumulate(a,b,-1); }
+inline Row difference(Row a,const Row& b) { accumulate(a,b,-1); return a; }
 
 // A reduced query is remainder + a linear combination of input reasons.
 // Carry the latter through elimination so the bound applies to the entire
@@ -38,7 +38,10 @@ struct Basis {
     map<int,Reduction> rows;
     bool trackReasons=true;
     int bound=0; // nonzero only for directions modulo 180 degrees
-    Reduction reduce(Row r) const {
+    // Lookup keys need only the normal form. Proofs still carry the
+    // complete witness, including the angle coefficient bound.
+    Row normalForm(Row r) const { return reduce(move(r),false).remainder; }
+    Reduction reduce(Row r,bool witness=true) const {
         Row reasons;
         for (auto it=r.rbegin();it!=r.rend() && it->first>=0;) {
             int id=it->first, c=it->second;
@@ -48,7 +51,7 @@ struct Basis {
                 int d=found->second.remainder.at(id);
                 c=c/d-(c%d<0);
                 accumulate(r,found->second.remainder,-c);
-                accumulate(reasons,found->second.reasons,c);
+                if (witness) accumulate(reasons,found->second.reasons,c);
                 it=make_reverse_iterator(r.lower_bound(id));
             } else ++it;
         }

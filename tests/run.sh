@@ -27,7 +27,7 @@ reject() {
     grep -q 'error:' "$tmp/out"
 }
 
-for suite in proof antipode configurations generation report; do
+for suite in proof antipode configurations generation report rewrites; do
     echo "Testing $suite"
     ( set -x; . "tests/$suite.sh" ) 2>"$tmp/log"
 done

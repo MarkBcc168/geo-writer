@@ -9,19 +9,24 @@ void Prover::compareBisectors() {
     struct Half { Row full,half; int reason; };
     map<Row,Half> seen;
     auto compare=[&](Row full,Row half,int reason) {
-        auto key=angles.reduce(full).remainder;
+        auto key=angles.normalForm(full);
         if (key.contains(-1)) {
             if (key[-1]%2) key[-1]=1;
             else key.erase(-1);
         }
-        auto [it,fresh]=seen.try_emplace(key,Half{full,half,reason});
-        if (fresh) return;
+        auto [it,fresh]=seen.try_emplace(move(key));
+        if (fresh) {
+            it->second={move(full),move(half),reason};
+            return;
+        }
         const auto& ref=it->second;
         auto r=difference(half,ref.half);
-        if (angles.proves(r)) return;
-        add(r,-1,-1);
-        if (angles.proves(r)) return;
-        add(r,-1,1);
+        // The constant (-1) is never a pivot. Both branches use the
+        // same elimination and witness, differing only by a right angle.
+        auto reduced=angles.reduce(r);
+        if (angles.valid(reduced)) return;
+        add(reduced.remainder,-1,-1);
+        if (angles.valid(reduced)) return;
         int id=check(angles,difference(full,ref.full),"matching parent directions");
         if (!id) return;
         int branch=-1;
