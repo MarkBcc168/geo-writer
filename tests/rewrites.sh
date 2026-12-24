@@ -44,3 +44,17 @@ N = midpoint(A,C)
 prove parallel(M,N,A,B)
 EOF
 check_proofs "$tmp/input"
+
+# A diameter tangent ties the perpendicular on depth and ancestor counts.
+# Its replacement must also unlock the two-perpendicular antipode rule.
+./geo-writer >"$tmp/tangent" <<'GEO'
+points=0
+show_easy=true
+triangle(A,P,C)
+t=tangent(diameter(P,A),P)
+X=intersect(t,line(A,C))
+D=intersect(t,perpendicular_line(C,line(A,C)))
+GEO
+grep -Eq '^t = perpendicular_line\(P, _[0-9]+\)$' "$tmp/tangent"
+grep -Eq '^D = antipode\(_[0-9]+, A\)$' "$tmp/tangent"
+if grep -q 'diameter(' "$tmp/tangent"; then exit 1; fi

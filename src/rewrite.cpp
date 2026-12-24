@@ -171,17 +171,19 @@ bool improve(Scene& g,int target,const string& op,const Ids& args) {
     if (depth>obj.depth || (op==obj.op && args==obj.args)) return false;
     auto rank=[&](const string& name,Ids pending) {
         set<int> seen;
-        int points=0,steps=0;
+        int points=0,steps=0,circles=0;
         while (!pending.empty()) {
             int i=pending.back();
             pending.pop_back();
             if (!seen.insert(i).second) continue;
             const auto& o=g.obj[i];
             points+=o.type=='P';
+            circles+=o.type=='C';
             steps+=i>=g.roots;
             pending.insert(pending.end(),o.args.begin(),o.args.end());
         }
-        return tuple{points,steps,cost(name)};
+        // Prefer a line over a circle helper when the other costs tie.
+        return tuple{points,steps,cost(name),circles};
     };
     if (depth==obj.depth && rank(op,args)>=rank(obj.op,obj.args)) return false;
     obj.op=op;
