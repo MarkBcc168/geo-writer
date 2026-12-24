@@ -1,3 +1,5 @@
+mode = proof
+
 triangle(A,B,C)
 M = midpoint(B,C)
 N = midpoint(A,C)

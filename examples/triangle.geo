@@ -1,3 +1,7 @@
+# Settings apply to this construction.
+points = 30
+seed = 17
+
 triangle(A, B, C)
 M = midpoint(B,C)
 p = perp_bisector(A,M)

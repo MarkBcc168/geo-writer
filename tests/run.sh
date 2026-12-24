@@ -6,7 +6,7 @@ trap 'rm -rf "$tmp"' EXIT
 "$tmp/linear"
 
 check_proofs() {
-    ./geo-writer --mode proof "$1" >"$tmp/out"
+    ./geo-writer "$1" >"$tmp/out"
     if grep -Eq 'NOT PROVED|MISMATCH' "$tmp/out"; then
         cat "$tmp/out"
         exit 1
@@ -14,7 +14,7 @@ check_proofs() {
     test "$(grep -c ' PROVED$' "$tmp/out")" = "$(grep -c '^prove ' "$1")"
 }
 reject() {
-    if ./geo-writer --points 0 >"$tmp/out" 2>&1; then
+    if ./geo-writer >"$tmp/out" 2>&1; then
         echo "Unexpected success"
         exit 1
     fi
@@ -24,6 +24,7 @@ reject() {
 check_proofs examples/proof.geo
 grep -q 'circle.alternate' "$tmp/out"
 cat >"$tmp/input" <<'EOF'
+mode = proof
 triangle(A,B,C)
 M=midpoint(A,B)
 l=line(C,M)
@@ -35,6 +36,7 @@ check_proofs "$tmp/input"
 grep -q 'both projections' "$tmp/out"
 
 cat >"$tmp/input" <<'EOF'
+mode = proof
 triangle(A,B,C)
 I=incenter(A,B,C)
 J=excenter(A,B,C)
@@ -54,6 +56,7 @@ prove collinear(A,I,J)
 EOF
 check_proofs "$tmp/input"
 cat >"$tmp/input" <<'EOF'
+mode = proof
 cyclic_quadrilateral(A,B,C,D)
 K=circumcircle(A,B,C)
 M=midpoint(C,D)
@@ -64,11 +67,12 @@ prove cyclic(A,B,C,D)
 prove cyclic(B,D,E,F)
 EOF
 check_proofs "$tmp/input"
-./geo-writer --points 0 --show-easy "$tmp/input" >"$tmp/out"
+{ echo 'points = 0'; echo 'show_easy = true'; tail -n +2 "$tmp/input"; } | ./geo-writer >"$tmp/out"
 grep -Fq 'cyclic(A, B, C, D, E, F)' "$tmp/out"
 test "$(grep -c '^cyclic(' "$tmp/out")" = 1
 
 cat >"$tmp/input" <<'EOF'
+mode = proof
 quadrilateral(A,B,C,D)
 T=trapezoid(A,B,C)
 P=parallelogram(B,C,D)
@@ -81,12 +85,13 @@ prove parallel(B,P,C,D)
 prove perpendicular(A,Z,B,Z)
 EOF
 check_proofs "$tmp/input"
-./geo-writer --points 0 --show-easy "$tmp/input" >"$tmp/out"
+{ echo 'points = 0'; echo 'show_easy = true'; tail -n +2 "$tmp/input"; } | ./geo-writer >"$tmp/out"
 grep -q 'isosceles trapezoid' "$tmp/out"
 grep -q 'two right angles' "$tmp/out"
 grep -q '90 degrees' "$tmp/out"
 
 cat >"$tmp/input" <<'EOF'
+mode = proof
 triangle_side(A,B,C,X)
 M=midpoint(B,C)
 Y=midpoint(M,C)
@@ -96,18 +101,39 @@ prove collinear(X,Y,Z)
 EOF
 check_proofs "$tmp/input"
 echo 'prove equal(A,B,A,C)' >>"$tmp/input"
-./geo-writer --mode proof "$tmp/input" | grep -q 'NUMERICAL MISMATCH'
+./geo-writer "$tmp/input" | grep -q 'NUMERICAL MISMATCH'
 
-./geo-writer --points 0 --show-easy --scope used examples/triangle.geo >"$tmp/out"
+sed -n '/^triangle(/,$p' examples/triangle.geo >"$tmp/base"
+{ echo 'points = 0'; echo 'show_easy = true'; echo 'scope = used'; cat "$tmp/base"; } |
+    ./geo-writer >"$tmp/out"
 grep -Fq 'collinear(A, C, E) [asymmetric] unused(B, F) [proved]' "$tmp/out"
-./geo-writer --points 0 examples/triangle.geo | grep -q '^0 theorem groups'
-./geo-writer --points 10 --trials 2 --seed 31 --symmetric-only --show-easy examples/triangle.geo >"$tmp/a"
-./geo-writer --points 10 --trials 2 --seed 31 --symmetric-only --show-easy examples/triangle.geo >"$tmp/b"
+{ echo 'points = 0'; cat "$tmp/base"; } | ./geo-writer | grep -q '^0 theorem groups'
+cat >"$tmp/run.geo" <<'EOF'
+# Repeated runs
+points=10
+trials = 2
+seed = 31 # first trial
+symmetry = B, C
+symmetric_only = true
+show_easy = true
+bound = 10000
+rules = rules
+EOF
+cat "$tmp/base" >>"$tmp/run.geo"
+./geo-writer "$tmp/run.geo" >"$tmp/a"
+./geo-writer <"$tmp/run.geo" >"$tmp/b"
 cmp "$tmp/a" "$tmp/b"
 grep -q 'Trial 2 seed 32' "$tmp/a"
 grep -q '\[symmetric\]' "$tmp/a"
 ! grep -q '\[asymmetric\]' "$tmp/a"
-echo 'triangle(A,B,C)' | ./geo-writer --only midpoint --points 5 --show-easy >"$tmp/out"
+./geo-writer >"$tmp/out" <<'EOF'
+mode = generate
+only = midpoint, orthocenter
+disable = orthocenter
+points = 5
+show_easy = true
+triangle(A,B,C)
+EOF
 grep -q 'points 8' "$tmp/out"
 ! grep ' = ' "$tmp/out" | grep '^_' | grep -v 'midpoint'
 reject <<'EOF'
@@ -127,4 +153,23 @@ reject <<'EOF'
 triangle(A,B,C)
 prove angle(A,A,B,B,C,A)
 EOF
+./geo-writer <"$tmp/base" >"$tmp/out"
+grep -q '^Trial 1 seed 1 points 56$' "$tmp/out"
+for bad in 'seed = -1' 'points = 1.5' 'mode = unknown' 'show_easy = maybe' 'disable = blah' 'typo = 5'; do
+    printf '%s\n' "$bad" 'triangle(A,B,C)' | reject
+    grep -q 'line 1:' "$tmp/out"
+done
+reject <<'EOF'
+points = 0
+points = 1
+triangle(A,B,C)
+EOF
+grep -q 'line 2: duplicate' "$tmp/out"
+reject <<'EOF'
+# Preserve construction line numbers
+points = 0
+triangle(A,B,C)
+X = line(A,Z)
+EOF
+grep -q 'line 4:' "$tmp/out"
 echo 'All tests passed'
