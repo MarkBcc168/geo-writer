@@ -74,6 +74,7 @@ Run settings are read from the file or standard input. The informational command
 | `trials = 1` | Number of generation trials |
 | `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
+| `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
 | `disable = incircle, excenter` | Exclude tools from random generation |
 | `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
@@ -82,11 +83,15 @@ Run settings are read from the file or standard input. The informational command
 | `bound = 10000` | Maximum absolute coefficient in an angle certificate |
 | `rules = rules` | Directory of `.rules` files, relative to the working directory or absolute |
 
-Only `only` and `disable` may be repeated. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
+You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
 
 The sampler chooses an enabled tool and weights eligible input objects by 2 raised to minus their construction depth. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility.
 
+Disabling parallelism leaves separate perpendicular pairs. Disabling perpendicularity leaves the two parallel families separate. The prover still uses internal line and distance relations even when hidden. Disabling `angle` or `cyclic` skips the corresponding cubic search, so some similarity or cyclic deductions can be lost during generation. Explicit proof mode always retains all searches.
+
 ## Reading the results
+
+Symmetric groups appear first. Within each symmetry class, unmarked groups come first, followed by groups tagged as isosceles trapezoids or right angles. Any group with unused initial points goes last in its class. Ties retain discovery order.
 
 All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
 
@@ -98,9 +103,12 @@ The symmetry label compares the entire group under the chosen swap, or the secon
 
 - `src/geometry.cpp` defines tool signatures and coordinate formulas. Add a signature and evaluator here, construction premises in `src/facts.cpp`, and specialized operand selection in `src/scene.cpp` if needed.
 - `src/detect.cpp` hashes segments, directions, triples of points defining circles and directed angles. The expected enumeration cost and worst-case storage for ordinary configurations are cubic in the point count. First-sample hash collisions trigger comparisons on up to five samples. Dense degeneracies and hash collisions can cost more. Proof search and reporting have separate costs.
-- `src/linear.hpp` implements sparse elimination over the prime field of order 1,000,000,007. Angle queries require small signed coefficients on the original equations and an even residual multiple of 90 degrees. This rejects ordinary illicit halving but can miss valid proofs. Affine equations have no coefficient limit.
-- `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and both components together can prove midpoints.
+- `src/linear.hpp` implements sparse elimination over the prime field of order 1,000,000,007. Angle queries require small signed coefficients on the original equations and an even residual multiple of 90 degrees. Euclidean elimination keeps direction pivots integral so a stronger relation can replace a doubled one. This rejects ordinary illicit halving but can miss valid proofs. Affine equations have no coefficient limit.
+- `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and the two components together can prove vector relations, equal lengths and scaled reflections.
+- `src/bisectors.cpp` compares known bisectors. It checks the parent equations first and uses five samples to distinguish the two possible branches. `src/congruence.cpp` checks corresponding angles and equal sides for ASA and SAS.
 - `src/prover.cpp`, `src/scan.cpp` and `src/facts.cpp` alternate deductions to a fixed point without adding auxiliary points. Read [the rule guide](rules/README.md) to extend the inference corpus.
 - `src/report.cpp` groups proof results and computes the author-facing labels. Add new markers in `special`.
 
 For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make test`. This checks derived angle and vector rows, line incidence and equal lengths against sample coordinates. Build normally again after `make clean`.
+
+Run `python3 tests/stress.py` to reproduce the [stress test and remaining examples](tests/stress.md).

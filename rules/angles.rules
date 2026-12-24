@@ -16,3 +16,9 @@ reflection.point mirror XYL mid MXZ on ML -> ang YZ -L
 reflection.chord iso PXY on PL on QL perp XYQP -> mirror XYL
 bisectors.same bisect BACI bisect BACJ -> ?col AIJ
 bisectors.opposite bisect BACI bisect BACJ -> ?perp AIAJ
+bisectors.extend bisect ABCD col ABX -> bisect XBCD
+bisectors.point bisect ABCD col BDX -> bisect ABCX
+bisectors.line bisector LABC on XL -> bisect ABCX
+isosceles.projection iso XAB -> proj AB X X -A -B
+bisectors.intersection bisect ABCI bisect BACI -> incenter IABC
+similarity.common_side indirect XABCD indirect XAECF -> ang BE DF -XA -XC

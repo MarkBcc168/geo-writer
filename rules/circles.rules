@@ -10,3 +10,7 @@ circle.contact contact LJ member AJ on AL -> tangent LJA
 circle.chord iso XAB iso YAB -> perp XYAB
 circle.bisector iso MBC bisect BACM -> ?cyclic ABCM
 circle.bisector iso MBC bisect BACM -> ?eq ABAC
+circle.diameter_tangent diameter JAB tangent LJA -> ang AB -L -90
+# Equal chords of one circle give equal distances from each opposite
+# vertex to its orthocenter (twice the center-to-chord distance).
+circle.orthocenters orth HABC orth KADE eq ABAD cyclic ABCD cyclic ABCE -> eq HCKE

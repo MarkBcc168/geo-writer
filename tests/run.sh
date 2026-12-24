@@ -202,4 +202,59 @@ triangle(A,B,C)
 X = line(A,Z)
 EOF
 grep -q 'line 4:' "$tmp/out"
+# A later trial must never move an asymmetric group above a symmetric one.
+cat >"$tmp/filter" <<'EOF'
+points=0
+show_easy=true
+triangle(A,B,C)
+D=trapezoid(A,B,C)
+M=midpoint(A,B)
+N=midpoint(C,D)
+EOF
+{ echo 'trials=3'; echo 'symmetry=B,C'; cat "$tmp/filter"; } | ./geo-writer >"$tmp/out"
+awk '
+/\[symmetric\]|\[asymmetric\]/ {
+    rank = /\[asymmetric\]/ ? 3 : 0
+    if (/unused\([^)]+\)/) rank += 2
+    else if (/\[90 degrees\]|\[isosceles trapezoid\]|\[two right angles\]/) rank++
+    if (rank < previous) exit 1
+    previous = rank
+    seen[rank] = 1
+}
+END { if (!(2 in seen) || !(5 in seen)) exit 1 }
+' "$tmp/out"
+{ echo 'disable_coincidences = perpendicular, angle, equal'; cat "$tmp/filter"; } |
+    ./geo-writer >"$tmp/out"
+grep -Fq '(line(A, B) || line(C, D))' "$tmp/out"
+if grep -Eq ' perp |^angle|^length' "$tmp/out"; then exit 1; fi
+{ echo 'disable_coincidences = parallel, cyclic, collinear'; cat "$tmp/filter"; } |
+    ./geo-writer >"$tmp/out"
+test "$(grep -c ' perp ' "$tmp/out")" = 2
+if grep -Eq '[|][|]|^cyclic|^collinear' "$tmp/out"; then exit 1; fi
+reject <<'EOF'
+disable_coincidences = typo
+triangle(A,B,C)
+EOF
+
+# Regression goals reduced from the small seeded trial suite.
+cat >"$tmp/input" <<'EOF'
+mode=proof
+triangle(A,B,C)
+I=incenter(A,B,C)
+J=incenter(B,I,A)
+K=incenter(C,I,A)
+M=midpoint(B,A)
+D=reflect_point(C,A)
+T=trapezoid(C,A,B)
+P=parallelogram(B,C,A)
+Q=parallelogram(B,C,P)
+R=parallelogram(C,Q,A)
+S=reflect_point(P,C)
+V=reflect_point(A,B)
+W=midpoint(C,V)
+prove angle(B,A,I,J,A,K)
+prove angle(A,C,M,D,T,B)
+prove parallel(Q,R,S,W)
+EOF
+check_proofs "$tmp/input"
 echo 'All tests passed'

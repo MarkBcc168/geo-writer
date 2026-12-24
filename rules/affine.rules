@@ -16,3 +16,9 @@ trapezoid.chords cyclic ABCD eq ABCD -> ?parallel ADBC
 orthocenter.definition orth HABC -> perp AHBC
 orthocenter.converse perp AHBC perp BHAC -> orth HABC
 orthocenter.reflection orth HABC mirror HXJ on BJ on CJ -> cyclic ABCX
+midpoint.normal mid MAB right XMA -> iso XAB
+orthocenter.euler orth HABC iso OAB iso OAC -> vec H O O -A -B -C
+# A common bisector point is equidistant from the parallel lines BU and CV.
+midline.bisectors parallel BUCV bisect CBUP bisect BCVP mid ABV -> parallel APBU
+# Each foot lies halfway in height between A and BC.
+midline.feet bisector LABC bisector MACB foot FAL foot GAM -> parallel FGBC

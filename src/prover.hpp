@@ -33,6 +33,11 @@ class Prover {
     void apply(const Rule&,const Binding&,const Ids&);
     void seed(int);
     void scan();
+    void affineDirections();
+    map<Ids,int> bisectors;
+    void compareBisectors();
+    void congruence();
+    size_t lastRank=0;
     void project();
     int root(int) const;
     int equal(int,int);

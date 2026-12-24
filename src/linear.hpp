@@ -41,6 +41,10 @@ struct Basis {
         for (auto it=r.rbegin();it!=r.rend() && it->first>=0;) {
             int id=it->first, c=it->second;
             if (auto found=rows.find(id);found!=rows.end()) {
+                // Direction pivots need not be units over the integers.
+                // Leave the canonical residue instead of dividing an angle.
+                int d=found->second.remainder.at(id);
+                c=c/d-(c%d<0);
                 accumulate(r,found->second.remainder,-c);
                 accumulate(reasons,found->second.reasons,c);
                 it=make_reverse_iterator(r.lower_bound(id));
@@ -59,6 +63,7 @@ struct Basis {
     }
     bool proves(const Row& r) const { return valid(reduce(r)); }
     bool insert(Row r,int reason) {
+        if (bound) return insertAngle(move(r),reason);
         auto [rest,used]=reduce(move(r));
         if (rest.empty() || rest.rbegin()->first<0) return false;
         auto [pivot,c]=*rest.rbegin();
@@ -68,6 +73,35 @@ struct Basis {
         entry.reasons[reason]=scale;
         accumulate(entry.reasons,used,-scale);
         return true;
+    }
+
+private:
+    // Euclidean row operations retain integer witnesses. If a direct
+    // relation arrives after its double, it replaces the weaker pivot
+    // instead of being discarded as field-dependent.
+    bool insertAngle(Row r,int reason) {
+        Reduction incoming{move(r),{{reason,1}}};
+        bool improved=false;
+        while (!incoming.remainder.empty()) {
+            auto [i,c]=*incoming.remainder.rbegin();
+            if (i<0) break;
+            if (c<0) {
+                for (auto& [_,x]:incoming.remainder) x=-x;
+                for (auto& [_,x]:incoming.reasons) x=-x;
+                c=-c;
+            }
+            auto [it,fresh]=rows.try_emplace(i);
+            auto& pivot=it->second;
+            if (fresh) { pivot=move(incoming); return true; }
+            if (c<pivot.remainder.at(i)) {
+                swap(incoming,pivot);
+                improved=true;
+            }
+            int q=incoming.remainder.at(i)/pivot.remainder.at(i);
+            accumulate(incoming.remainder,pivot.remainder,-q);
+            accumulate(incoming.reasons,pivot.reasons,-q);
+        }
+        return improved;
     }
 };
 } // namespace geo

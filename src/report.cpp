@@ -93,6 +93,33 @@ public:
     }
 };
 
+// Keep the complete candidate index for proof search. In particular, a
+// suppressed collinearity may still be needed to prove a cyclic goal.
+vector<Group> selectGroups(const vector<Group>& groups,const set<string>& disabled) {
+    vector<Group> result;
+    bool parallel=!disabled.contains("parallel");
+    bool perpendicular=!disabled.contains("perpendicular");
+    for (const auto& group:groups) {
+        if (group.kind!=Direction) {
+            const char* name=group.kind==Collinear?"collinear":group.kind==Cyclic?"cyclic":
+                             group.kind==Length?"equal":"angle";
+            if (!disabled.contains(name)) result.push_back(group);
+        } else if (parallel && perpendicular) result.push_back(group);
+        else {
+            auto& t=group.terms;
+            int n=t.size(),mid=group.split;
+            if (parallel) {
+                if (mid>1) result.push_back({Direction,{t.begin(),t.begin()+mid},mid});
+                if (n-mid>1) result.push_back({Direction,{t.begin()+mid,t.end()},n-mid});
+            } else if (perpendicular) {
+                for (int i=0;i<mid;i++) for (int j=mid;j<n;j++)
+                    result.push_back({Direction,{t[i],t[j]},1});
+            }
+        }
+    }
+    return result;
+}
+
 Ids unused(const Scene& g,const Ids& points,const Ids& deps) {
     Ids unused;
     for (int i=0;i<g.initial;i++) if (g.obj[i].type=='P') {
@@ -199,6 +226,10 @@ Ids Report::registerObjects(const Scene& g) {
 }
 
 void Report::collect(const Scene& g,const Rules& rules) {
+    if (!g.opt.proof && g.opt.disabledCoincidences.size()==6) {
+        if (!catalog.roots) registerObjects(g);
+        return;
+    }
     auto groups=detect(g,g.ofType('P'));
     vector<Group> localGroups;
     unique_ptr<Prover> prover;
@@ -221,7 +252,7 @@ void Report::collect(const Scene& g,const Rules& rules) {
         return;
     }
     auto global=registerObjects(g);
-    auto display=groups;
+    auto display=selectGroups(groups,g.opt.disabledCoincidences);
     LineIndex index(groups,global);
     vector<bool> symmetry(display.size());
     // Reuse a prover for groups with identical construction ancestry.
@@ -248,9 +279,11 @@ void Report::collect(const Scene& g,const Rules& rules) {
             for (int id:deps) used.insert(global[id]);
             Ids all(group.terms.size());
             iota(all.begin(),all.end(),0);
-            string text=describe(catalog,named,all)+special(g,group);
+            string marker=special(g,group);
+            auto missing=unused(g,pts,deps);
+            string text=describe(catalog,named,all)+marker;
             text+=sym?" [symmetric]":" [asymmetric]";
-            text+=" "+g.format("unused",unused(g,pts,deps));
+            text+=" "+g.format("unused",missing);
             if (easy) text+=" [proved]";
             else {
                 bool any=false;
@@ -259,7 +292,8 @@ void Report::collect(const Scene& g,const Rules& rules) {
                     any=true;
                 }
             }
-            lines.push_back(move(text));
+            int priority=!missing.empty()?2:!marker.empty()?1:0;
+            buckets[(sym?0:3)+priority].push_back(move(text));
         }
     }
 }
@@ -270,7 +304,9 @@ void Report::print() const {
     iota(base.begin(),base.end(),0);
     cout<<g.format(g.start,base)<<'\n';
     for (int i:used) if (i>=g.roots) cout<<g.definition(i)<<'\n';
-    cout<<lines.size()<<" theorem groups\n";
-    for (auto& line:lines) cout<<line<<'\n';
+    size_t count=0;
+    for (auto& bucket:buckets) count+=bucket.size();
+    cout<<count<<" theorem groups\n";
+    for (auto& bucket:buckets) for (auto& line:bucket) cout<<line<<'\n';
 }
 } // namespace geo
