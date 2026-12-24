@@ -1,3 +1,4 @@
+#include "rewrite.hpp"
 #include "report.hpp"
 #include <fstream>
 #include <utility>
@@ -29,6 +30,7 @@ static int run(int argc,char** argv) {
     }
     auto [opt,source]=readInput(path.empty()?cin:file);
     auto rules=readRules(opt.rules);
+    auto rewrites=opt.proof?Rewrites{}:readRewrites(opt.simplifications);
     Report report;
     for (int i=0;i<(opt.proof?1:opt.trials);i++) {
         if (!opt.proof) cerr<<"Trial "<<i+1<<"/"<<opt.trials<<" (seed "<<opt.seed+i<<")\n";
@@ -39,7 +41,7 @@ static int run(int argc,char** argv) {
         if (!opt.proof) {
             scene.generate();
             scene.identifyTwins();
-            scene.simplify();
+            scene.simplify(rewrites);
             cerr<<"  Checking "<<scene.ofType('P').size()<<" points\n";
         }
         report.collect(scene,rules);

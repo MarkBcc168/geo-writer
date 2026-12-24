@@ -44,6 +44,7 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     }
     else if (key=="bound") opt.bound=number(value,1,prime/2-1);
     else if (key=="rules") opt.rules=value;
+    else if (key=="simplifications") opt.simplifications=value;
     else if (key=="symmetry") opt.swap=value;
     else if (key=="symmetric_only") opt.symmetric=choice("false","true");
     else if (key=="show_easy") opt.easy=choice("false","true");

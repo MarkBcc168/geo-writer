@@ -43,7 +43,7 @@ struct Options {
     double depthPenalty=3;
     int minimumBash=0;
     bool showEquivalents = false;
-    string swap, rules = "rules";
+    string swap, rules = "rules", simplifications = "simplifications";
     set<string> disabled, disabledCoincidences;
 };
 struct Goal { string kind; Ids ids; };
@@ -51,6 +51,7 @@ struct Invalid {}; // a degenerate construction, retry during generation
 
 // Signature is output type followed by input types.
 extern const map<string,string> tools;
+struct Rewrites;
 struct Scene {
     Options opt;
     mt19937_64 rng;
@@ -66,13 +67,15 @@ struct Scene {
     int add(string op,Ids a,string name = {});
     void parse(istream&);
     void generate();
-    void simplify();
+    void simplify(const Rewrites&);
     void identifyTwins();
     Ids ofType(char type) const;
     Ids closure(Ids ids) const;
     string format(string op,const Ids& a) const;
     string definition(int id) const;
 private:
+    void rewriteDefinitions(const Rewrites&);
+    bool replays() const;
     void base(string kind,vector<string> labels);
     int pick(const Ids&);
     int construct(const string&);
