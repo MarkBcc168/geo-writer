@@ -1,6 +1,7 @@
 line_circle(line(P,A),diameter(Q,A),A) -> foot(Q,line(A,P))
 circle_circle(diameter(P,A),diameter(Q,A),A) -> foot(A,line(P,Q))
 tangent(diameter(A,P),A) -> perpendicular_line(A,line(A,P))
-tangent(diameter(A,P),P) -> perpendicular_line(P,line(A,P))
+tangent(circle(O,A),A) -> perpendicular_line(A,line(A,O))
+tangent(circumcircle(A,B,C),A) -> perpendicular_line(A,line(A,circumcenter(A,B,C)))
 perpendicular_line(A,line(A,circumcenter(A,B,C))) -> tangent(circumcircle(A,B,C),A)
 line(A,antipode(B,circle(A,B,C))) -> perpendicular_line(A,line(A,B))

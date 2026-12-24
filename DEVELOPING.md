@@ -135,3 +135,50 @@ bisectors.opposite bisect BACI bisect BACJ -> ?perp AIAJ
 ```
 
 Treat rules as trusted mathematical input. The parser checks syntax and bindings, but cannot establish logical validity. Check object types, nondegeneracy and converse hypotheses yourself. A numerical guard alone is insufficient justification for a new inference. Use `make clean && make CPPFLAGS=-DGEO_CHECK` and a small proof input to check new rules. Rule names appear in proof traces.
+
+## Writing simplification rules
+
+Create a plain text file such as `simplifications/local.rules` and rerun the generator. No rebuild is needed. All `.rules` files in the directory are loaded in filename order. Use `simplifications = path/to/folder` to select a different directory. An empty directory leaves the built-in numerical search active. Proof mode ignores these files.
+
+Each rule has a construction pattern on the left and its proposed replacement on the right. For example, the second intersection of the two circles with diameters PQ and PR is the foot from P to QR.
+
+```text
+# Variables are local to one rule. Line breaks are optional.
+circle_circle(diameter(P,Q), diameter(P,R), P)
+    -> foot(P, line(Q,R))
+```
+
+Try it with the following input. The rule above is already included in [projections.rules](simplifications/projections.rules).
+
+```text
+points = 0
+show_easy = true
+triangle(A,B,C)
+X = intersect(diameter(C,A), diameter(B,A), A)
+```
+
+The report defines a line through B and C and prints X as a foot. Both definitions have depth two. The foot needs fewer steps. The two diameters disappear unless another displayed definition needs them.
+
+### Syntax and matching
+
+- Separate expressions with `->`. Write one rule after another without semicolons. Whitespace and line breaks are interchangeable. A `#` starts a comment through the end of the line.
+- Use names from `./geo-writer --tools`. Calls can be nested. A bare identifier is a variable, even if its name is `A` or `B`. Begin it with a letter and continue with letters, digits or underscores.
+- The left side must be a call. A variable matches a single object of the expected type. Repeated variables must match the same object. Every variable on the right must occur on the left. Additional hypotheses, reverse definitions and searches for free variables are unsupported.
+- Prefer the explicit forms `intersect(L,M)`, `line_circle(L,K,P)`, `circle_circle(K,J,P)` and `antipode(K,P)` for line variables L and M, circle variables K and J and a point P. Use the explicit forms when types would be ambiguous. The parser also recognizes three-argument `intersect` with typed nested calls.
+- The matcher tries interchangeable operands automatically. For example, `line(A,B)` matches `line(B,A)`, and the vertex of `angle_bisector(A,B,C)` stays in the middle. It follows the stored definitions. A point that happens to be a midpoint need not match a midpoint pattern until its definition has been simplified.
+- The replacement must have the same output type. It can introduce lines and circles. An intermediate point must already exist. A bare variable on the right cannot merge two distinct objects. The generator already merges coincident objects during construction.
+
+### Choosing a replacement
+
+The generator checks the replacement against all five samples. It discards invalid constructions, mismatches and proposals that do not improve the current definition. Among alternatives it prefers, in order, lower depth, fewer distinct ancestor points, fewer distinct ancestor construction steps and a cheaper final operation. If those costs tie, fewer distinct circle ancestors win. Each circle counts once, whether constructed with `circle`, `diameter`, `circumcircle` or `incircle`. For example, `tangent(diameter(A,P),P)` simplifies to `perpendicular_line(P,line(A,P))` because the latter uses a line instead of a circle. Exact ties retain the current definition.
+
+| Final operation | Cost |
+| --- | ---: |
+| Midpoint, point reflection | 1 |
+| Foot, antipode, parallelogram, triangle centers and other unlisted operations | 2 |
+| Line reflection, intersection of two lines | 3 |
+| Isosceles trapezoid | 4 |
+| Line-circle intersection | 5 |
+| Circle-circle intersection | 6 |
+
+Rules and numerical cleanup run until a pass finds no improvement. The search is greedy. A different rule order can lead to different final forms. The program replays the cleaned diagram from its original vertices and falls back to the original diagram if a descendant fails the numerical checks. Numerical agreement cannot prove an identity. Test new rules on a small input with `show_easy = true` and inspect the definitions.

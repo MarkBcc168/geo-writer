@@ -1,6 +1,6 @@
 # geo-writer
 
-An experimental Olympiad geometry problem generator in C++20. Start with a short construction, add random points, and look for coincidences that survive a routine proof search. See the [developer guide](DEVELOPING.md) for algorithms, rule syntax and tests.
+An experimental Olympiad geometry problem generator in C++20. Start with a short construction, add random points, and look for coincidences that survive a routine proof search. See the [developer guide](DEVELOPING.md) for algorithms, rule syntax and tests. This program is inspired by [Patrik Bak's Geogen](https://github.com/PatrikBak/GeoGen).
 
 ## Quick start
 
@@ -100,7 +100,7 @@ Run settings are read from the file or standard input. The informational command
 | `show_easy = true` | Include fully proved groups. Defaults to false |
 | `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
 | `bound = 10000` | Maximum absolute coefficient in an angle certificate |
-| `simplifications = simplifications` | Directory of [definition rewrite rules](#writing-simplification-rules), separate from proof rules |
+| `simplifications = simplifications` | Directory of [definition rewrite rules](DEVELOPING.md/#writing-simplification-rules), separate from proof rules |
 | `rules = rules` | Directory of `.rules` files, relative to the working directory or absolute |
 
 You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
@@ -161,49 +161,6 @@ For example, if the prover already knows that EF is perpendicular to AM, the sam
 
 The symmetry label compares the selected statement under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
 
-## Writing simplification rules
 
-Create a plain text file such as `simplifications/local.rules` and rerun the generator. No rebuild is needed. All `.rules` files in the directory are loaded in filename order. Use `simplifications = path/to/folder` to select a different directory. An empty directory leaves the built-in numerical search active. Proof mode ignores these files.
-
-Each rule has a construction pattern on the left and its proposed replacement on the right. For example, the second intersection of the two circles with diameters PQ and PR is the foot from P to QR.
-
-```text
-# Variables are local to one rule. Line breaks are optional.
-circle_circle(diameter(P,Q), diameter(P,R), P)
-    -> foot(P, line(Q,R))
-```
-
-Try it with the following input. The rule above is already included in [projections.rules](simplifications/projections.rules).
-
-```text
-points = 0
-show_easy = true
-triangle(A,B,C)
-X = intersect(diameter(C,A), diameter(B,A), A)
-```
-
-The report defines a line through B and C and prints X as a foot. Both definitions have depth two. The foot needs fewer steps. The two diameters disappear unless another displayed definition needs them.
-
-### Syntax and matching
-
-- Separate expressions with `->`. Write one rule after another without semicolons. Whitespace and line breaks are interchangeable. A `#` starts a comment through the end of the line.
-- Use names from `./geo-writer --tools`. Calls can be nested. A bare identifier is a variable, even if its name is `A` or `B`. Begin it with a letter and continue with letters, digits or underscores.
-- The left side must be a call. A variable matches a single object of the expected type. Repeated variables must match the same object. Every variable on the right must occur on the left. Additional hypotheses, reverse definitions and searches for free variables are unsupported.
-- Prefer the explicit forms `intersect(L,M)`, `line_circle(L,K,P)`, `circle_circle(K,J,P)` and `antipode(K,P)` for line variables L and M, circle variables K and J and a point P. Use the explicit forms when types would be ambiguous. The parser also recognizes three-argument `intersect` with typed nested calls.
-- The matcher tries interchangeable operands automatically. For example, `line(A,B)` matches `line(B,A)`, and the vertex of `angle_bisector(A,B,C)` stays in the middle. It follows the stored definitions. A point that happens to be a midpoint need not match a midpoint pattern until its definition has been simplified.
-- The replacement must have the same output type. It can introduce lines and circles. An intermediate point must already exist. A bare variable on the right cannot merge two distinct objects. The generator already merges coincident objects during construction.
-
-### Choosing a replacement
-
-The generator checks the replacement against all five samples. It discards invalid constructions, mismatches and proposals that do not improve the current definition. Among alternatives it prefers, in order, lower depth, fewer distinct ancestor points, fewer distinct ancestor construction steps and a cheaper final operation. If those costs tie, fewer distinct circle ancestors win. Each circle counts once, whether constructed with `circle`, `diameter`, `circumcircle` or `incircle`. For example, `tangent(diameter(A,P),P)` simplifies to `perpendicular_line(P,line(A,P))` because the latter uses a line instead of a circle. Exact ties retain the current definition.
-
-| Final operation | Cost |
-| --- | ---: |
-| Midpoint, point reflection | 1 |
-| Foot, antipode, parallelogram, triangle centers and other unlisted operations | 2 |
-| Line reflection, intersection of two lines | 3 |
-| Isosceles trapezoid | 4 |
-| Line-circle intersection | 5 |
-| Circle-circle intersection | 6 |
-
-Rules and numerical cleanup run until a pass finds no improvement. The search is greedy. A different rule order can lead to different final forms. The program replays the cleaned diagram from its original vertices and falls back to the original diagram if a descendant fails the numerical checks. Numerical agreement cannot prove an identity. Test new rules on a small input with `show_easy = true` and inspect the definitions.
+## AI Statement
+This program is vibe-coded by ChatGPT 6.3 Astra. The owner of the repository designed the algorithm (especially for the prover) that ChatGPT implemented. The owner then fine-tuned some details afterward. The bash-resistance score was entirely developed by ChatGPT with no human input.
