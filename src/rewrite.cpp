@@ -166,8 +166,9 @@ Rewrites readRewrites(const string& folder) {
 // Do not assume topological ID order while replacements are in progress.
 bool improve(Scene& g,int target,const string& op,const Ids& args) {
     auto& obj=g.obj[target];
-    int depth=1;
-    for (int j:args) depth=max(depth,g.obj[j].depth+1);
+    int depth=0;
+    for (int j:args) depth=max(depth,g.obj[j].depth);
+    if(op!="line") depth += 1; //lines are free
     if (depth>obj.depth || (op==obj.op && args==obj.args)) return false;
     auto rank=[&](const string& name,Ids pending) {
         set<int> seen;

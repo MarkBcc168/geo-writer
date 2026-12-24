@@ -135,16 +135,16 @@ Ids Scene::closure(Ids a) const {
         if (used.contains(i)) used.insert(obj[i].args.begin(),obj[i].args.end());
     return {used.begin(),used.end()};
 }
-string Scene::format(string op,const Ids& a) const {
+string Scene::format(string op,const Ids& a,const int depth) const {
     string result=op+"(";
     for (int i:a) {
         if (result.back()!='(') result+=", ";
-        result+=obj[i].name;
+        result+= (depth > 0 && obj[i].op != "given") ? format(obj[i].op,obj[i].args,depth-1) : obj[i].name;
     }
     return result+")";
 }
 string Scene::definition(int i) const {
-    return obj[i].name+" = "+format(obj[i].op,obj[i].args);
+    return obj[i].name+" = "+ format(obj[i].op,obj[i].args,1);
 }
 Ids Scene::ofType(char type) const {
     Ids result;
@@ -215,11 +215,13 @@ int Scene::construct(const string& op) {
 
 void Scene::generate() {
     map<string, int> op_to_weight = {
-        {"line", 10},
-        {"intersect", 10},
-        {"circumcircle", 5},
-        {"line_circle", 5},
-        {"circle_circle", 5}
+        {"line", 9},
+        {"intersect", 9},
+        {"circumcircle", 9},
+        {"diameter", 3},
+        {"circle", 3},
+        {"line_circle", 3},
+        {"circle_circle", 3}
     };
     vector<string> enabled;
     vector<double> weights;

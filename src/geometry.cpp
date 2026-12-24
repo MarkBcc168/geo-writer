@@ -106,7 +106,9 @@ int Scene::add(string op,Ids a,string name) {
         while (names.contains(name)) name+="_";
     }
     Object o{name,op,a,tools.at(op)[0],1};
-    for (int i:a) o.depth=max(o.depth,obj[i].depth+1);
+    for (int i:a) o.depth=max(o.depth,obj[i].depth);
+    if(tools.find(o.op)->second.front() == 'P') 
+        o.depth += 1;
     for (int s=0;s<samples;s++) {
         auto get=[&](int i){return obj[a[i]].value[s];};
         auto v=evaluate(op,get(0),get(1),a.size()==3?get(2):Shape{});

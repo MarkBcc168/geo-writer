@@ -71,7 +71,7 @@ struct Scene {
     void identifyTwins();
     Ids ofType(char type) const;
     Ids closure(Ids ids) const;
-    string format(string op,const Ids& a) const;
+    string format(string op,const Ids& a, const int depth=0) const;
     string definition(int id) const;
 private:
     void rewriteDefinitions(const Rewrites&);
