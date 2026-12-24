@@ -178,7 +178,10 @@ void Scene::identifyTwins() {
 int Scene::pick(const Ids& ids) {
     if (ids.empty()) throw Invalid{};
     vector<double> weights;
-    for (int i:ids) weights.push_back(ldexp(1.,-obj[i].depth));
+    // Scale by the largest weight so even very deep pools stay sampleable.
+    int pivot=obj[ids.front()].depth;
+    for (int i:ids) pivot=opt.depthPenalty>=1?min(pivot,obj[i].depth):max(pivot,obj[i].depth);
+    for (int i:ids) weights.push_back(pow(opt.depthPenalty,pivot-obj[i].depth));
     return ids[discrete_distribution<size_t>(weights.begin(),weights.end())(rng)];
 }
 

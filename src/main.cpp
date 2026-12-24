@@ -39,6 +39,7 @@ static int run(int argc,char** argv) {
         if (!opt.proof) {
             scene.generate();
             scene.identifyTwins();
+            scene.simplify();
             cerr<<"  Checking "<<scene.ofType('P').size()<<" points\n";
         }
         report.collect(scene,rules);

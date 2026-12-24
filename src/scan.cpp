@@ -118,6 +118,10 @@ void Prover::scan() {
                     int x=u[end],a=u[1],b=u[2-end],c=v[1],d=v[end];
                     if (a==c || a==d || b==c || b==d) continue;
                     if (!trueGoal(g,{"angle",{x,b,a,c,d,x}})) continue;
+                    if (known.contains({"indirect",{x,a,b,c,d}}) &&
+                        known.contains({"indirect",{x,b,a,d,c}}) &&
+                        known.contains({"indirect",{x,c,d,a,b}}) &&
+                        known.contains({"indirect",{x,d,c,b,a}})) continue;
                     int p=check(angles,difference(turn(u),turn(v)),"opposite angles");
                     if (!p) continue;
                     int q=check(angles,difference(turn({x,b,a}),turn({c,d,x})),"opposite angles");
@@ -132,6 +136,8 @@ void Prover::scan() {
                     int x=u[end],a=u[1],b=u[2-end],c=v[1],d=v[2-end];
                     if (a==c || a==d || b==c || b==d) continue;
                     if (!trueGoal(g,{"angle",{x,b,a,x,d,c}})) continue;
+                    if (known.contains({"turn",{x,a,b,c,d}}) &&
+                        known.contains({"turn",{x,c,d,a,b}})) continue;
                     if (int why=check(angles,difference(turn(u),turn(v)),"equal angles")) {
                         fact("turn",{x,a,b,c,d},why);
                         fact("turn",{x,c,d,a,b},why);

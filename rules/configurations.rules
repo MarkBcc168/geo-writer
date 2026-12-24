@@ -1,0 +1,10 @@
+# Match the sparse, explicitly constructed intersections first.
+newton.gauss crossing XABCD crossing YADBC mid MAC mid NBD mid KXY -> col MNK
+brocard crossing XABCD crossing YADBC crossing ZACBD circum OABC cyclic ABCD -> orth OXYZ
+pascal crossing XABDE crossing YBCEF crossing ZCDFA cyclic ABCD cyclic ABCE cyclic ABCF -> col XYZ
+pappus crossing XABDE crossing YBCEF crossing ZCDFA col ACE col BDF -> col XYZ
+
+simson pedal XPAB pedal YPBC pedal ZPCA cyclic PABC -> col XYZ
+simson.converse pedal XPAB pedal YPBC pedal ZPCA col XYZ -> cyclic PABC
+ninepoint.feet pedal XABC pedal YBCA pedal ZCAB mid MBC -> cyclic XYZM
+ninepoint.midpoints pedal XABC mid MBC mid NAB mid KAC -> cyclic XMNK

@@ -346,6 +346,7 @@ Ids Report::registerObjects(const Scene& g) {
         catalog.roots=g.roots;
         catalog.names=g.names;
         catalog.obj.assign(g.obj.begin(),g.obj.begin()+g.initial);
+        for (int i=0;i<g.initial;i++) catalog.names.emplace(g.obj[i].name,i);
     }
     Ids ids(g.obj.size());
     iota(ids.begin(),ids.end(),0);
@@ -409,6 +410,10 @@ void Report::collect(const Scene& g,const Rules& rules) {
             long long score=numeric_limits<long long>::max();
         };
         map<int,Family> families;
+        auto rank=[&](const Formulation& f) {
+            bool quad=f.group.kind==Cyclic && f.group.terms.size()==4;
+            return tuple{g.opt.symmetric && !f.symmetric,!quad,f.cost()};
+        };
         for (int i:indices) {
             auto& group=display[i];
             auto blocks=proved(group,*prover);
@@ -432,15 +437,15 @@ void Report::collect(const Scene& g,const Rules& rules) {
             if (g.opt.showEquivalents) {
                 for (auto& choice:choices) family.push_back(move(choice));
             } else {
-                auto best=ranges::min_element(choices,{},&Formulation::cost);
+                auto best=ranges::min_element(choices,{},rank);
                 if (family.empty()) family.push_back(move(*best));
-                else if (best->cost()<family.front().cost()) family.front()=move(*best);
+                else if (rank(*best)<rank(family.front())) family.front()=move(*best);
             }
         }
         for (auto& [id,entry]:families) {
             auto& [family,score]=entry;
             if (score<g.opt.minimumBash) continue;
-            auto best=ranges::min_element(family,{},&Formulation::cost);
+            auto best=ranges::min_element(family,{},rank);
             if (g.opt.symmetric && !best->symmetric) continue;
             auto named=[&](Group group) {
                 for (auto& term:group.terms) for (int& point:term) point=global[point];
@@ -457,9 +462,11 @@ void Report::collect(const Scene& g,const Rules& rules) {
             string marker=special(g,best->group);
             string text=render(*best)+marker;
             text+=best->symmetric?" [symmetric]":" [asymmetric]";
-            text+=" "+g.format("unused",best->missing);
+            if (!best->missing.empty()) text+=" "+g.format("unused",best->missing);
+            auto count=ranges::count_if(best->deps,[&](int i){return g.obj[i].type=='P';});
+            text+="  |  num_points("+to_string(count)+")";
             if (id<0) text+=" [proved]";
-            if (g.opt.showBash) text+=" bash("+to_string(score)+")";
+            if (g.opt.showBash) text+="  bash("+to_string(score)+")";
             if (g.opt.showEquivalents && family.size()>1) {
                 set<pair<Kind,Blocks>> printed{{primary.kind,signature(primary)}};
                 for (auto& f:family) {
@@ -482,7 +489,7 @@ void Report::print() const {
     for (int i:used) if (i>=g.roots) cout<<g.definition(i)<<'\n';
     size_t count=0;
     for (auto& [_,bucket]:buckets) count+=bucket.size();
-    cout<<count<<" theorem groups\n";
+    cout<<"\n"<<count<<(count==1?" theorem group\n":" theorem groups\n");
     for (auto& [_,bucket]:buckets) for (auto& line:bucket) cout<<line<<'\n';
 }
 } // namespace geo
