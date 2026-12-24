@@ -39,6 +39,8 @@ struct Options {
     uint64_t seed = 1;
     int trials = 1, points = 50, bound = 10000;
     bool proof = false, easy = false, symmetric = false, local = false;
+    bool showBash=true, sortBash=false;
+    int minimumBash=0;
     bool showEquivalents = false;
     string swap, rules = "rules";
     set<string> disabled, disabledCoincidences;

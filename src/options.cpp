@@ -1,4 +1,5 @@
 #include "linear.hpp"
+#include <limits>
 #include <charconv>
 #include <cstdint>
 #include <utility>
@@ -39,6 +40,9 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     else if (key=="symmetry") opt.swap=value;
     else if (key=="symmetric_only") opt.symmetric=choice("false","true");
     else if (key=="show_easy") opt.easy=choice("false","true");
+    else if (key=="show_bash_score") opt.showBash=choice("false","true");
+    else if (key=="sort_by_bash_score") opt.sortBash=choice("false","true");
+    else if (key=="minimum_bash_score") opt.minimumBash=number(value,0,numeric_limits<int>::max());
     else if (key=="show_equivalents") opt.showEquivalents=choice("false","true");
     else if (key=="disable" || key=="only" || key=="disable_coincidences") {
         if (key=="only" && first)

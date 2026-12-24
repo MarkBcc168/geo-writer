@@ -101,3 +101,29 @@ grep -Fq 'cyclic(A, B, C, X) [symmetric] unused(D, P)' "$tmp/incidence"
 grep -Fq 'equivalent: cyclic(B, C, D, X)' "$tmp/incidence"
 grep -Fq 'collinear(B, C, P) [asymmetric] unused(A, D, M, X)' "$tmp/incidence"
 grep -Fq 'equivalent: collinear(C, M, P)' "$tmp/incidence"
+
+# A projection on AB, an original orthocenter and affine operations.
+cat >"$tmp/bash" <<'GEO'
+points=0
+triangle(A,B,C)
+D=intersect(line(A,B),diameter(A,C),A)
+H=orthocenter(A,B,C)
+P=reflect_point(B,H)
+Q=antipode(circle(A,C),C)
+GEO
+./geo-writer "$tmp/bash" >"$tmp/default"
+test "$(grep -c 'bash(1)$' "$tmp/default")" = 1
+test "$(grep -c 'bash(3)$' "$tmp/default")" = 2
+{ echo sort_by_bash_score=true; cat "$tmp/bash"; } | ./geo-writer >"$tmp/sorted"
+tail -1 "$tmp/sorted" | grep -q 'bash(1)$'
+{ echo minimum_bash_score=3; echo show_bash_score=false; cat "$tmp/bash"; } |
+    ./geo-writer >"$tmp/filtered"
+grep -qx '2 theorem groups' "$tmp/filtered"
+if grep -Eq 'bash\(| perp ' "$tmp/filtered"; then exit 1; fi
+
+# The representative replay above also compares scores with alternatives hidden.
+grep -q 'bash(8)$' "$tmp/compact"
+grep -q 'bash(16)$' "$tmp/compact"
+for bad in 'minimum_bash_score=-1' 'show_bash_score=no' 'sort_by_bash_score=1'; do
+    printf '%s\n' "$bad" 'triangle(A,B,C)' | reject
+done

@@ -1,4 +1,6 @@
 #include "report.hpp"
+#include "bash.hpp"
+#include <limits>
 #include "equivalence.hpp"
 #include <iterator>
 #include <memory>
@@ -392,6 +394,7 @@ void Report::collect(const Scene& g,const Rules& rules) {
     auto global=registerObjects(g);
     auto display=selectGroups(groups,g.opt.disabledCoincidences);
     LineIndex index(groups,global);
+    BashIndex bash(g);
     map<Ids,vector<int>> batches;
     for (int i=0;i<int(display.size());i++) {
         index.prepare(display[i],g);
@@ -401,13 +404,22 @@ void Report::collect(const Scene& g,const Rules& rules) {
     for (auto& [scope,indices]:batches) {
         if (g.opt.local) selectScope(scope);
         EquivalenceIndex classes(*prover);
-        map<int,vector<Formulation>> families;
+        struct Family {
+            vector<Formulation> forms;
+            long long score=numeric_limits<long long>::max();
+        };
+        map<int,Family> families;
         for (int i:indices) {
             auto& group=display[i];
             auto blocks=proved(group,*prover);
             bool easy=blocks.size()==1 && blocks.front().size()==group.terms.size();
             if (easy) {
-                if (g.opt.easy) families[i-int(display.size())].push_back(evaluate(g,index,group));
+                if (g.opt.easy) {
+                    auto form=evaluate(g,index,group);
+                    auto& entry=families[i-int(display.size())];
+                    entry.score=bash.score(form.group,form.deps);
+                    entry.forms.push_back(move(form));
+                }
                 continue;
             }
             auto choices=variants(g,index,group,blocks);
@@ -415,7 +427,8 @@ void Report::collect(const Scene& g,const Rules& rules) {
             // Use the compact claim for matching, even if it takes a
             // larger formulation to make the symmetry visible.
             int id=classes.classify(choices.front().group);
-            auto& family=families[id];
+            auto& [family,score]=families[id];
+            for (auto& f:choices) score=min(score,bash.score(f.group,f.deps));
             if (g.opt.showEquivalents) {
                 for (auto& choice:choices) family.push_back(move(choice));
             } else {
@@ -424,7 +437,9 @@ void Report::collect(const Scene& g,const Rules& rules) {
                 else if (best->cost()<family.front().cost()) family.front()=move(*best);
             }
         }
-        for (auto& [id,family]:families) {
+        for (auto& [id,entry]:families) {
+            auto& [family,score]=entry;
+            if (score<g.opt.minimumBash) continue;
             auto best=ranges::min_element(family,{},&Formulation::cost);
             if (g.opt.symmetric && !best->symmetric) continue;
             auto named=[&](Group group) {
@@ -444,6 +459,7 @@ void Report::collect(const Scene& g,const Rules& rules) {
             text+=best->symmetric?" [symmetric]":" [asymmetric]";
             text+=" "+g.format("unused",best->missing);
             if (id<0) text+=" [proved]";
+            if (g.opt.showBash) text+=" bash("+to_string(score)+")";
             if (g.opt.showEquivalents && family.size()>1) {
                 set<pair<Kind,Blocks>> printed{{primary.kind,signature(primary)}};
                 for (auto& f:family) {
@@ -453,7 +469,7 @@ void Report::collect(const Scene& g,const Rules& rules) {
                         text+="\n  equivalent: "+render(f);
                 }
             }
-            buckets[{!best->symmetric,best->missing.size(),!marker.empty()}].push_back(move(text));
+            buckets[{!best->symmetric,best->missing.size(),!marker.empty(),g.opt.sortBash?-score:0}].push_back(move(text));
         }
     }
 }

@@ -93,6 +93,9 @@ Run settings are read from the file or standard input. The informational command
 | `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
+| `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |
+| `minimum_bash_score = 0` | Keep groups scoring at least this nonnegative integer |
+| `sort_by_bash_score = false` | When enabled, rank higher scores first after symmetry, unused count and special markers |
 | `show_easy = true` | Include fully proved groups. Defaults to false |
 | `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
 | `bound = 10000` | Maximum absolute coefficient in an angle certificate |
@@ -111,6 +114,38 @@ Symmetric groups appear first. Within each symmetry class, the report sorts by i
 All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
 
 Angles at a vertex use one representative per incident line. For example, when P, Q and R are collinear, angle XPQ and angle XPR count as one term. Equalities that collapse to a single term disappear. Direction groups use `(parallel family) perp (parallel family)`. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
+
+### Bash resistance
+
+A larger `bash(n)` suggests more algebra in a routine coordinate solution. These **provisional** bands come from experiments on generic triangles. The score is a ranking aid. A short synthetic solution, an unexpected cancellation or a clever choice of coordinates can still make a high-scoring problem easy.
+
+| Score | Provisional interpretation |
+| ---: | --- |
+| 0–5 | Very susceptible to a direct bash |
+| 6–9 | Easy |
+| 10–15 | Moderate |
+| 16–20 | Relatively resistant |
+| 21+ | Worth investigating carefully |
+
+For example, put these settings before the construction to keep scores of at least 10 and prioritize larger scores within each existing sort category.
+
+```text
+minimum_bash_score = 10
+sort_by_bash_score = true
+```
+
+The generator takes the minimum over the formulations considered for a family in a trial, including hidden equivalents, and over candidate horizontal axes. It tries the three original triangle sides or all six vertex pairs of a quadrilateral. In `triangle_side` the fourth point is also on BC. The existing search limit for equivalent statements still applies. For a fully proved group shown with `show_easy`, the score describes the full group. Proof mode is unchanged.
+
+For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.
+
+The score is `2G + 2D + N + H + 3R + V`.
+
+- **G** sums the depths of every point occurrence in the conclusion, including repeats.
+- **D** is the maximum depth and **N** counts nonlinear operations after discounts.
+- **H** counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles and angle bisectors. **R** is 1 if any of the latter four types occur and 0 otherwise.
+- **V** is 2 for angle groups, 1 for equal lengths and 0 otherwise.
+
+Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.
 
 ### Choosing a statement
 
