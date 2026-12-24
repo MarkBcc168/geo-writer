@@ -11,7 +11,7 @@ class Report {
     set<pair<Kind,vector<Ids>>> seen;
     set<int> used;
     // Preserve discovery order within each symmetry, unused count and marker class.
-    map<tuple<bool,size_t,bool>,vector<string>> buckets;
+    map<tuple<bool,size_t,bool,long long>,vector<string>> buckets;
     Ids registerObjects(const Scene&);
 public:
     void collect(const Scene&,const Rules&);
