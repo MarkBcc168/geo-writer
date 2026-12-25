@@ -1,9 +1,10 @@
-import {readGraph,kinds,markers,appendFormula,labelParts} from './report.js'
+import {readGraph,kinds,markers,matches,appendFormula,labelParts} from './report.js'
 import {diagram} from './diagram.js'
 
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
-const settings = ['source','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','relation']
+const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
+const settings = ['source','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers',...fields]
 const key = 'geo-writer-settings-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
@@ -100,18 +101,27 @@ function symmetry(pair=$('symmetry').value) {
   const options=['']
   for (let i=0;i<Math.min(4,roots.length);i++) for (let j=i+1;j<Math.min(4,roots.length);j++)
     if (!side || (i===1 && j===2)) options.push(roots[i]+','+roots[j])
-  $('symmetry').replaceChildren(...options.map(x=>new Option(x.replace(',',' ↔ ')||'None',x)))
+  if (roots.length===4 && /^(cyclic_)?quadrilateral\s*\(/.test(first)) {
+    for (const j of [1,2,3]) {
+      const rest=roots.filter((_,i)=>i!==0 && i!==j)
+      options.push([roots[0],roots[j],...rest].join(','))
+    }
+  }
+  $('symmetry').replaceChildren(...options.map(value=>{
+    const [a,b,c,d]=value.split(',')
+    return new Option(!value?'None':a+' ↔ '+b+(c?' and '+c+' ↔ '+d:''),value)
+  }))
   $('symmetry').value=options.includes(pair)?pair:options.includes('B,C')?'B,C':''
   $('symmetric').disabled=!$('symmetry').value
 }
 function persist() {
   for (const id of [...settings,'symmetry']) saved[id]=$(id).type==='checkbox'?$(id).checked:$(id).value
-  for (const id of ['tools','kinds','markers']) if (checks(id).length) saved[id]=selected(id)
+  for (const id of ['tools','kinds','special','relations']) if (checks(id).length) saved[id]=selected(id)
   try { localStorage.setItem(key,JSON.stringify(saved)) } catch {}
 }
-for (const name of kinds) $('relation').add(new Option(name,name))
 choices('kinds',kinds,'kindCount')
-choices('markers',markers)
+choices('relations',kinds)
+choices('special',[...markers,'None'])
 for (const id of settings) if (saved[id]!==undefined)
   $(id)[$(id).type==='checkbox'?'checked':'value']=saved[id]
 symmetry(saved.symmetry??'B,C')
@@ -221,10 +231,13 @@ function openReport(data) {
 }
 
 function filter(preferred) {
-  const tags=selected('markers'), sort=$('sort').value, kind=$('relation').value
-  visible=graph.groups.filter(g=>(!kind||kind===g.kind) && tags.every(t=>g.tags.includes(t)))
+  const sort=$('sort').value
+  const types=selected('relations'), special=selected('special')
+  const values=Object.fromEntries(fields.map(id=>[id,$(id).value]))
+  visible=graph.groups.filter(g=>matches(g,values,types,special))
   if (sort!=='default') visible.sort((a,b)=>sort==='bash' ? b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
-  $('filters').querySelector('summary').textContent='Markers'+(tags.length?' ('+tags.length+')':'')
+  const count=Object.values(values).filter(Boolean).length+types.length+special.length
+  $('filters').querySelector('summary').textContent='Filters'+(count?' ('+count+')':'')
   $('total').textContent=visible.length+' theorem'+(visible.length===1?'':'s')
   $('list').replaceChildren()
   $('detail').hidden=!visible.length
@@ -245,13 +258,23 @@ function filter(preferred) {
       +' · bash '+g.bash
     ),title)
     if(g.unused.length>0){
-      b.innerHTML += '<small>unused: ' + g.unused.join(",") + '</small>';
+      b.append(el('small','unused: '+g.unused.join(', ')))
     }
     $('list').append(b);
   }
   select(visible.find(g=>g.index===preferred)||visible[0])
 }
-for (const id of ['markers','sort','relation']) $(id).onchange=()=>{persist();filter(current?.index)}
+function refresh() {
+  persist()
+  filter(current?.index)
+}
+$('filters').oninput=refresh
+$('sort').onchange=refresh
+$('clearFilters').onclick=()=>{
+  for (const id of fields) $(id).value=''
+  for (const id of ['special','relations']) checks(id).forEach(x=>x.checked=false)
+  refresh()
+}
 function select(group) {
   current=group
   report.selected=group.index

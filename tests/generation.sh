@@ -116,3 +116,21 @@ for c in 1 2 2.5 3; do
 done
 printf 'only=midpoint\npoints=6\nshow_easy=true\ntriangle(A,B,C)\n' |
     ./geo-writer | cmp "$tmp/c3" -
+
+# An ordered construction distinguishes all three simultaneous swaps.
+for base in quadrilateral cyclic_quadrilateral; do
+    for pair in 'A,B,C,D' 'A,C,B,D' '(A,D),(B,C)'; do
+        case "$pair" in
+            A,B*) expected='B, D' ;;
+            A,C*) expected='C, A' ;;
+            *) expected='D, B' ;;
+        esac
+        printf 'symmetry=%s\npoints=0\nshow_easy=true\n%s(A,B,C,D)\nX=reflect_point(A,C)\n' "$pair" "$base" |
+            ./geo-writer >"$tmp/double"
+        grep -Fq "= reflect_point($expected)" "$tmp/double"
+    done
+done
+for base in triangle_side quadrilateral; do
+    printf 'symmetry=A,B,B,D\n%s(A,B,C,D)\n' "$base" | reject
+done
+printf 'symmetry=A,B,C,D\ntriangle_side(A,B,C,D)\n' | reject

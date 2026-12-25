@@ -51,7 +51,7 @@ python3 -m http.server 8000 --directory web
 Open [localhost:8000](http://localhost:8000). The build generates `web/engine.mjs` and `web/engine.wasm` and embeds the two rule directories. Rebuild after changing the C++ code or the bundled rules. For deployment copy the HTML, CSS, JS, MJS and WASM files together. Serve WASM as `application/wasm` and JavaScript modules as `text/javascript`. Opening the HTML directly with a file URL will usually block the worker.
 
 1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The web limit is 200 additional points per trial. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
-2. Generate, then browse with the list or arrows. Filter by relation or combine markers. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
+2. Generate, then browse with the list or arrows. Open **Filters** to combine inclusive minimum and maximum bash scores and point counts, unused points, symmetry, proof status, special markers and coincidence types. The categories intersect. Within each checklist any checked item matches, and an empty checklist imposes no restriction. **None** matches statements without special markers, regardless of proof or symmetry. Clearing filters preserves the sort order. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
 3. Drag green vertices to move the construction. In a cyclic quadrilateral they stay on the unit circle. For a triangle with a point on BC, dragging that point slides it along BC. Drag the background to pan and use the zoom controls for crowded diagrams. Reset the view if a construction becomes degenerate.
 4. Rename points within each theorem, for example `X_B`, `X_{BC}`, `A’` or `A*`. A label can be reused in another theorem.
 5. **Save report** downloads JSON with the construction graph, theorem groups, settings, actual seed, point labels and diagram positions. **Import report** restores it without another search. Plain CLI text lacks the graph and cannot be imported.
@@ -128,7 +128,7 @@ Run settings are read from the file or standard input. The informational command
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
 | `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
 | `disable = incircle, excenter` | Exclude tools from random generation |
-| `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap |
+| `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |

@@ -37,10 +37,21 @@ void Scene::base(string kind,vector<string> labels) {
     }
     if (!opt.swap.empty()) {
         auto t=tokens(opt.swap);
-        if (t.size()!=3 || t[1]!="," || !names.contains(t[0]) || !names.contains(t[2]) ||
-            t[0]==t[2] || (kind=="triangle_side" && set<int>{names[t[0]],names[t[2]]}!=set<int>{1,2}))
-            throw runtime_error("invalid symmetry pair");
-        swap(obj[names[t[0]]].twin,obj[names[t[2]]].twin);
+        if (t.size()==11 && t[0]=="(" && t[4]==")" && t[6]=="(" && t[10]==")")
+            t={t[1],t[2],t[3],t[5],t[7],t[8],t[9]};
+        const bool quad=kind=="quadrilateral" || kind=="cyclic_quadrilateral";
+        if (t.size()!=3 && !(quad && t.size()==7 && t[3]==","))
+            throw runtime_error("expected one symmetry pair or two disjoint quadrilateral pairs");
+        set<int> used;
+        for (size_t i=0;i<t.size();i+=4) {
+            if (t[i+1]!="," || !names.contains(t[i]) || !names.contains(t[i+2]))
+                throw runtime_error("invalid symmetry pair");
+            int a=names.at(t[i]),b=names.at(t[i+2]);
+            if (!used.insert(a).second || !used.insert(b).second ||
+                (kind=="triangle_side" && used!=set<int>{1,2}))
+                throw runtime_error("symmetry requires distinct eligible vertices");
+            swap(obj[a].twin,obj[b].twin);
+        }
     }
 }
 
