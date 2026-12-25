@@ -32,9 +32,46 @@ Generation writes the trial number, seed and actual point count to standard erro
 
 Generation ignores the goals. Proof mode runs once on the supplied construction without random extensions. Each goal gets a numbered derivation, `NOT PROVED` if the search ran out of deductions, or `NUMERICAL MISMATCH` if a sample failed. The last two statuses are normal results. Input errors exit with code 2.
 
+## Browser explorer
+
+The website runs generation and diagram calculations locally in a Web Worker. It needs only a static HTTP host. For a ready-to-serve build, download the **geo-writer-web** artifact from a successful **Browser build** on GitHub Actions and extract it into one directory.
+
+To build from source, install the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html), then run these commands from the repository root. The workflow uses Emscripten 4.0.15.
+
+```sh
+# Replace /path/to/emsdk with your SDK directory
+/path/to/emsdk/emsdk install 4.0.15
+/path/to/emsdk/emsdk activate 4.0.15
+source /path/to/emsdk/emsdk_env.sh
+make web
+node tests/web.mjs
+python3 -m http.server 8000 --directory web
+```
+
+Open [localhost:8000](http://localhost:8000). The build generates `web/engine.mjs` and `web/engine.wasm` and embeds the two rule directories. Rebuild after changing the C++ code or the bundled rules. For deployment copy the HTML, CSS, JS, MJS and WASM files together. Serve WASM as `application/wasm` and JavaScript modules as `text/javascript`. Opening the HTML directly with a file URL will usually block the worker.
+
+1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The web limit is 200 additional points per trial. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
+2. Generate, then browse with the list or arrows. Filter by relation or combine markers. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
+3. Drag green vertices to move the construction. In a cyclic quadrilateral they stay on the unit circle. For a triangle with a point on BC, dragging that point slides it along BC. Drag the background to pan and use the zoom controls for crowded diagrams. Reset the view if a construction becomes degenerate.
+4. Rename points within each theorem, for example `X_B`, `X_{BC}`, `A’` or `A*`. A label can be reused in another theorem.
+5. **Save report** downloads JSON with the construction graph, theorem groups, settings, actual seed, point labels and diagram positions. **Import report** restores it without another search. Plain CLI text lacks the graph and cannot be imported.
+
+Preferences, including selected rule file contents, are stored in this browser when local storage is available. The seed is never saved as a preference. The generator is heuristic, and a draggable diagram is a way to investigate a claim, not a proof.
+
+
 ## Construction language
 
 Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadrilateral(A,B,C,D)` or `quadrilateral(A,B,C,D)`. The four-argument form of `triangle` also puts D on BC. Names are case sensitive. Equivalent objects share one identity and names such as `_7` identify intermediate objects.
+
+A leading underscore reserves a point, line or circle for explicit use. Anonymous nested constructions are reserved too. For example,
+
+```text
+triangle(A,B,C)
+_k = tangent(A,circumcircle(A,B,C))
+X = intersect(_k,line(B,C))
+```
+
+Here X is available for random generation. The tangent, circumcircle and nested line stay out of the sampling pool until independently constructed at random. A public alias also enables sampling. These helpers can still appear in proofs, simplifications and reports. Definitions in CLI reports expand anonymous arguments by one level.
 
 | Expression | Meaning |
 | --- | --- |
@@ -48,7 +85,7 @@ Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadri
 | `circumcircle(A,B,C)` (also `circle(A,B,C)`), `incircle(A,B,C)` | Circumcircle or incircle |
 | `diameter(A,B)`, `circle(O,A)` | Circle on diameter AB or centered at O through A |
 | `antipode(k,A)` | Point diametrically opposite A on circle k. A must lie on k. The reversed argument order also works |
-| `tangent(k,A)` | Tangent at a known point A on circle k |
+| `tangent(k,A)` | Tangent at a known point A on circle k, in either argument order |
 | `intersect(l,m)` | Intersection of two lines |
 | `intersect(l,k,A)`, `intersect(k,h,A)` | Other intersection given a known common point A. Also named `line_circle` and `circle_circle` |
 
@@ -100,7 +137,7 @@ Run settings are read from the file or standard input. The informational command
 | `show_easy = true` | Include fully proved groups. Defaults to false |
 | `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
 | `bound = 10000` | Maximum absolute coefficient in an angle certificate |
-| `simplifications = simplifications` | Directory of [definition rewrite rules](DEVELOPING.md/#writing-simplification-rules), separate from proof rules |
+| `simplifications = simplifications` | Directory of [definition rewrite rules](DEVELOPING.md#writing-simplification-rules), separate from proof rules |
 | `rules = rules` | Directory of `.rules` files, relative to the working directory or absolute |
 
 You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
@@ -122,9 +159,9 @@ cyclic(A, B, C, D) [two right angles] [symmetric] unused(M)  |  num_points(4) [p
 - `[proved]` identifies a group the prover resolved completely. By default these groups are hidden.
 - `bash(1)` estimates resistance to routine coordinate calculations.
 
-Generation tries [simpler definitions](DEVELOPING.md/#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
+Generation tries [simpler definitions](DEVELOPING.md#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
 
-Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede isosceles trapezoids and right-angle groups. Higher bash scores then come first, with discovery order breaking remaining ties. Set `sort_by_bash_score = false` to omit the score from sorting.
+Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede parallelograms, isosceles trapezoids and right-angle groups. Higher bash scores then come first, with discovery order breaking remaining ties. Set `sort_by_bash_score = false` to omit the score from sorting.
 
 All trials contribute to one report. Each generated name has one definition throughout the report. Repeated groups appear once, even when construction order, interchangeable arguments or the orientation of all the angles changes. The first displayed occurrence supplies the annotations. Different constructions that happen to define the same point in separate trials may still produce separate groups.
 
@@ -155,7 +192,7 @@ The generator takes the minimum over the formulations considered for a family in
 
 The report keeps one term from each class already proved equal or parallel up to a right angle. For collinear and cyclic groups, it can drop a point when a proved subline or subcircle retains enough anchors to recover it. Fully proved groups are visible in their original form only with `show_easy = true`.
 
-Equivalent claims within one trial and proof scope share a representative. A collinear statement is preferred whenever one is eligible, followed by a cyclic quadrilateral, and then parallel or perpendicular lines before equal angles. The remaining preferences are symmetry, fewer required initial points, fewer distinct construction steps and lower maximum depth. It counts shared dependencies once. A symmetric statement may need a pair of terms exchanged by the swap. The search may miss alternatives in large groups.
+Equivalent claims within one trial and proof scope share a representative. Among eligible statements the order is collinearity, concyclicity, parallel or perpendicular lines, equal lengths, then equal angles. Four-point angle groups get a parallelogram or isosceles trapezoid marker when the shape is detected in all five samples. These markers describe the configuration and do not certify logical equivalence. The remaining preferences are symmetry, fewer required initial points, fewer distinct construction steps and lower maximum depth. It counts shared dependencies once. A symmetric statement may need a pair of terms exchanged by the swap. The search may miss alternatives in large groups.
 
 For example, if the prover already knows that EF is perpendicular to AM, the same new claim can appear as XY parallel to EF or XY perpendicular to AM. When AM needs fewer inputs, the second formulation can mark E and F unused. Set `show_equivalents = true` to also see the other formulations and their definitions. The unused list always describes the primary statement. Alternatives may be asymmetric even for a symmetric primary.
 

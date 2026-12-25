@@ -166,27 +166,33 @@ Rewrites readRewrites(const string& folder) {
 // Do not assume topological ID order while replacements are in progress.
 bool improve(Scene& g,int target,const string& op,const Ids& args) {
     auto& obj=g.obj[target];
-    int depth=0;
-    for (int j:args) depth=max(depth,g.obj[j].depth);
-    if(op!="line") depth += 1; //lines are free
+    int depth=depthOf(g.obj,obj.type,args);
     if (depth>obj.depth || (op==obj.op && args==obj.args)) return false;
+    // Zero-depth helpers can share a depth with their children.
+    // Check for cycles even when the new expression has fewer steps.
+    auto complexity=[](const string& op) {
+        if (op=="line") return 0;
+        if (tools.at(op)[0]=='C') return 3;
+        if (op=="circumcenter" || op=="orthocenter" || op=="incenter" || op=="excenter") return 2;
+        return 1;
+    };
     auto rank=[&](const string& name,Ids pending) {
         set<int> seen;
-        int points=0,steps=0,circles=0;
+        int points=0,steps=0,weight=complexity(name);
         while (!pending.empty()) {
             int i=pending.back();
             pending.pop_back();
             if (!seen.insert(i).second) continue;
             const auto& o=g.obj[i];
             points+=o.type=='P';
-            circles+=o.type=='C';
+            if (i>=g.roots) weight+=complexity(o.op);
             steps+=i>=g.roots;
             pending.insert(pending.end(),o.args.begin(),o.args.end());
         }
-        // Prefer a line over a circle helper when the other costs tie.
-        return tuple{points,steps,cost(name),circles};
+        return tuple{seen.contains(target),points,steps,cost(name),weight};
     };
-    if (depth==obj.depth && rank(op,args)>=rank(obj.op,obj.args)) return false;
+    auto proposed=rank(op,args);
+    if (get<0>(proposed) || (depth==obj.depth && proposed>=rank(obj.op,obj.args))) return false;
     obj.op=op;
     obj.args=args;
     obj.depth=depth;

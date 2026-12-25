@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geo Writer · Theorem explorer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav>
+<button class="brand plain" id="home"><svg viewBox="0 0 36 36" width="34" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#67bdaa" stroke-width="2"/><path d="M14 4L5 26L32 21Z" fill="#107866" fill-opacity=".12" stroke="#107866" stroke-width="2"/><circle cx="14" cy="4" r="3" fill="#e38744"/></svg>Geo Writer</button>
+<div class="row"><button id="new" hidden>New configuration</button><button id="import">↑ &nbsp; Import report</button><input hidden id="file" type="file" accept=".json,.geojson"><button hidden class="primary" id="save">↓ &nbsp; Save report</button></div>
+</nav></header>
+<main>
+<p id="error" role="alert" hidden></p>
+<section id="setup">
+<div class="intro"><span class="eyebrow">THEOREM EXPLORER</span>
+<h1>Explore a configuration</h1>
+<p>Start with a geometric construction or import a saved report.</p></div>
+<form id="config">
+<div class="columns">
+<div>
+<section class="panel">
+<h2>Starting configuration</h2>
+<textarea required id="source" spellcheck="false" aria-label="Starting configuration">triangle(A, B, C)
+M = midpoint(B, C)</textarea>
+<aside>
+<svg viewBox="0 0 186 146" aria-hidden="true">
+<circle cx="93" cy="73" r="63" fill="#daf1e9" stroke="#92c9ba" stroke-dasharray="4 4"/>
+<path d="M73 13L41 109H145Z M73 13L93 109" stroke="#147968" stroke-width="1.8" fill="none"/>
+<path d="M64 105l4 8m49 -8l4 8" stroke="#147968" stroke-width="1.8"/>
+<g fill="#137566"><circle cx="73" cy="13" r="4"/><circle cx="41" cy="109" r="4"/><circle cx="145" cy="109" r="4"/></g><circle cx="93" cy="109" r="4" fill="#e28644"/>
+<g fill="#183e38" font-family="Georgia" font-style="italic" font-size="16"><text x="56" y="16">A</text><text x="25" y="119">B</text><text x="152" y="119">C</text><text x="85" y="128">M</text></g></svg>
+<div><h3>Try a triangle and its median</h3>
+<code>triangle(A, B, C)<br>M = midpoint(B, C)<br>m = line(A, M)</code>
+<p>Use one definition per line. Prefix a helper with <b>_</b> to exclude it from random sampling.</p>
+<button type="button" class="plain" id="sample">Use this example ↗</button></div>
+</aside>
+<details><summary>Input reference</summary><p>Start with triangle(A,B,C), triangle_side(A,B,C,D), quadrilateral(A,B,C,D) or cyclic_quadrilateral(A,B,C,D). D lies on BC for triangle_side. Nest calls freely. P, L and C below mean point, line and circle.</p><pre id="ref"></pre></details>
+</section>
+</div>
+<section class="panel">
+<h2>Generation settings</h2>
+<div class="grid">
+<label>Trials<input type="number" id="trials" required min="1" max="1000000" value="10"></label>
+<label>Points per trial<input type="number" id="points" required min="0" max="200" value="50"></label>
+<label>Symmetry<select id="symmetry"></select></label>
+<label>Seed<input type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Random each run" id="seed"></label>
+</div>
+<label class="check"><input type="checkbox" id="symmetric"> Symmetric theorems only</label>
+<details><summary>Construction tools <small id="toolCount"></small></summary><div id="tools"></div></details>
+<details><summary>Coincidences <small id="kindCount"></small></summary><div id="kinds"></div></details>
+<details><summary>Advanced settings</summary>
+<div class="grid">
+<label>Depth penalty<input type="number" min="0" step="any" value="3" id="depth" required></label>
+<label>Proof scope<select id="scope"><option value="all">All points</option><option value="used">Used points</option></select></label>
+<label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label>
+<label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label>
+</div>
+<label class="check"><input type="checkbox" id="easy"> Include proved groups</label>
+<p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p>
+<label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label>
+<label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
+</details>
+<button type="submit" id="generate" class="primary wide" disabled>Generate theorems &nbsp; →</button>
+<small class="note">Runs locally in your browser</small>
+</section>
+</div></form></section>
+<section class="panel" id="running" hidden aria-live="polite">
+<span class="eyebrow">SEARCH IN PROGRESS</span><h2 id="status">Preparing the generator…</h2>
+<progress id="progress"></progress><p id="timer"></p><button id="stop">Cancel</button>
+</section>
+<section id="results" hidden>
+<div class="row heading"><h1 id="total"></h1><small id="meta"></small></div>
+<div class="row toolbar">
+<select aria-label="Filter by relation" id="relation"><option value="">All relations</option></select>
+<details id="filters"><summary>Markers</summary><div class="panel" id="markers"></div></details>
+<select aria-label="Sort theorems" id="sort"><option value="default">Report order</option><option value="bash">Highest bash score</option><option value="points">Fewest points</option><option value="unused">Fewest unused</option></select>
+<div class="row step"><button id="prev" aria-label="Previous theorem">←</button><span id="position"></span><button id="next" aria-label="Next theorem">→</button></div>
+</div>
+<div class="workspace">
+<div id="list" class="panel"></div>
+<article class="panel" id="detail">
+<div id="tags" class="row"></div><h2 id="claim"></h2>
+<div class="drawing"><svg id="diagram" viewBox="0 0 760 440" aria-label="Interactive construction"></svg>
+<div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div></div>
+<p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label></p>
+<h3>Construction</h3><div id="definitions"></div>
+<details id="rename"><summary>Rename points</summary><p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p><div id="names" class="grid"></div></details>
+<details id="alternatives"><summary id="altCount"></summary><div id="equivs"></div></details>
+</article>
+</div></section>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>

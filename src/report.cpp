@@ -136,6 +136,22 @@ Ids unused(const Scene& g,const Ids& points,const Ids& deps) {
 
 string special(const Scene& g,const Group& group) {
     if (group.right) return " [90 degrees]";
+    if (group.kind==Angle) {
+        auto p=group.points();
+        if (p.size()!=4 || trueGoal(g,{"collinear",{p[0],p[1],p[2]}})) return "";
+        // The four points are unordered. Try the three opposite-side
+        // pairings, checking all samples to exclude accidental matches.
+        bool iso=false;
+        for (int j=1;j<4;j++) {
+            Ids q=p;
+            swap(q[1],q[j]);
+            if (!trueGoal(g,{"parallel",q})) continue;
+            if (trueGoal(g,{"parallel",{q[0],q[2],q[1],q[3]}}) ||
+                trueGoal(g,{"parallel",{q[0],q[3],q[1],q[2]}})) return " [parallelogram]";
+            iso=trueGoal(g,{"cyclic",q});
+        }
+        return iso?" [isosceles trapezoid]":"";
+    }
     if (group.kind!=Cyclic || group.terms.size()!=4) return "";
     auto p=group.points();
     bool iso=false,right=false;
@@ -405,10 +421,8 @@ void Report::collect(const Scene& g,const Rules& rules) {
         };
         map<int,Family> families;
         auto rank=[&](const Formulation& f) {
-            int priority=f.group.kind==Collinear?0:
-                         f.group.kind==Cyclic && f.group.terms.size()==4?1:
-                         f.group.kind==Direction?2:3;
-            return tuple{g.opt.symmetric && !f.symmetric,priority,f.cost()};
+            // Kind is ordered by presentation preference.
+            return tuple{g.opt.symmetric && !f.symmetric,f.group.kind,f.cost()};
         };
         for (int i:indices) {
             auto& group=display[i];

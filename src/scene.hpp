@@ -35,6 +35,12 @@ struct Object {
     int depth, twin = -1;
     array<Shape,samples> value{};
 };
+inline int depthOf(const vector<Object>& objects,char type,const Ids& args) {
+    int depth=0;
+    for (int i:args) depth=max(depth,objects[i].depth);
+    return depth+(type=='P');
+}
+Shape evaluate(const string&,Shape,Shape,Shape);
 struct Options {
     uint64_t seed = 1;
     int trials = 1, points = 50, bound = 10000;
@@ -77,6 +83,7 @@ private:
     void rewriteDefinitions(const Rewrites&);
     bool replays() const;
     void base(string kind,vector<string> labels);
+    set<int> excluded;
     int pick(const Ids&);
     int construct(const string&);
     void mirror(int id);

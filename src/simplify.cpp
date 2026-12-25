@@ -2,7 +2,7 @@
 
 namespace geo {
 // Run after sampling, so changing a description cannot bias future draws.
-// A parent must always have strictly smaller depth, including on ties.
+// Only points increase depth. Helper dependencies may have equal depth.
 void Scene::rewriteDefinitions(const Rewrites& rules) {
     const int count=obj.size();
     auto points=ofType('P');
@@ -21,11 +21,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
                 try {
                     int i=add(op,{a,b,c});
                     if (i==count) obj.pop_back();
-                    else if (obj[i].depth>1) {
-                        obj[i].op=op;
-                        obj[i].args={a,b,c};
-                        obj[i].depth=1;
-                    }
+                    else improve(*this,i,op,{a,b,c});
                 } catch (Invalid&) {}
             }
         }
@@ -34,7 +30,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
     // Complete a pair of right angles even if its circumcircle was never
     // sampled. Only add a helper when the diameter is actually present.
     for (int i:points) {
-        if (obj[i].op!="intersect" || obj[i].depth<=2) continue;
+        if (obj[i].op!="intersect" || obj[i].depth<=1) continue;
         auto args=obj[i].args;
         if (obj[args[0]].op!="perpendicular_line" ||
             obj[args[1]].op!="perpendicular_line") continue;
@@ -42,7 +38,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
         if (b==c || b==i || c==i) continue;
         for (int a:points) {
             if (a==b || a==c || a==i || (i<initial && a>=initial)) continue;
-            if (2+max({obj[a].depth,obj[b].depth,obj[c].depth})>=obj[i].depth) continue;
+            if (1+max({obj[a].depth,obj[b].depth,obj[c].depth})>=obj[i].depth) continue;
             if (!close(abs(p(i)+p(a)-2.*p(b))-abs(p(a)-p(i))) ||
                 !close(abs(p(i)+p(a)-2.*p(c))-abs(p(a)-p(i)))) continue;
             try {
@@ -52,7 +48,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
                 if (i<initial && k>=initial && inputHelpers.insert(k).second) {
                     obj[k].op="circumcircle";
                     obj[k].args={a,b,c};
-                    obj[k].depth=1+max({obj[a].depth,obj[b].depth,obj[c].depth});
+                    obj[k].depth=max({obj[a].depth,obj[b].depth,obj[c].depth});
                 }
             } catch (Invalid&) {}
         }
@@ -92,6 +88,16 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
             candidates.clear();
             indexed=obj.size();
             auto lines=ofType('L'), circles=ofType('C');
+            // A named line may have been interned under a more complex
+            // definition. Test incidence once across all samples. The
+            // ranker also rejects endpoints that depend on the line.
+            for (int l:lines) {
+                Ids incident;
+                for (int a:points) if (on(a,l)) {
+                    for (int b:incident) candidates.push_back({"line",l,b,a});
+                    incident.push_back(a);
+                }
+            }
             for (int a:points) {
                 for (int k:circles) if (on(a,k))
                     propose("antipode",k,a,[&](int s){return 2.*p(k,s)-p(a,s);});
@@ -107,7 +113,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
             }
         }
         for (auto [op,i,a,b]:candidates) {
-            if (i<initial && (!eligible(a) || !eligible(b))) continue;
+            if (eligible(i) && (!eligible(a) || !eligible(b))) continue;
             changed |= improve(*this,i,op,{a,b});
         }
         // A shorter parent can shorten all its descendants as well.
@@ -115,10 +121,9 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
         iota(order.begin(),order.end(),0);
         ranges::sort(order,{},[&](int i){return obj[i].depth;});
         for (int i:order) if (i>=roots) {
-            int depth=0;
-            for (int j:obj[i].args) depth=max(depth,obj[j].depth);
-            changed |= obj[i].depth!=depth+1;
-            obj[i].depth=depth+1;
+            int depth=depthOf(obj,obj[i].type,obj[i].args);
+            changed |= obj[i].depth!=depth;
+            obj[i].depth=depth;
         }
     } while (changed);
 

@@ -1,0 +1,96 @@
+#include "../src/report.hpp"
+#include "../src/rewrite.hpp"
+#include <iomanip>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+EM_JS(void, progress, (int trial,int total), {
+    self.postMessage({trial:trial,total:total});
+});
+#else
+static void progress(int,int) {}
+#endif
+
+namespace geo {
+pair<Options,string> readInput(istream&);
+
+// Keep canonical object IDs in the report. The CLI's unfolded definitions
+// are presentation text and cannot reliably reconstruct the original graph.
+void Report::writeGraph(ostream& out) const {
+    out<<catalog.start<<'\n';
+    for (auto& o:catalog.obj) {
+        out<<o.name<<' '<<o.op<<' '<<o.type;
+        for (int i:o.args) out<<' '<<i;
+        out<<'\n';
+    }
+    out<<'\n';
+    for (auto& [_,bucket]:buckets)
+        for (auto& text:bucket) out<<text<<'\n';
+}
+
+static void generateReport(istream& input,ostream& out) {
+    auto [opt,source]=readInput(input);
+    if (opt.proof || opt.points>200) throw runtime_error("Use generation mode with at most 200 points");
+    opt.showEquivalents=opt.showBash=true;
+    auto rules=readRules(opt.rules);
+    auto rewrites=readRewrites(opt.simplifications);
+    Report report;
+    for (int i=0;i<opt.trials;i++) {
+        progress(i+1,opt.trials);
+        Scene scene(opt,opt.seed+i);
+        istringstream in(source);
+        scene.parse(in);
+        scene.generate();
+        scene.identifyTwins();
+        scene.simplify(rewrites);
+        report.collect(scene,rules);
+    }
+    report.writeGraph(out);
+}
+
+// Evaluate just the selected subgraph. Imported reports are untrusted.
+static void diagram(istream& in,ostream& out) {
+    map<int,pair<char,Shape>> values;
+    int id;
+    string op;
+    out<<setprecision(16);
+    while (in>>id) {
+        if (!(in>>op) || values.contains(id)) throw Invalid{};
+        Shape value{};
+        char type='P';
+        if (op=="given") {
+            double x,y;
+            if (!(in>>x>>y)) throw Invalid{};
+            value.p={x,y};
+        } else {
+            auto sig=tools.at(op);
+            type=sig[0];
+            Shape a[3]{};
+            for (size_t k=1;k<sig.size();k++) {
+                int j;
+                if (!(in>>j) || values.at(j).first!=sig[k]) throw Invalid{};
+                a[k-1]=values.at(j).second;
+            }
+            value=evaluate(op,a[0],a[1],a[2]);
+        }
+        if (!isfinite(abs(value.p)+abs(value.d)+value.r)) throw Invalid{};
+        values.emplace(id,pair{type,value});
+        out<<id<<' '<<value.p.real()<<' '<<value.p.imag()<<' '
+           <<value.d.real()<<' '<<value.d.imag()<<' '<<value.r<<'\n';
+    }
+}
+} // namespace geo
+
+extern "C" const char* geometry(int action,const char* input) {
+    static std::string result;
+    try {
+        std::istringstream in(input);
+        std::ostringstream out;
+        if (action==0) geo::generateReport(in,out);
+        else if (action==1) geo::diagram(in,out);
+        else for (auto& [name,sig]:geo::tools) out<<name<<' '<<sig<<'\n';
+        result=out.str();
+    } catch (const geo::Invalid&) {
+        result="!Degenerate construction. Move a vertex or reset the diagram.";
+    } catch (const std::exception& e) { result=std::string("!")+e.what(); }
+    return result.c_str();
+}

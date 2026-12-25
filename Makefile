@@ -13,6 +13,9 @@ src/%.o: src/%.cpp
 
 .PHONY: test stress benchmark clean
 test: geo-writer
+	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/sampling.cpp src/scene.o src/geometry.o src/rewrite.o src/simplify.o -o "$$bin"; \
+	"$$bin"
 	sh tests/run.sh
 stress: geo-writer
 	python3 tests/stress.py
@@ -26,3 +29,13 @@ stress-cleanup: src/scene.o src/geometry.o src/rewrite.o src/simplify.o
 	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/rewrite_stress.cpp $^ $(LDFLAGS) -o "$$bin"; \
 	"$$bin"
+
+EMXX ?= em++
+WEB_SOURCES := $(filter-out src/main.cpp,$(SOURCES)) web/bridge.cpp
+.PHONY: web
+web:
+	$(EMXX) -std=c++20 -O3 -fexceptions $(WEB_SOURCES) --no-entry \
+	  -sMODULARIZE=1 -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 \
+	  -sEXPORTED_FUNCTIONS=_geometry -sEXPORTED_RUNTIME_METHODS=ccall,FS \
+	  --embed-file rules@/rules --embed-file simplifications@/simplifications \
+	  -o web/engine.mjs

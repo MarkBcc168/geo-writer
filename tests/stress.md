@@ -4,11 +4,11 @@ Run `make stress` from the repository root. Each of the 240 trials runs separate
 
 | Initial configuration | +8 points, seeds 1–30 | +12 points, seeds 31–60 |
 | --- | ---: | ---: |
-| Triangle | 2 | 13 |
-| Triangle with B,C symmetry | 12 | 39 |
+| Triangle | 8 | 23 |
+| Triangle with B,C symmetry | 14 | 42 |
 | Triangle with only midpoints, point reflections and parallelograms | 0 | 0 |
-| Cyclic quadrilateral | 0 | 6 |
-| Total | 14 | 58 |
+| Cyclic quadrilateral | 1 | 6 |
+| Total | 23 | 71 |
 
 These are observations with GCC 14 and libstdc++ with antipode enabled and depth_penalty = 3. Different tool sets or standard libraries can change the sampled constructions. The counts measure regression coverage. They cannot certify soundness or completeness.
 

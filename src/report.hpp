@@ -16,5 +16,6 @@ class Report {
 public:
     void collect(const Scene&,const Rules&);
     void print() const;
+    void writeGraph(ostream&) const;
 };
 } // namespace geo
