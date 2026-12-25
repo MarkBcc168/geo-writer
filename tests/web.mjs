@@ -5,7 +5,7 @@ globalThis.self = {postMessage: message => progress.push(message.trial)}
 const progress = []
 const engine = await create()
 const call = (action, input) => engine.ccall('geometry','string',['number','string'],[action,input])
-assert.match(call(2,''),/midpoint PPP/)
+assert.match(call(2,''),/^midpoint\nA,B\nmidpoint of AB$/m)
 const report = call(0,'points=3\ntrials=2\nshow_easy=true\ntriangle(A,B,C)\nM=midpoint(B,C)')
 assert.match(report,/M midpoint P 1 2/)
 assert.match(report,/collinear\(B, C, M/)
@@ -28,3 +28,7 @@ for (const override of [{bashMin:'6'},{bashMax:'4'},{pointsMin:'7'},{pointsMax:'
 g.tags.push('two right angles')
 assert.ok(!matches(g,limits,[],['None']))
 assert.ok(matches(g,limits,[],['parallelogram','two right angles']))
+for (const kind of ['quadrilateral','cyclic_quadrilateral']) {
+  const text=call(0,'points=0\nshow_easy=true\nsymmetry=A,B,C,D\n'+kind+'(A,B,C,D)\nX=reflect_point(A,C)')
+  assert.match(text,/reflect_point P 1 3/)
+}
