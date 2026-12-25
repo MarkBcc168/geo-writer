@@ -1,5 +1,6 @@
 // Report text is kept separate from canonical IDs and user-defined labels.
 export const kinds = ['collinear','cyclic','parallel','perpendicular','equal','angle']
+export const display_kinds = ['collinear points', 'cyclic quadrilaterals', 'parallel lines', 'perpendicular lines', 'equal lengths', 'equal angles']
 export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two right angles']
 
 export function readGraph(text) {

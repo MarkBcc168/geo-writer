@@ -1,11 +1,35 @@
+@font-face {
+    font-family: 'Linux Libertine'; /* normal */
+    src: url('/fonts/LinLibertine_R.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Linux Libertine'; /* italic */
+    src: url('/fonts/LinLibertine_RI.woff') format('woff');
+    font-weight: normal;
+    font-style: italic;
+}
+@font-face {
+    font-family: 'Linux Libertine'; /* bold */
+    src: url('/fonts/LinLibertine_RB.woff') format('woff');
+    font-weight: bold;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Linux Libertine'; /* bold */
+    src: url('/fonts/LinLibertine_RBI.woff') format('woff');
+    font-weight: bold;
+    font-style: italic;
+}
 * {
   box-sizing: border-box;
 }
 :root {
-  font: 15px/1.5 system-ui,sans-serif;
-  color: #193336;
+  font: 16px Linux Libertine;
+  color: #000000;
   background: #f5f7f5;
-  --ink: #173337;
+  --ink: #000000;
   --teal: #08745f;
   --border: #dce5e1;
   --muted: #58706d;
@@ -40,15 +64,15 @@ button, input, textarea, select {
   color: inherit;
   background: white;
   border: 1px solid #cfdcd7;
-  border-radius: 9px;
-  padding: 10px 13px;
+  border-radius: 5px;
+  padding: 7px 8px;
   min-width: 0;
 }
 button, summary, select, input[type="checkbox"] {
   cursor: pointer;
 }
 button, summary {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 button:hover, summary:hover {
@@ -63,16 +87,16 @@ button.plain {
   border: 0;
   background: none;
   color: var(--teal);
-  padding: 0 10px 0 0;
+  padding: 0 7px 0 0;
 }
 button.brand {
+  font-family: Noto Sans;
   display: flex;
   align-items: center;
   gap: 9px;
   color: var(--ink);
   font-size: 21px;
-  letter-spacing: -0.8px;
-  font-weight: 720;
+  font-weight: 600;
 }
 .primary {
   background: var(--teal);
@@ -84,10 +108,10 @@ button.brand {
   color: white;
 }
 .wide {
-  font-size: 16px;
+  font-size: 18px;
   width: 100%;
   margin-top: 22px;
-  padding: 14px;
+  padding: 10px;
 }
 :focus-visible {
   outline: 3px solid #76ceba;
@@ -101,12 +125,12 @@ main {
   margin: auto;
 }
 code{
-    font-size: inherit;
+   font-size: inherit;
 }
 #ref, #start-ref {
-  font-size: 12px;
+  font-size: 14px;
   border-collapse: separate;
-  border-spacing: 6px 0;
+  border-spacing: 6px 3px;
 }
 #ref code, #start-ref code {
   font-size: 12px;
@@ -116,31 +140,32 @@ code{
 }
 .eyebrow {
   color: var(--teal);
-  font-size: 11px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: 2px;
 }
 h1 {
+  font-family: Noto Sans;
   font-size: clamp(27px,4vw,40px);
-  letter-spacing: -1.6px;
   line-height: 1.2;
   margin: 7px 0;
 }
 h2 {
+  font-family: Noto Sans;
   font-size: 20px;
-  letter-spacing: -0.5px;
   margin-bottom: 18px;
 }
 h3 {
+  font-family: Noto Sans;
   font-size: 16px;
   margin-bottom: 10px;
 }
-p, small, .caption {
+/* p, small, .caption {
   color: var(--muted);
-}
+} */
 .columns, .workspace, .grid, .choices {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   align-items: start;
 }
 .columns {
@@ -152,18 +177,18 @@ p, small, .caption {
 .panel {
   background: white;
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 26px;
+  border-radius: 8px;
+  padding: 18px;
   box-shadow: 0 3px 8px #16332b05;
 }
-textarea, code, pre, #definitions {
+textarea, pre, #definitions {
   font: 14px/1.8 ui-monospace,Consolas,monospace;
 }
 textarea {
   width: 100%;
   min-height: 180px;
   background: #fbfcfb;
-  padding: 16px;
+  padding: 8px;
   resize: vertical;
 }
 aside {
@@ -180,17 +205,17 @@ aside svg {
   flex-shrink: 0;
 }
 aside code, aside p, details p {
-  font-size: 13px;
+  font-size: 14px;
 }
 aside p, details p {
-  margin: 8px 0 12px;
+  margin: 8px 0 8px;
 }
 .grid, .choices {
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 15px;
+  gap: 16px;
 }
 label {
-  font-size: 13px;
+  font-size: 16px;
   display: block;
   font-weight: 600;
 }
@@ -199,7 +224,7 @@ label input:not([type="checkbox"]), label select {
   font-weight: 400;
   display: block;
   margin-top: 6px;
-  font-size: 14px;
+  font-size: 16px;
 }
 input[type="checkbox"] {
   margin: 0;
@@ -212,16 +237,19 @@ input[type="checkbox"] {
   align-items: center;
   gap: 8px;
   font-weight: 450;
-  font-size: 14px;
+  font-size: 16px;
 }
 .grid + .check {
   margin: 18px 0;
+}
+details > summary{
+  padding: 10px 0;
 }
 details {
   border-top: 1px solid var(--border);
 }
 details[open] {
-  padding-bottom: 14px;
+  padding-bottom: 10px;
 }
 summary {
   padding: 14px 0;
@@ -265,33 +293,59 @@ progress {
 }
 .toolbar {
   margin: 18px 0;
-  font-size: 14px;
+  font-size: 16px;
 }
 .step {
   margin-left: auto;
 }
-#filters {margin-bottom:16px;padding:0 18px}
-#filters[open] {padding-bottom:16px}
-#filters .limits {display:grid;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));gap:14px}
-#filters span {display:flex;gap:6px}
-#filters fieldset {border:1px solid var(--border);border-radius:10px;min-width:0;margin:18px 0;padding:12px}
-#filters legend {font-size:14px;font-weight:600}
-#filters .choices {margin:0}
-#clearFilters {margin-left:auto}
+#filters {
+    margin-bottom:10px;
+    padding:0 10px;
+}
+#filters[open] {
+    padding-top: 6px;
+    padding-bottom:10px;
+}
+#filters .limits {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(174px,1fr));
+    gap:8px
+}
+#filters span {
+    display:flex;
+    gap:6px
+}
+#filters fieldset {
+    border:1px solid var(--border);
+    border-radius:7px;
+    min-width:0;
+    margin:8px 0;
+    padding:12px
+}
+#filters legend {
+    font-size:16px;
+    font-weight:600
+}
+#filters .choices {
+    margin:0
+}
+#clearFilters {
+    margin-left:auto
+}
 @media(max-width:650px) {
   #filters .grid {grid-template-columns:1fr;gap:0}
   #filters .choices {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .workspace {
   grid-template-columns: minmax(245px,29%) 1fr;
-  gap: 18px;
+  gap: 10px;
 }
 #list {
   padding: 8px;
   overflow: auto;
   max-height: 76vh;
   position: sticky;
-  top: 12px;
+  top: 8px;
 }
 #list button,#equivs button {
   display: block;
@@ -300,19 +354,19 @@ progress {
   border: none;
   overflow-wrap: anywhere;
   font-weight: 500;
-  padding: 13px;
+  padding: 8px;
 }
 #list p {
-  margin-top: 0;
-  margin-bottom: 4px;
+  margin-top: 4px;
+  margin-bottom: 8px;
+  font-size: 18px;
 }
 #list small {
   display: block;
   margin-bottom: 4px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
 }
 #list button.active {
   background: #e5f5ef;
@@ -402,7 +456,7 @@ progress {
   top: 6px;
 }
 .zoom button {
-  font-size: 12px;
+  font-size: 14px;
   padding: 4px 9px;
 }
 #diagram {
@@ -410,7 +464,7 @@ progress {
 }
 .caption {
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 16px;
   margin: 9px 0 20px;
 }
 #definitions {

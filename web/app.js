@@ -1,4 +1,4 @@
-import {readGraph,kinds,markers,matches,appendFormula,labelParts} from './report.js'
+import {readGraph,kinds,display_kinds,markers,matches,appendFormula,labelParts} from './report.js'
 import {diagram} from './diagram.js'
 
 const $ = id=>document.getElementById(id)
@@ -48,7 +48,7 @@ function boot() {
         $('ref').innerHTML += `<tr><td><code>${rows[i]+'('+rows[i+1]+')'}</code></td> <td>${rows[i+2]}</td></tr>`
         tools.push(rows[i])
       }
-      choices('tools',tools,'toolCount')
+      choices('tools',tools,tools,'toolCount')
       $('generate').disabled=false
     } else if (data.trial) {
       $('status').textContent='Trial '+data.trial+' of '+data.total
@@ -63,7 +63,7 @@ function boot() {
 }
 const checks = id=>[...$(id).querySelectorAll('input')]
 const selected = (id,checked=true)=>checks(id).filter(x=>x.checked===checked).map(x=>x.value)
-function choices(id,values,count) {
+function choices(id,values,display_values,count) {
   const box=$(id)
   box.replaceChildren()
   const update=()=>{if (count) $(count).textContent=selected(id).length+' / '+values.length}
@@ -80,15 +80,18 @@ function choices(id,values,count) {
   }
   const grid=el('div')
   grid.className='choices'
-  for (const name of values) {
+  for (let i=0; i<values.length; ++i) { 
+    const name = values[i]
+    const display_name = display_values[i]
     const row=el('label')
     const input=el('input')
     input.type='checkbox'
     input.value=name
     input.checked=saved[id]?.includes(name) ?? Boolean(count)
     input.onchange=update
+    input.innerHTML=display_name
     row.className='check'
-    row.append(input,name.replaceAll('_',' '))
+    row.append(input,display_name.replaceAll('_',' '))
     grid.append(row)
   }
   box.append(grid)
@@ -120,9 +123,9 @@ function persist() {
   for (const id of ['tools','kinds','special','relations']) if (checks(id).length) saved[id]=selected(id)
   try { localStorage.setItem(key,JSON.stringify(saved)) } catch {}
 }
-choices('kinds',kinds,'kindCount')
-choices('relations',kinds)
-choices('special',markers)
+choices('kinds',kinds,display_kinds,'kindCount')
+choices('relations',kinds,display_kinds)
+choices('special',markers,markers)
 const none=$('noMarkers')
 none.setAttribute('aria-pressed',String(saved.noMarkers===true))
 none.onclick=()=>{
