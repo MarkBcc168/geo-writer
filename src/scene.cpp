@@ -69,6 +69,7 @@ void Scene::parse(istream& input) {
             Ids a{expr()};
             while (pos<t.size() && t[pos]==",") { pos++; a.push_back(expr()); }
             expect(")");
+            if (key=="perpendicular_bisector") key="perp_bisector";
             return add(key,a);
         };
         try {
@@ -115,9 +116,15 @@ void Scene::parse(istream& input) {
     }
     if (!roots) throw runtime_error("empty input");
     initial=obj.size();
+    // Anonymous subexpressions and private names stay available for
+    // explicit references and proofs. A public alias opts an object in.
+    for (int i=0;i<initial;i++) excluded.insert(i);
+    for (auto& [name,i]:names) if (!name.starts_with("_")) excluded.erase(i);
     if (!opt.swap.empty()) {
         try { for (int i=roots;i<initial;i++) mirror(i); }
         catch (Invalid&) { throw runtime_error("invalid reflected input"); }
+        for (int i=0;i<initial;i++) if (obj[i].twin>=initial && excluded.contains(i))
+            excluded.insert(obj[i].twin);
     }
 }
 
@@ -176,7 +183,9 @@ void Scene::identifyTwins() {
     }
 }
 
-int Scene::pick(const Ids& ids) {
+int Scene::pick(const Ids& pool) {
+    Ids ids;
+    for (int i:pool) if (!excluded.contains(i)) ids.push_back(i);
     if (ids.empty()) throw Invalid{};
     vector<double> weights;
     // Scale by the largest weight so even very deep pools stay sampleable.
@@ -243,12 +252,15 @@ void Scene::generate() {
         try {
             auto& op=enabled[choose(rng)];
             int id=construct(op);
-            if (id<old) throw Invalid{};
+            if (id<old && !excluded.contains(id)) throw Invalid{};
             if (!opt.swap.empty()) {
                 int end=obj.size();
                 for (int i=old;i<end;i++) mirror(i);
             }
-            if (obj[id].type=='P') misses=0;
+            // Only a successful independent construction unlocks an input.
+            excluded.erase(id);
+            if (!opt.swap.empty()) excluded.erase(obj[id].twin);
+            if (id>=old && obj[id].type=='P') misses=0;
             else misses++;
         } catch (Invalid&) {
             obj.resize(old);

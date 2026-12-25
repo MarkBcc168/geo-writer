@@ -20,7 +20,7 @@ static Point unit(Point x) {
     if (abs(x)<1e-7) throw Invalid{};
     return x/abs(x);
 }
-static Shape evaluate(const string& op, Shape a, Shape b, Shape c) {
+Shape evaluate(const string& op, Shape a, Shape b, Shape c) {
     Point x=a.p,y=b.p,z=c.p, I{0,1};
     Point m=(x+y)*.5;
     if (op=="line") return {x,unit(y-x)};
@@ -93,7 +93,7 @@ int Scene::add(string op,Ids a,string name) {
         if (types()=="CCP") op="circle_circle";
     }
     if (op=="circle" && types()=="PPP") op="circumcircle";
-    if (op=="antipode" && types()=="PC") swap(a[0],a[1]);
+    if ((op=="antipode" || op=="tangent") && types()=="PC") swap(a[0],a[1]);
     if (!tools.contains(op) || tools.at(op).substr(1)!=types())
         throw runtime_error("unknown construction or wrong arguments: "+op);
     if (set<int>(a.begin(),a.end()).size()!=a.size()) throw Invalid{};
@@ -106,9 +106,7 @@ int Scene::add(string op,Ids a,string name) {
         while (names.contains(name)) name+="_";
     }
     Object o{name,op,a,tools.at(op)[0],0};
-    for (int i:a) o.depth=max(o.depth,obj[i].depth);
-    if(tools.find(o.op)->second.front() == 'P') 
-        o.depth += 1;
+    o.depth=depthOf(obj,o.type,a);
     for (int s=0;s<samples;s++) {
         auto get=[&](int i){return obj[a[i]].value[s];};
         auto v=evaluate(op,get(0),get(1),a.size()==3?get(2):Shape{});

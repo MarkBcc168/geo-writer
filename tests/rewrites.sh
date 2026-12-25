@@ -16,7 +16,7 @@ RULE
 ./geo-writer "$tmp/diagram" | cmp "$tmp/control" -
 
 # Match swapped operands, introduce the missing line, and refuse the
-# reverse rewrite. Both descriptions have depth two.
+# reverse rewrite. Both descriptions have depth one.
 cat >>"$tmp/rewrites/local.rules" <<'RULE'
 intersect(diameter(Top,Left), # shared endpoint
           diameter(Top,Right),Top)
@@ -25,7 +25,7 @@ foot(A,line(B,C)) -> circle_circle(diameter(A,B),diameter(A,C),A)
 RULE
 ./geo-writer "$tmp/diagram" >"$tmp/out"
 grep -Eq '^_[0-9]+ = line\((B, C|C, B)\)$' "$tmp/out"
-grep -Eq '^X = foot\(A, _[0-9]+\)$' "$tmp/out"
+grep -Eq '^X = foot\(A, line\((B, C|C, B)\)\)$' "$tmp/out"
 if grep -q 'diameter(' "$tmp/out"; then exit 1; fi
 
 for bad in 'foot(P,L) -> midpoint(P,Q)' 'line(A,B) -> midpoint(A,B)' \
@@ -55,6 +55,6 @@ t=tangent(diameter(P,A),P)
 X=intersect(t,line(A,C))
 D=intersect(t,perpendicular_line(C,line(A,C)))
 GEO
-grep -Eq '^t = perpendicular_line\(P, _[0-9]+\)$' "$tmp/tangent"
-grep -Eq '^D = antipode\(_[0-9]+, A\)$' "$tmp/tangent"
+grep -Eq '^t = perpendicular_line\(P, line\((A, P|P, A)\)\)$' "$tmp/tangent"
+grep -Eq '^D = antipode\(circumcircle\(A, P, C\), A\)$' "$tmp/tangent"
 if grep -q 'diameter(' "$tmp/tangent"; then exit 1; fi

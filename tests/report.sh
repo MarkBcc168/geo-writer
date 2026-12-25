@@ -104,6 +104,7 @@ grep -Fq 'equivalent: cyclic(B, C, D, X)' "$tmp/incidence"
 
 # A projection on AB, an original orthocenter and affine operations.
 cat >"$tmp/bash" <<'GEO'
+show_easy=true
 points=0
 triangle(A,B,C)
 D=intersect(line(A,B),diameter(A,C),A)
@@ -112,13 +113,18 @@ P=reflect_point(B,H)
 Q=antipode(circle(A,C),C)
 GEO
 ./geo-writer "$tmp/bash" >"$tmp/default"
-test "$(grep -c 'bash(1)$' "$tmp/default")" = 1
-test "$(grep -c 'bash(3)$' "$tmp/default")" = 2
+# Cleanup now exposes a foot and the prover settles the diagram.
+grep -q '^D = foot(C, line(A, B))$' "$tmp/default"
+grep -q '^angle.*bash(3)$' "$tmp/default"
+grep -q ' perp .*bash(1)$' "$tmp/default"
 { echo sort_by_bash_score=true; cat "$tmp/bash"; } | ./geo-writer >"$tmp/sorted"
-tail -1 "$tmp/sorted" | grep -q 'bash(1)$'
+# Within the symmetric class with D,P,Q unused the larger score wins.
+grep -F '[symmetric] unused(D, P, Q)' "$tmp/sorted" | sed 's/.*bash(//;s/)//' >"$tmp/scores"
+printf '3\n1\n' | cmp "$tmp/scores" -
 { echo minimum_bash_score=3; echo show_bash_score=false; cat "$tmp/bash"; } |
     ./geo-writer >"$tmp/filtered"
-grep -qx '2 theorem groups' "$tmp/filtered"
+grep 'bash(3)$' "$tmp/default" | sed 's/  bash(3)$//' >"$tmp/expected"
+grep -F 'num_points(' "$tmp/filtered" | cmp "$tmp/expected" -
 if grep -Eq 'bash\(| perp ' "$tmp/filtered"; then exit 1; fi
 
 # The representative replay above also compares scores with alternatives hidden.
@@ -139,7 +145,7 @@ for where in before after absent; do
         echo 'D=intersect(perpendicular_line(B,line(M,B)),perpendicular_line(C,line(A,C)))'
         if [ "$where" = after ]; then echo 'k=circumcircle(A,B,C)'; fi
     } | ./geo-writer >"$tmp/clean"
-    grep -Eq '^D = antipode\([^,]+, A\)' "$tmp/clean"
+    grep -Eq '^D = antipode\((k|circumcircle\(A, B, C\)), A\)$' "$tmp/clean"
     if [ "$where" != absent ]; then grep -Fxq 'D = antipode(k, A)' "$tmp/clean"; fi
     grep -Eq '^cyclic\(A, B, C, D\).*unused\(M\)  [|]  num_points\(4\)' "$tmp/clean"
     if grep -Eq 'perpendicular_line|unused\(\)' "$tmp/clean"; then exit 1; fi

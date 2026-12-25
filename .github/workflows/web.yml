@@ -1,0 +1,22 @@
+name: Browser build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.15
+      - run: make web && node tests/web.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geo-writer-web
+          path: |
+            web/*.html
+            web/*.css
+            web/*.js
+            web/*.mjs
+            web/*.wasm
