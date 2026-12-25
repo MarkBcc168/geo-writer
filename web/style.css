@@ -80,7 +80,9 @@ progress{width:100%;accent-color:var(--teal)}
 .root{fill:#07876b}
 .handle{cursor:grab}
 .handle:hover{fill:#16997925}
-#reset{position:absolute;right:8px;top:8px;font-size:12px;padding:6px 9px}
+.zoom{display:flex;gap:4px;position:absolute;right:6px;top:6px}
+.zoom button{font-size:12px;padding:4px 9px}
+#diagram{cursor:move}
 .caption{justify-content:space-between;font-size:13px;margin:9px 0 20px}
 #definitions{overflow-wrap:anywhere;margin-bottom:18px}
 #names{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
@@ -99,5 +101,5 @@ progress{width:100%;accent-color:var(--teal)}
  aside svg{display:none}
  .choices{grid-template-columns:1fr}
  #diagram text{font-size:29px}
- #reset{top:auto;bottom:3px;padding:3px 6px}
+ .zoom{position:static;justify-content:flex-end;padding:4px}
 }

@@ -17,7 +17,7 @@ Keep the program lightweight and C++20 compatible. Proof search filters routine 
 
 `src/rewrite.cpp` indexes typed expression trees by outer operation once per run. Each rule matches only ancestors of a candidate. The matcher and report catalog share operand normalization. The matcher tries valid permutations with a variable binding per branch. Highly symmetric nested patterns can produce many bindings. Keep patterns short and bind repeated objects early.
 
-Instantiate a replacement with `Scene::add` to reuse its domain checks and five-sample object identity. Roll back appended helpers on failure. An accepted parent has strictly smaller depth than the target, even on equal-depth rewrites. Compare distinct ancestors with a graph walk because new helpers may still have higher IDs. After shallower ancestors stabilize, fixed-depth updates must strictly improve a finite lexicographic rank. Update the operation costs in `cost` and the README together.
+Instantiate a replacement with `Scene::add` to reuse its domain checks and five-sample object identity. Roll back appended helpers on failure. Only point operations increase depth. Reject any new dependency reaching the target, including through zero-depth helpers. Compare distinct ancestors with a graph walk because new helpers may still have higher IDs. After shallower ancestors stabilize, fixed-depth updates must strictly improve a finite lexicographic rank. Update the operation costs in `cost` and the README together.
 
 `make stress-cleanup` builds a standalone test for 120 scenes with 100 or 200 added points and alternating symmetry. It rebuilds each diagram independently and compares point coordinates, depths and reference order. Timing covers cleanup including the internal replay, excluding generation, the independent test replay and proof search.
 
@@ -157,7 +157,7 @@ triangle(A,B,C)
 X = intersect(diameter(C,A), diameter(B,A), A)
 ```
 
-The report defines a line through B and C and prints X as a foot. Both definitions have depth two. The foot needs fewer steps. The two diameters disappear unless another displayed definition needs them.
+The report defines a line through B and C and prints X as a foot. Both point definitions have depth one. The foot needs fewer steps. The two diameters disappear unless another displayed definition needs them.
 
 ### Syntax and matching
 
@@ -170,7 +170,7 @@ The report defines a line through B and C and prints X as a foot. Both definitio
 
 ### Choosing a replacement
 
-The generator checks the replacement against all five samples. It discards invalid constructions, mismatches and proposals that do not improve the current definition. Among alternatives it prefers, in order, lower depth, fewer distinct ancestor points, fewer distinct ancestor construction steps and a cheaper final operation. If those costs tie, fewer distinct circle ancestors win. Each circle counts once, whether constructed with `circle`, `diameter`, `circumcircle` or `incircle`. For example, `tangent(diameter(A,P),P)` simplifies to `perpendicular_line(P,line(A,P))` because the latter uses a line instead of a circle. Exact ties retain the current definition.
+The generator checks the replacement against all five samples. It discards invalid constructions, mismatches and proposals that do not improve the current definition. Among alternatives it prefers, in order, lower depth, fewer distinct ancestor points, fewer distinct ancestor construction steps and a cheaper final operation. Break remaining ties by summing weights once per distinct operation including the target. A two-point line costs 0, ordinary constructions 1, triangle centers 2 and circles 3. For example, `tangent(diameter(A,P),P)` simplifies to `perpendicular_line(P,line(A,P))` because the latter uses a line instead of a circle. Exact ties retain the current definition.
 
 | Final operation | Cost |
 | --- | ---: |

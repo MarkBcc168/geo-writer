@@ -130,6 +130,36 @@ $('stop').onclick=()=>{
   page('setup')
   boot()
 }
+saved.rules ??= {}
+for (const [name,id] of [['rules','proofRules'],['simplifications','rewrites']]) {
+  const clear=el('button')
+  clear.type='button'
+  clear.className='plain'
+  $(id).parentElement.after(clear)
+  const refresh=()=>{
+    const files=saved.rules[name]||[]
+    clear.hidden=!files.length
+    clear.textContent='Clear '+files.map(item=>item.name).join(', ')
+  }
+  clear.onclick=()=>{
+    delete saved.rules[name]
+    $(id).value=''
+    refresh()
+    persist()
+  }
+  $(id).onchange=async()=>{
+    const list=[...$(id).files].sort((a,b)=>a.name.localeCompare(b.name))
+    if (!list.length) return
+    $('generate').disabled=true
+    try {
+      saved.rules[name]=await Promise.all(list.map(async file=>({name:file.name,text:await file.text()})))
+      refresh()
+      persist()
+    } catch(e) { error(e.message) }
+    finally { $('generate').disabled=false }
+  }
+  refresh()
+}
 $('config').onsubmit=async e=>{
   e.preventDefault()
   if (Number($('depth').value)<=0) return error('Depth penalty must be positive.')
@@ -149,14 +179,10 @@ $('config').onsubmit=async e=>{
   const start=Date.now()
   $('timer').textContent=''
   timer=setInterval(()=>$('timer').textContent=Math.floor((Date.now()-start)/1000)+' seconds elapsed',500)
-  const owner=worker
   try {
     const files={}
-    for (const [key,id] of [['rules','proofRules'],['simplifications','rewrites']]) {
-      const list=[...$(id).files].sort((a,b)=>a.name.localeCompare(b.name))
-      if (list.length) files[key]=await Promise.all(list.map(f=>f.text()))
-    }
-    if (owner!==worker) return
+    for (const [key,items] of Object.entries(saved.rules || {}))
+      if (items.length) files[key]=items.map(item=>item.text)
     openReport({version:1,text:await query(0,input,files),input,options,labels:{},positions:{}})
   } catch(e) { page('setup');error(e.message) }
 }
@@ -207,7 +233,9 @@ function filter(preferred) {
   for (const g of visible) {
     const b=el('button')
     b.onclick=()=>select(g)
-    b.append(el('small','#'+(g.index+1)+' · '+g.kind+' · bash '+g.bash),el('span',g.value))
+    const title=el('span',g.value)
+    if (report.labels[g.index]) appendFormula(title,g.value,graph,i=>report.labels[g.index][i]||graph.objects[i].name)
+    b.append(el('small','#'+(g.index+1)+' · '+g.kind+' · bash '+g.bash),title)
     $('list').append(b)
   }
   select(visible.find(g=>g.index===preferred)||visible[0])

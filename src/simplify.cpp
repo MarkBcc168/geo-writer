@@ -88,6 +88,16 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
             candidates.clear();
             indexed=obj.size();
             auto lines=ofType('L'), circles=ofType('C');
+            // A named line may have been interned under a more complex
+            // definition. Test incidence once across all samples. The
+            // ranker also rejects endpoints that depend on the line.
+            for (int l:lines) {
+                Ids incident;
+                for (int a:points) if (on(a,l)) {
+                    for (int b:incident) candidates.push_back({"line",l,b,a});
+                    incident.push_back(a);
+                }
+            }
             for (int a:points) {
                 for (int k:circles) if (on(a,k))
                     propose("antipode",k,a,[&](int s){return 2.*p(k,s)-p(a,s);});
@@ -103,7 +113,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
             }
         }
         for (auto [op,i,a,b]:candidates) {
-            if (i<initial && (!eligible(a) || !eligible(b))) continue;
+            if (eligible(i) && (!eligible(a) || !eligible(b))) continue;
             changed |= improve(*this,i,op,{a,b});
         }
         // A shorter parent can shorten all its descendants as well.

@@ -58,7 +58,7 @@ M = midpoint(B, C)</textarea>
 <label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label>
 </div>
 <label class="check"><input type="checkbox" id="easy"> Include proved groups</label>
-<p>Optional local rule files replace the corresponding bundled rules for this run.</p>
+<p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p>
 <label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label>
 <label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
 </details>
@@ -83,7 +83,7 @@ M = midpoint(B, C)</textarea>
 <article class="panel" id="detail">
 <div id="tags" class="row"></div><h2 id="claim"></h2>
 <div class="drawing"><svg id="diagram" viewBox="0 0 760 440" aria-label="Interactive construction"></svg>
-<button id="reset">Reset view</button></div>
+<div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div></div>
 <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label></p>
 <h3>Construction</h3><div id="definitions"></div>
 <details id="rename"><summary>Rename points</summary><p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p><div id="names" class="grid"></div></details>

@@ -5,11 +5,19 @@ const add=([x,y],[a,b])=>[x+a,y+b]
 const sub=([x,y],[a,b])=>[x-a,y-b]
 const mul=([x,y],s)=>[x*s,y*s]
 const distance=([x,y])=>Math.hypot(x,y)
-function defaults(kind) {
-  if (kind==='triangle') return [[0.27,1.24],[-1,-0.52],[1,-0.52]]
-  if (kind==='triangle_side') return [...defaults('triangle'),[0.16,-0.52]]
-  if (kind==='cyclic_quadrilateral') return [1.9,3.7,5.4,6.7].map(t=>[Math.cos(t),Math.sin(t)])
-  return [[-0.45,1.1],[-1,-0.5],[0.8,-0.78],[1.18,0.75]]
+// Try several deterministic starting positions. Keep cyclic vertices on
+// the unit circle and the fourth triangle-side vertex on its segment.
+function layout(kind,i) {
+  if (kind==='triangle' || kind==='triangle_side') {
+    const p=[[.71*Math.cos(2.4*i+1.2),-1-.6*Math.sin(i*1.7)],[-1,.6],[1,.6]]
+    if (kind==='triangle_side') p.push([.46*Math.cos(2.1*i+.7),.6])
+    return p
+  }
+  return Array.from({length:4},(_,j)=>{
+    const t=j*Math.PI/2-2.1+.45*Math.cos(1.57*i+2.2*j)
+    const r=kind==='cyclic_quadrilateral'?1:1+.27*Math.sin(2.4*i+j)
+    return [r*Math.cos(t),r*Math.sin(t)]
+  })
 }
 function circleThrough(a,b,c) {
   const [x,y]=sub(b,a),[u,v]=sub(c,a)
@@ -115,41 +123,66 @@ export function diagram($,query) {
     const high=[0,1].map(k=>Math.max(...pts.map(p=>p[k])))
     center=mul(add(low,high),.5)
     scale=Math.min((width-96)/(high[0]-low[0]||1),(height-88)/(high[1]-low[1]||1))
+    let gap=Infinity
+    for (let i=0;i<pts.length;i++) for (let j=0;j<i;j++)
+      gap=Math.min(gap,distance(sub(pts[i],pts[j]))*scale)
+    return gap
   }
-  async function update(reset=false) {
+  async function update(reset=false,search=false) {
     const id=++seq
-    const input=claim.deps.map(i=>{
+    const attempts=search?Array.from({length:12},(_,i)=>layout(graph.header,i)):[roots]
+    const inputs=attempts.map(coords=>claim.deps.map(i=>{
       const o=graph.objects[i]
-      return [i,o.op,...(o.op==='given'?roots[i]:o.args)].join(' ')
-    }).join('\n')
+      return [i,o.op,...(o.op==='given'?coords[i]:o.args)].join(' ')
+    }).join('\n'))
     try {
-      const result=await query(1,input)
+      const results=await query(1,inputs)
       if (id!==seq) return
-      values=new Map(result.split('\n').map(row=>{
-        const [i,x,y,u,v,r]=row.split(' ').map(Number)
-        return [i,{p:[x,y],d:[u,v],r}]
-      }))
+      let best=-1,choice
+      results.forEach((result,j)=>{
+        if (!result) return
+        values=new Map(result.split('\n').map(row=>{
+          const [i,x,y,u,v,r]=row.split(' ').map(Number)
+          return [i,{p:[x,y],d:[u,v],r}]
+        }))
+        const gap=reset?fit():0
+        if (gap>best) {
+          best=gap
+          choice={values,roots:attempts[j]}
+        }
+      })
+      if (!choice) throw Error('Degenerate construction. Move a vertex or reset the diagram.')
+      values=choice.values
+      roots=choice.roots
       if (reset) fit()
       draw()
       positions[key]=roots.map(p=>p.slice())
-      $('hint').textContent='Drag the green vertices to explore.'
+      $('hint').textContent='Drag vertices to explore or the background to pan.'
     } catch(e) {
       if (id===seq) $('hint').textContent=e.message
     }
   }
   function reset() {
-    roots=defaults(graph.header)
-    update(true)
+    update(true,true)
   }
   $('reset').onclick=reset
+  $('zoomIn').onclick=()=>{scale*=1.4;draw()}
+  $('zoomOut').onclick=()=>{scale/=1.4;draw()}
   svg.onpointerdown=e=>{
-    if (!e.target.hasAttribute('data-id')) return
-    drag=Number(e.target.dataset.id)
+    if (!values) return
+    drag=e.target.hasAttribute('data-id')?Number(e.target.dataset.id):[e.clientX,e.clientY]
     svg.setPointerCapture(e.pointerId)
   }
   svg.onlostpointercapture=()=>{drag=undefined}
   svg.onpointermove=e=>{
     if (drag===undefined) return
+    if (Array.isArray(drag)) {
+      const pos=[e.clientX,e.clientY]
+      center=sub(center,mul(sub(pos,drag),width/svg.getBoundingClientRect().width/scale))
+      drag=pos
+      draw()
+      return
+    }
     const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
     let p=add(center,mul([x-width/2,y-height/2],1/scale))
     if (graph.header==='cyclic_quadrilateral') p=mul(p,1/(distance(p)||1))
@@ -167,7 +200,7 @@ export function diagram($,query) {
     graph=g;claim=c;positions=s;key=k;label=l
     values=null
     svg.replaceChildren()
-    roots=s[k]||defaults(g.header)
-    update(true)
+    roots=s[k]
+    update(true,!roots)
   }}
 }

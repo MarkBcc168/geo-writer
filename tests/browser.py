@@ -43,5 +43,19 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":390,"height":840})
     page.screenshot(path="mobile.png")
     assert page.evaluate("document.body.scrollWidth") <= 390
+    page.click("#zoomIn")
+    page.click("#zoomOut")
+    page.click("#new")
+    page.fill("#source", "triangle(A,B,C)\nM=midpoint(B,C)")
+    page.fill("#trials", "1")
+    page.fill("#points", "0")
+    page.locator("summary",has_text="Advanced settings").click()
+    page.check("#easy")
+    page.set_input_files("#rewrites",{"name":"extra.rules","mimeType":"text/plain",
+                                     "buffer":b"foot(A,perp_bisector(A,B)) -> midpoint(A,B)"})
+    page.wait_for_selector("text=Clear extra.rules")
+    page.click("#generate")
+    page.wait_for_selector("#diagram .handle")
+    assert "midpoint" in page.locator("#definitions").inner_text()
     assert not errors, errors
     browser.close()

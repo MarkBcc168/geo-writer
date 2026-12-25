@@ -202,3 +202,18 @@ END { exit !found }
 # Default sort is descending even if score display is disabled.
 { echo show_bash_score=false; cat "$tmp/bash"; } | ./geo-writer >"$tmp/hidden"
 sed 's/  bash([0-9]*)$//' "$tmp/default" | cmp "$tmp/hidden" -
+
+# Classify four-point angle claims even when cyclic and direction
+# representatives are disabled.
+for shape in trapezoid parallelogram; do
+    ./geo-writer >"$tmp/shape" <<GEO
+points=0
+show_easy=true
+disable_coincidences=equal,cyclic,parallel,perpendicular,collinear
+triangle(A,B,C)
+D=$shape(A,B,C)
+GEO
+    marker=$shape
+    if [ "$shape" = trapezoid ]; then marker='isosceles trapezoid'; fi
+    grep '^angle(' "$tmp/shape" | grep -Fq "[$marker]"
+done

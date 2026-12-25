@@ -13,6 +13,9 @@ src/%.o: src/%.cpp
 
 .PHONY: test stress benchmark clean
 test: geo-writer
+	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/sampling.cpp src/scene.o src/geometry.o src/rewrite.o src/simplify.o -o "$$bin"; \
+	"$$bin"
 	sh tests/run.sh
 stress: geo-writer
 	python3 tests/stress.py

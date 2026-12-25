@@ -15,7 +15,10 @@ self.onmessage = ({data:{id,action,input,files}}) => {
       contents.forEach((text,i)=>engine.FS.writeFile(path+'/'+String(i).padStart(6,'0')+'.rules',text))
       input = key+'='+path+'\n'+input
     }
-    self.postMessage({id,text:call(action,input)})
+    const text = action===1 ? input.map(coords=>{
+      try { return call(1,coords) } catch { return null }
+    }) : call(action,input)
+    self.postMessage({id,text})
   } catch (e) {
     self.postMessage({id,error:e.message || String(e)})
   }
