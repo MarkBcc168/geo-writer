@@ -62,9 +62,11 @@ with sync_playwright() as p:
     assert page.locator("#list button").count()==0
     page.fill("#pointsMin", "3")
     page.check('#relations input[value="collinear"]')
-    page.check('#special input[value="None"]')
+    page.click("#noMarkers")
+    assert page.get_attribute("#noMarkers","aria-pressed")=="true"
     assert page.locator("#list button").count()==1
     page.click("#clearFilters")
+    assert page.get_attribute("#noMarkers","aria-pressed")=="false"
     assert page.input_value("#sort")=="bash"
     page.click("#new")
     for base in ["quadrilateral","cyclic_quadrilateral"]:

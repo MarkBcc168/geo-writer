@@ -464,3 +464,15 @@ progress {
     padding: 4px;
   }
 }
+#noMarkers {
+  margin-top: 12px;
+  padding: 5px 16px;
+}
+#noMarkers[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+  border-color: var(--teal);
+}
+#noMarkers[aria-pressed="true"]::before {
+  content: "✓ ";
+}

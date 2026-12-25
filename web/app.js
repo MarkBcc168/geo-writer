@@ -115,13 +115,20 @@ function symmetry(pair=$('symmetry').value) {
   $('symmetric').disabled=!$('symmetry').value
 }
 function persist() {
+  saved.noMarkers=$('noMarkers').getAttribute('aria-pressed')==='true'
   for (const id of [...settings,'symmetry']) saved[id]=$(id).type==='checkbox'?$(id).checked:$(id).value
   for (const id of ['tools','kinds','special','relations']) if (checks(id).length) saved[id]=selected(id)
   try { localStorage.setItem(key,JSON.stringify(saved)) } catch {}
 }
 choices('kinds',kinds,'kindCount')
 choices('relations',kinds)
-choices('special',[...markers,'None'])
+choices('special',markers)
+const none=$('noMarkers')
+none.setAttribute('aria-pressed',String(saved.noMarkers===true))
+none.onclick=()=>{
+  none.setAttribute('aria-pressed',String(none.getAttribute('aria-pressed')!=='true'))
+  refresh()
+}
 for (const id of settings) if (saved[id]!==undefined)
   $(id)[$(id).type==='checkbox'?'checked':'value']=saved[id]
 symmetry(saved.symmetry??'B,C')
@@ -233,6 +240,7 @@ function openReport(data) {
 function filter(preferred) {
   const sort=$('sort').value
   const types=selected('relations'), special=selected('special')
+  if (none.getAttribute('aria-pressed')==='true') special.push('None')
   const values=Object.fromEntries(fields.map(id=>[id,$(id).value]))
   visible=graph.groups.filter(g=>matches(g,values,types,special))
   if (sort!=='default') visible.sort((a,b)=>sort==='bash' ? b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
@@ -271,6 +279,7 @@ function refresh() {
 $('filters').oninput=refresh
 $('sort').onchange=refresh
 $('clearFilters').onclick=()=>{
+  none.setAttribute('aria-pressed','false')
   for (const id of fields) $(id).value=''
   for (const id of ['special','relations']) checks(id).forEach(x=>x.checked=false)
   refresh()
