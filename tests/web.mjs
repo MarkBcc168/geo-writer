@@ -5,7 +5,7 @@ globalThis.self = {postMessage: message => progress.push(message.trial)}
 const progress = []
 const engine = await create()
 const call = (action, input) => engine.ccall('geometry','string',['number','string'],[action,input])
-assert.match(call(2,''),/midpoint PPP/)
+assert.match(call(2,''),/^midpoint\nA,B\nmidpoint of AB$/m)
 const report = call(0,'points=3\ntrials=2\nshow_easy=true\ntriangle(A,B,C)\nM=midpoint(B,C)')
 assert.match(report,/M midpoint P 1 2/)
 assert.match(report,/collinear\(B, C, M/)
@@ -14,3 +14,21 @@ assert.match(call(1,'0 given 0 0\n1 given 4 6\n2 midpoint 0 1'),/2 2 3 0 0 0/)
 assert.match(call(1,'0 line 1 2'),/^!/)
 assert.match(call(0,'triangle(A,B)'),/^!/)
 assert.ok(readGraph(report).groups.length)
+
+import {matches} from '../web/report.js'
+const g={kind:'angle',tags:['symmetric','proved'],unused:['B'],bash:5,points:6}
+const limits={bashMin:'5',bashMax:'5',pointsMin:'6',pointsMax:'6',unusedFilter:'yes',symFilter:'symmetric'}
+assert.ok(matches(g,limits,['angle','equal'],['None','parallelogram']))
+assert.ok(matches(g,{},[],[]))
+assert.ok(!matches(g,{},['equal'],[]))
+assert.ok(!matches(g,{},[],['parallelogram']))
+for (const override of [{bashMin:'6'},{bashMax:'4'},{pointsMin:'7'},{pointsMax:'5'},
+                        {unusedFilter:'no'},{symFilter:'asymmetric'}])
+  assert.ok(!matches(g,{...limits,...override},[],[]))
+g.tags.push('two right angles')
+assert.ok(!matches(g,limits,[],['None']))
+assert.ok(matches(g,limits,[],['parallelogram','two right angles']))
+for (const kind of ['quadrilateral','cyclic_quadrilateral']) {
+  const text=call(0,'points=0\nshow_easy=true\nsymmetry=A,B,C,D\n'+kind+'(A,B,C,D)\nX=reflect_point(A,C)')
+  assert.match(text,/reflect_point P 1 3/)
+}

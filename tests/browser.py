@@ -57,5 +57,23 @@ with sync_playwright() as p:
     page.click("#generate")
     page.wait_for_selector("#diagram .handle")
     assert "midpoint" in page.locator("#definitions").inner_text()
+    page.click("#filters summary")
+    page.fill("#pointsMin", "4")
+    assert page.locator("#list button").count()==0
+    page.fill("#pointsMin", "3")
+    page.check('#relations input[value="collinear"]')
+    page.click("#noMarkers")
+    assert page.get_attribute("#noMarkers","aria-pressed")=="true"
+    assert page.locator("#list button").count()==1
+    page.click("#clearFilters")
+    assert page.get_attribute("#noMarkers","aria-pressed")=="false"
+    assert page.input_value("#sort")=="bash"
+    page.click("#new")
+    for base in ["quadrilateral","cyclic_quadrilateral"]:
+        page.fill("#source",base+"(A,B,C,D)\nX=reflect_point(A,C)")
+        assert page.locator("#symmetry option").count()==10
+    page.select_option("#symmetry","A,B,C,D")
+    page.click("#generate")
+    page.wait_for_selector("#diagram .handle")
     assert not errors, errors
     browser.close()

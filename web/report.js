@@ -1,6 +1,6 @@
 // Report text is kept separate from canonical IDs and user-defined labels.
 export const kinds = ['collinear','cyclic','parallel','perpendicular','equal','angle']
-export const markers = ['symmetric','asymmetric','parallelogram','isosceles trapezoid','90 degrees','two right angles','proved','unused']
+export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two right angles']
 
 export function readGraph(text) {
   if (typeof text !== 'string') throw Error('Expected a Geo Writer report')
@@ -73,4 +73,17 @@ export function appendFormula(node,value,graph,label) {
     offset = start+match[1].length
   }
   node.append(value.slice(offset))
+}
+
+export function matches(group,f,types,special) {
+  const {tags,unused,kind,bash,points}=group
+  if (types.length && !types.includes(kind)) return false
+  if (f.symFilter && !tags.includes(f.symFilter)) return false
+  if (f.unusedFilter && (f.unusedFilter==='yes')!==Boolean(unused.length)) return false
+  if (f.proofFilter && (f.proofFilter==='yes')!==tags.includes('proved')) return false
+  if ((f.bashMin && bash<Number(f.bashMin)) || (f.bashMax && bash>Number(f.bashMax)) ||
+      (f.pointsMin && points<Number(f.pointsMin)) || (f.pointsMax && points>Number(f.pointsMax))) return false
+  if (!special.length) return true
+  const shapes=markers.filter(tag=>tags.includes(tag))
+  return shapes.length ? shapes.some(tag=>special.includes(tag)) : special.includes('None')
 }
