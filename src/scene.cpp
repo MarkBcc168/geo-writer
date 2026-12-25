@@ -139,7 +139,8 @@ string Scene::format(string op,const Ids& a,const int depth) const {
     string result=op+"(";
     for (int i:a) {
         if (result.back()!='(') result+=", ";
-        result+= (depth > 0 && obj[i].op != "given") ? format(obj[i].op,obj[i].args,depth-1) : obj[i].name;
+        result+= (depth > 0 && obj[i].op != "given" && obj[i].name.starts_with("_")) ? 
+            format(obj[i].op,obj[i].args,depth-1) : obj[i].name;
     }
     return result+")";
 }
