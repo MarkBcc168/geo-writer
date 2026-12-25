@@ -1,0 +1,47 @@
+"""Browser integration test. Serve web/ on port 8123, then run with Playwright."""
+import json
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="chrome")
+    page = browser.new_page(viewport={"width": 1250, "height": 920})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda msg: print(msg.text[:200]))
+    page.goto("http://localhost:8123")
+    page.wait_for_selector("#generate:enabled")
+    page.screenshot(path="start.png")
+    page.fill("#trials", "2")
+    page.fill("#seed", "11")
+    page.click("#generate")
+    page.wait_for_selector("#diagram .handle")
+    page.click("#next")
+    page.wait_for_selector("#diagram .handle")
+    page.screenshot(path="explore.png")
+    page.click("#rename summary")
+    page.locator("#names input").first.fill("X_{BC}")
+    page.wait_for_selector("#diagram tspan")
+    h = page.locator("#diagram .handle").first
+    h.scroll_into_view_if_needed()
+    box = h.bounding_box()
+    page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
+    page.mouse.down()
+    page.mouse.move(box["x"]+40,box["y"]+20,steps=4)
+    page.mouse.up()
+    page.wait_for_function("x => Math.abs(document.querySelector('.handle').getBoundingClientRect().x-x)>1", arg=box["x"])
+    with page.expect_download() as downloaded:
+        page.click("#save")
+    path = downloaded.value.path()
+    assert json.loads(path.read_text())["selected"] == 1
+    page.reload()
+    page.wait_for_selector("#generate:enabled")
+    assert page.input_value("#trials")=="2" and not page.input_value("#seed")
+    page.set_input_files("#file",path)
+    page.wait_for_selector("#diagram tspan")
+    assert "XBC" in page.locator("#diagram").text_content()
+    page.select_option("#sort","bash")
+    page.set_viewport_size({"width":390,"height":840})
+    page.screenshot(path="mobile.png")
+    assert page.evaluate("document.body.scrollWidth") <= 390
+    assert not errors, errors
+    browser.close()

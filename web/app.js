@@ -1,0 +1,286 @@
+import {readGraph,kinds,markers,appendFormula,labelParts} from './report.js'
+import {diagram} from './diagram.js'
+
+const $ = id=>document.getElementById(id)
+const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
+const settings = ['source','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','relation']
+const key = 'geo-writer-settings-v1'
+let saved = {}
+try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
+let worker, request=0, timer, graph, report, visible, current, active, labels
+const pending = new Map()
+const label = i=>labels[i] || graph.objects[i].name
+const board = diagram($,query)
+const initial = $('source').value
+
+function error(message='') {
+  $('error').hidden = !message
+  $('error').textContent = message
+  if (message) scrollTo(0,0)
+}
+function page(id) {
+  for (const name of ['setup','results','running']) $(name).hidden = name!==id
+  $('new').hidden = $('save').hidden = id!=='results'
+  $('import').disabled = id==='running'
+  clearInterval(timer)
+  error()
+}
+function query(action,input,files) {
+  return new Promise((resolve,reject)=>{
+    pending.set(++request,{resolve,reject})
+    worker.postMessage({action,input,id:request,files})
+  })
+}
+function boot() {
+  $('generate').disabled=true
+  worker = new Worker('./worker.js',{type:'module'})
+  worker.onerror=()=>{
+    for (const item of pending.values()) item.reject(Error('The geometry worker stopped. Reload or reduce the number of points.'))
+    pending.clear()
+    error('Cannot load the geometry engine. Build with make web and serve this folder over HTTP.')
+  }
+  worker.onmessage=({data})=>{
+    if (data.tools) {
+      const rows = data.tools.split('\n')
+      $('ref').textContent=rows.join('\n')
+      choices('tools',rows.map(x=>x.split(' ')[0]),'toolCount')
+      $('generate').disabled=false
+    } else if (data.trial) {
+      $('status').textContent='Trial '+data.trial+' of '+data.total
+      $('progress').max=data.total
+      $('progress').value=data.trial-1
+    } else {
+      const item=pending.get(data.id)
+      if (item) data.error?item.reject(Error(data.error)):item.resolve(data.text)
+      pending.delete(data.id)
+    }
+  }
+}
+const checks = id=>[...$(id).querySelectorAll('input')]
+const selected = (id,checked=true)=>checks(id).filter(x=>x.checked===checked).map(x=>x.value)
+function choices(id,values,count) {
+  const box=$(id)
+  box.replaceChildren()
+  const update=()=>{if (count) $(count).textContent=selected(id).length+' / '+values.length}
+  if (count) for (const choice of ['All','None']) {
+    const button=el('button',choice)
+    button.type='button'
+    button.className='plain'
+    button.onclick=()=>{
+      checks(id).forEach(x=>x.checked=choice==='All')
+      update()
+      persist()
+    }
+    box.append(button)
+  }
+  const grid=el('div')
+  grid.className='choices'
+  for (const name of values) {
+    const row=el('label')
+    const input=el('input')
+    input.type='checkbox'
+    input.value=name
+    input.checked=saved[id]?.includes(name) ?? Boolean(count)
+    input.onchange=update
+    row.className='check'
+    row.append(input,name.replaceAll('_',' '))
+    grid.append(row)
+  }
+  box.append(grid)
+  update()
+}
+function symmetry(pair=$('symmetry').value) {
+  const first=$('source').value.replace(/#.*/g,'').trim().split('\n')[0]
+  const roots=first.match(/\(([^)]+)\)/)?.[1].split(',').map(x=>x.trim())||[]
+  const side=first.startsWith('triangle_side') || (first.startsWith('triangle') && roots.length===4)
+  const options=['']
+  for (let i=0;i<Math.min(4,roots.length);i++) for (let j=i+1;j<Math.min(4,roots.length);j++)
+    if (!side || (i===1 && j===2)) options.push(roots[i]+','+roots[j])
+  $('symmetry').replaceChildren(...options.map(x=>new Option(x.replace(',',' ↔ ')||'None',x)))
+  $('symmetry').value=options.includes(pair)?pair:options.includes('B,C')?'B,C':''
+  $('symmetric').disabled=!$('symmetry').value
+}
+function persist() {
+  for (const id of [...settings,'symmetry']) saved[id]=$(id).type==='checkbox'?$(id).checked:$(id).value
+  for (const id of ['tools','kinds','markers']) if (checks(id).length) saved[id]=selected(id)
+  try { localStorage.setItem(key,JSON.stringify(saved)) } catch {}
+}
+for (const name of kinds) $('relation').add(new Option(name,name))
+choices('kinds',kinds,'kindCount')
+choices('markers',markers)
+for (const id of settings) if (saved[id]!==undefined)
+  $(id)[$(id).type==='checkbox'?'checked':'value']=saved[id]
+symmetry(saved.symmetry??'B,C')
+$('source').oninput=()=>symmetry()
+$('symmetry').onchange=()=>symmetry()
+$('config').oninput=persist
+$('config').onchange=persist
+$('sample').onclick=()=>{
+  $('source').value=initial+'\nm = line(A, M)'
+  symmetry('B,C')
+  persist()
+}
+$('home').onclick=$('new').onclick=()=>{
+  if (!$('running').hidden) $('stop').click()
+  page('setup')
+}
+$('stop').onclick=()=>{
+  worker.terminate()
+  pending.clear()
+  page('setup')
+  boot()
+}
+$('config').onsubmit=async e=>{
+  e.preventDefault()
+  if (Number($('depth').value)<=0) return error('Depth penalty must be positive.')
+  const options={
+    trials:$('trials').value,points:$('points').value,
+    symmetry:$('symmetry').value,symmetric_only:Boolean($('symmetry').value && $('symmetric').checked),
+    seed:$('seed').value || String(crypto.getRandomValues(new Uint32Array(1))[0]),
+    depth_penalty:$('depth').value,scope:$('scope').value,bound:$('bound').value,
+    show_easy:$('easy').checked, minimum_bash_score:$('minimum').value,
+    disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
+  }
+  const input=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'+$('source').value
+  persist()
+  page('running')
+  $('progress').removeAttribute('value')
+  $('status').textContent='Preparing the generator…'
+  const start=Date.now()
+  $('timer').textContent=''
+  timer=setInterval(()=>$('timer').textContent=Math.floor((Date.now()-start)/1000)+' seconds elapsed',500)
+  const owner=worker
+  try {
+    const files={}
+    for (const [key,id] of [['rules','proofRules'],['simplifications','rewrites']]) {
+      const list=[...$(id).files].sort((a,b)=>a.name.localeCompare(b.name))
+      if (list.length) files[key]=await Promise.all(list.map(f=>f.text()))
+    }
+    if (owner!==worker) return
+    openReport({version:1,text:await query(0,input,files),input,options,labels:{},positions:{}})
+  } catch(e) { page('setup');error(e.message) }
+}
+
+$('import').onclick=()=>$('file').click()
+$('file').onchange=async()=>{
+  try { openReport(JSON.parse(await $('file').files[0].text())) }
+  catch(e) { error('Could not read this report. '+e.message) }
+  $('file').value=''
+}
+$('save').onclick=()=>{
+  const a=el('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}))
+  a.download='geo-writer-'+report.options.seed+'.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function openReport(data) {
+  if (data.version!==1 || typeof data.options?.seed!=='string') throw Error('Unsupported report format')
+  const parsed=readGraph(data.text)
+  for (const set of Object.values(data.labels))
+    if (!set || Object.values(set).some(x=>typeof x!=='string')) throw Error('Invalid labels')
+  for (const points of Object.values(data.positions))
+    if (!Array.isArray(points)||points.length!==parsed.roots||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))
+      throw Error('Invalid diagram')
+  graph=parsed
+  report=data
+  current=null
+  page('results')
+  $('meta').textContent='Seed '+data.options.seed+' · '+data.options.trials+' trials'
+  filter(data.selected)
+}
+
+function filter(preferred) {
+  const tags=selected('markers'), sort=$('sort').value, kind=$('relation').value
+  visible=graph.groups.filter(g=>(!kind||kind===g.kind)&&tags.every(t=>g.tags.includes(t)))
+  if (sort!=='default') visible.sort((a,b)=>sort==='bash'?b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
+  $('filters').querySelector('summary').textContent='Markers'+(tags.length?' ('+tags.length+')':'')
+  $('total').textContent=visible.length+' theorem'+(visible.length===1?'':'s')
+  $('list').replaceChildren()
+  $('detail').hidden=!visible.length
+  $('prev').disabled=$('next').disabled=true
+  $('position').textContent=''
+  if (!visible.length) {
+    $('list').textContent=graph.groups.length?'No matches. Change the filters.':'No theorems found. Try more trials or include proved groups.'
+    return
+  }
+  for (const g of visible) {
+    const b=el('button')
+    b.onclick=()=>select(g)
+    b.append(el('small','#'+(g.index+1)+' · '+g.kind+' · bash '+g.bash),el('span',g.value))
+    $('list').append(b)
+  }
+  select(visible.find(g=>g.index===preferred)||visible[0])
+}
+for (const id of ['markers','sort','relation']) $(id).onchange=()=>{persist();filter(current?.index)}
+function select(group) {
+  current=group
+  report.selected=group.index
+  labels=report.labels[group.index]??={}
+  const i=visible.indexOf(group)
+  $('position').textContent=(i+1)+' / '+visible.length
+  $('prev').disabled=!i
+  $('next').disabled=i===visible.length-1
+  $('prev').onclick=()=>select(visible[i-1])
+  $('next').onclick=()=>select(visible[i+1])
+  $('list').querySelector('.active')?.classList.remove('active')
+  const b=$('list').children[i]
+  b.classList.add('active')
+  $('list').scrollTop=b.offsetTop-$('list').clientHeight/3
+  $('tags').replaceChildren(...['Bash '+group.bash,group.points+' points',...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
+  if (group.unused.length) $('tags').append(el('small','Unused: '+group.unused.join(', ')))
+  $('alternatives').open=false
+  $('alternatives').hidden=!group.alts.length
+  $('altCount').textContent='Equivalent statements ('+group.alts.length+')'
+  $('rename').open=false
+  show(group)
+}
+function show(statement) {
+  active=statement
+  $('names').replaceChildren()
+  for (const i of active.deps) if (graph.objects[i].type==='P') {
+    const row=el('label',graph.objects[i].name), input=el('input')
+    input.value=label(i)
+    input.maxLength=40
+    input.oninput=()=>{
+      labels[i]=input.value.trim()
+      render()
+      board.redraw()
+    }
+    row.append(input)
+    $('names').append(row)
+  }
+  render()
+  board.load(graph,active,report.positions,current.index,label)
+}
+function render() {
+  const formula=(node,str)=>appendFormula(node,str,graph,label)
+  formula($('claim'),active.value)
+  formula($('list').children[visible.indexOf(current)].lastChild,current.value)
+  $('definitions').replaceChildren()
+  const given=active.deps.filter(i=>i<graph.roots)
+  const base=el('div')
+  formula(base,(given.length===graph.roots?graph.header:'given')+'('+given.map(i=>graph.objects[i].name).join(', ')+')')
+  $('definitions').append(base)
+  for (const i of active.deps) {
+    const o=graph.objects[i]
+    if (o.op==='given') continue
+    const row=el('div'),rhs=el('span')
+    const [name,index]=labelParts(label(i))
+    row.append(name)
+    if (index) row.append(el('sub',index))
+    formula(rhs,o.op+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')')
+    row.append(' = ',rhs)
+    $('definitions').append(row)
+  }
+  $('equivs').replaceChildren()
+  for (const alt of [current,...current.alts]) {
+    const b=el('button')
+    formula(b,alt.value)
+    b.disabled=active===alt
+    b.onclick=()=>show(alt)
+    $('equivs').append(b)
+  }
+}
+$('helpers').onchange=()=>{persist();board.redraw()}
+boot()

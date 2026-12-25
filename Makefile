@@ -33,6 +33,6 @@ WEB_SOURCES := $(filter-out src/main.cpp,$(SOURCES)) web/bridge.cpp
 web:
 	$(EMXX) -std=c++20 -O3 -fexceptions $(WEB_SOURCES) --no-entry \
 	  -sMODULARIZE=1 -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 \
-	  -sEXPORTED_FUNCTIONS=_geometry -sEXPORTED_RUNTIME_METHODS=ccall \
+	  -sEXPORTED_FUNCTIONS=_geometry -sEXPORTED_RUNTIME_METHODS=ccall,FS \
 	  --embed-file rules@/rules --embed-file simplifications@/simplifications \
 	  -o web/engine.mjs

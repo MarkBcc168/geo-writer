@@ -20,3 +20,12 @@ jobs:
             web/*.js
             web/*.mjs
             web/*.wasm
+      - run: |
+          pip install playwright
+          python -m http.server 8123 -d web &
+          python tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-checks
+          path: '*.png'

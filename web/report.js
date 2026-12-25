@@ -1,0 +1,76 @@
+// Report text is kept separate from canonical IDs and user-defined labels.
+export const kinds = ['collinear','cyclic','parallel','perpendicular','equal','angle']
+export const markers = ['symmetric','asymmetric','parallelogram','isosceles trapezoid','90 degrees','two right angles','proved','unused']
+
+export function readGraph(text) {
+  if (typeof text !== 'string') throw Error('Expected a Geo Writer report')
+  const [header,...lines] = text.trimEnd().split('\n')
+  const roots = {triangle:3,triangle_side:4,quadrilateral:4,cyclic_quadrilateral:4}[header]
+  if (!Number.isInteger(roots)) throw Error('Invalid base configuration')
+  const objects = [], ids = new Map(), groups = []
+  const end = lines.indexOf('')
+  // Empty reports have no separator after trimming the final newline.
+  for (const line of lines.slice(0,end<0 ? lines.length : end)) {
+    const [name,op,type,...parents] = line.split(' ')
+    const args = parents.map(Number), id = objects.length
+    if (!name || !op || !/^[PLC]$/.test(type) || ids.has(name) ||
+        (id<roots)!==(op==='given') || args.some(x=>!Number.isInteger(x)||x<0||x>=id))
+      throw Error('Invalid construction graph')
+    objects.push({name,op,type,args,id})
+    ids.set(name,id)
+  }
+  if (objects.length<roots) throw Error('Missing base points')
+  function statement(value) {
+    const terms = [...value.matchAll(/(angle|line|length|cyclic|collinear)\(([^)]+)\)/g)].map(m=>{
+      const args = m[2].split(', ').map(name=>ids.get(name))
+      if (args.some(i=>objects[i]?.type!=='P') || args.length<(m[1]==='angle'?3:2))
+        throw Error('Invalid theorem points')
+      return {op:m[1],args}
+    })
+    if (!terms.length) throw Error('Invalid theorem')
+    const deps = new Set(terms.flatMap(t=>t.args))
+    for (const i of deps) for (const j of objects[i].args) deps.add(j)
+    return {value,terms,deps:[...deps].sort((a,b)=>a-b)}
+  }
+  for (const line of lines.slice(end<0 ? lines.length : end+1)) {
+    if (line.startsWith('  equivalent: ')) {
+      groups.at(-1).alts.push(statement(line.slice(14)))
+      continue
+    }
+    const [claim] = line.split(' [')
+    const kind = claim.startsWith('(') ? (claim.includes(' perp ')?'perpendicular':'parallel')
+      : claim.startsWith('length')?'equal':claim.split('(')[0]
+    const tags = [...line.matchAll(/\[([^\]]+)\]/g)].map(m=>m[1])
+    const unused = line.match(/ unused\((.*?)\)/)?.[1].split(', ') || []
+    if (unused.length) tags.push('unused')
+    const points = Number(line.match(/num_points\((\d+)\)/)?.[1])
+    const bash = Number(line.match(/ bash\((\d+)\)/)?.[1])
+    if (!kinds.includes(kind) || !points || !Number.isFinite(bash)) throw Error('Invalid report metrics')
+    groups.push({...statement(claim),kind,tags,unused,points,bash,alts:[],index:groups.length})
+  }
+  return {header,roots,objects,ids,groups}
+}
+
+export function labelParts(name) {
+  const m = /^(.+?)_(?:\{([^{}]+)\}|([^{}]+))$/.exec(name)
+  return m ? [m[1],m[2]||m[3]] : [name]
+}
+
+export function appendFormula(node,value,graph,label) {
+  node.replaceChildren()
+  let offset = 0
+  for (const match of value.matchAll(/(?<=[(,])\s*([^(),\s]+)(?=[,)])/g)) {
+    const id = graph.ids.get(match[1])
+    if (id===undefined) continue
+    const start = match.index + match[0].length-match[1].length
+    const [base,index] = labelParts(label(id))
+    node.append(value.slice(offset,start),base)
+    if (index) {
+      const sub = document.createElement('sub')
+      sub.textContent = index
+      node.append(sub)
+    }
+    offset = start+match[1].length
+  }
+  node.append(value.slice(offset))
+}
