@@ -62,7 +62,7 @@ static void diagram(istream& in,ostream& out) {
             if (!(in>>x>>y)) throw Invalid{};
             value.p={x,y};
         } else {
-            auto sig=tools.at(op);
+            auto sig=tools.at(op)[0];
             type=sig[0];
             Shape a[3]{};
             for (size_t k=1;k<sig.size();k++) {
@@ -87,7 +87,7 @@ extern "C" const char* geometry(int action,const char* input) {
         std::ostringstream out;
         if (action==0) geo::generateReport(in,out);
         else if (action==1) geo::diagram(in,out);
-        else for (auto& [name,sig]:geo::tools) out<<name<<' '<<sig<<'\n';
+        else for (auto& [name,sig]:geo::tools) out<<name<<'\n'<<sig[1]<<'\n'<<sig[2]<<'\n';
         result=out.str();
     } catch (const geo::Invalid&) {
         result="!Degenerate construction. Move a vertex or reset the diagram.";

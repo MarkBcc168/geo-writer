@@ -56,7 +56,7 @@ struct Goal { string kind; Ids ids; };
 struct Invalid {}; // a degenerate construction, retry during generation
 
 // Signature is output type followed by input types.
-extern const map<string,string> tools;
+extern const map<string,std::array<string,3>> tools;
 struct Rewrites;
 struct Scene {
     Options opt;

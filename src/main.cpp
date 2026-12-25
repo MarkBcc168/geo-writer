@@ -19,7 +19,7 @@ static int run(int argc,char** argv) {
         return 0;
     }
     if (path=="--tools") {
-        for (auto& [name,sig]:tools) cout<<name<<" "<<sig.substr(1)<<" -> "<<sig[0]<<'\n';
+        for (auto& [name,sig]:tools) cout<<name<<" "<<sig[0].substr(1)<<" -> "<<sig[0][0]<<'\n';
         return 0;
     }
     if (path.starts_with("-")) throw runtime_error("put run settings in the input file");

@@ -36,13 +36,35 @@ M = midpoint(B, C)</textarea>
 <p>Use one definition per line. Prefix a helper with <b>_</b> to exclude it from random sampling.</p>
 <button type="button" class="plain" id="sample">Use this example ↗</button></div>
 </aside>
-<details><summary>Input reference</summary><p>Start with triangle(A,B,C), triangle_side(A,B,C,D), quadrilateral(A,B,C,D) or cyclic_quadrilateral(A,B,C,D). D lies on BC for triangle_side. Nest calls freely. P, L and C below mean point, line and circle.</p><pre id="ref"></pre></details>
+<details><summary>Input reference</summary><p>
+    Start with one of the following initial configuration.
+    <table id="start-ref">
+    <tr>
+        <td><code>triangle(A,B,C)</code></td>
+        <td>triangle ABC</td>
+    </tr>
+    <tr>
+        <td><code>triangle_side(A,B,C,D)</code></td>
+        <td>triangle ABC with point D on side BC</td>
+    </tr>
+    <tr>
+        <td><code>quadrilateral(A,B,C,D)</code></td>
+        <td>quadrilateral ABCD</td>
+    </tr>
+    <tr>
+        <td><code>cyclic_quadrilateral(A,B,C,D)</code></td>
+        <td>cyclic quadrilateral ABCD</td>
+    </tr>
+    </table></p>
+    <p>Tools can be nested freely, such as <code>X = antipode(A, circumcircle(A, B, C))</code>.</p>
+    <p><b>Construction tools references</b></p>
+<table id="ref"></table></details>
 </section>
 </div>
 <section class="panel">
 <h2>Generation settings</h2>
 <div class="grid">
-<label>Trials<input type="number" id="trials" required min="1" max="1000000" value="10"></label>
+<label>Trials<input type="number" id="trials" required min="1" max="10000" value="10"></label>
 <label>Points per trial<input type="number" id="points" required min="0" max="200" value="50"></label>
 <label>Symmetry<select id="symmetry"></select></label>
 <label>Seed<input type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Random each run" id="seed"></label>
@@ -51,13 +73,14 @@ M = midpoint(B, C)</textarea>
 <details><summary>Construction tools <small id="toolCount"></small></summary><div id="tools"></div></details>
 <details><summary>Coincidences <small id="kindCount"></small></summary><div id="kinds"></div></details>
 <details><summary>Advanced settings</summary>
+<p>See <a href="https://github.com/MarkBcc168/geo-writer/blob/main/README.md#file-settings">the Github repository</a> for the explanation of these settings.
 <div class="grid">
 <label>Depth penalty<input type="number" min="0" step="any" value="3" id="depth" required></label>
 <label>Proof scope<select id="scope"><option value="all">All points</option><option value="used">Used points</option></select></label>
 <label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label>
 <label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label>
 </div>
-<label class="check"><input type="checkbox" id="easy"> Include proved groups</label>
+<label class="check"><input type="checkbox" id="easy"> Include proved theorems.</label>
 <p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p>
 <label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label>
 <label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
@@ -86,7 +109,7 @@ M = midpoint(B, C)</textarea>
 <div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div></div>
 <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label></p>
 <h3>Construction</h3><div id="definitions"></div>
-<details id="rename"><summary>Rename points</summary><p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p><div id="names" class="grid"></div></details>
+<details id="rename"><summary>Rename objects</summary><p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p><div id="names" class="grid"></div></details>
 <details id="alternatives"><summary id="altCount"></summary><div id="equivs"></div></details>
 </article>
 </div></section>

@@ -1,27 +1,42 @@
 #include "scene.hpp"
 
 namespace geo {
-const map<string,string> tools = {
-    {"line","LPP"}, {"midpoint","PPP"}, {"perp_bisector","LPP"},
-    {"perpendicular_line","LPL"}, {"parallel_line","LPL"},
-    {"angle_bisector","LPPP"}, {"external_bisector","LPPP"},
-    {"reflect_line","PPL"}, {"reflect_point","PPP"}, {"foot","PPL"},
-    {"parallelogram","PPPP"}, {"trapezoid","PPPP"},
-    {"circumcenter","PPPP"}, {"orthocenter","PPPP"},
-    {"incenter","PPPP"}, {"excenter","PPPP"},
-    {"arc_midpoint","PPPP"}, {"opposite_arc_midpoint","PPPP"},
-    {"circumcircle","CPPP"}, {"incircle","CPPP"},
-    {"diameter","CPP"}, {"circle","CPP"}, {"tangent","LCP"},
-    {"antipode","PCP"},
-    {"intersect","PLL"}, {"line_circle","PLCP"}, {"circle_circle","PCCP"}
+const map<string,std::array<string,3>> tools = {
+    {"line",{"LPP","A,B","line joining A and B"}},
+    {"midpoint",{"PPP","A,B","midpoint of AB"}},
+    {"perp_bisector",{"LPP","A,B","perpendicular bisector of AB"}},
+    {"perpendicular_line",{"LPL","A,l","line through A perpendicular to ℓ"}},
+    {"parallel_line",{"LPL","A,l","line through A parallel to ℓ"}},
+    {"angle_bisector",{"LPPP","B,A,C","internal angle bisector of ∠ BAC"}},
+    {"external_bisector",{"LPPP","B,A,C","external angle bisector of ∠ BAC"}},
+    {"reflect_line",{"PPL","A,l","reflection of A across ℓ"}},
+    {"reflect_point",{"PPP","A,B","reflection of A across B"}},
+    {"foot",{"PPL","A,l","foot of altitude from A to ℓ"}},
+    {"parallelogram",{"PPPP","A,B,C","point D such that ABCD is a parallelogram"}},
+    {"trapezoid",{"PPPP","A,B,C","point D such that ABCD is an isosceles trapezoid with AB || CD"}},
+    {"circumcenter",{"PPPP","A,B,C","circumcenter of △ABC"}},
+    {"orthocenter",{"PPPP","A,B,C","orthocenter of △ABC"}},
+    {"incenter",{"PPPP","A,B,C","incenter of △ABC"}},
+    {"excenter",{"PPPP","B,A,C","excenter of △ABC opposite to A"}},
+    {"arc_midpoint",{"PPPP","B,A,C","midpoint of arc BAC in the circumcircle of △ABC"}},
+    {"opposite_arc_midpoint",{"PPPP","B,A,C","midpoint of arc BC not containing A in the circumcircle of △ABC"}},
+    {"circumcircle",{"CPPP","A,B,C","circumcircle of △ABC"}},
+    {"incircle",{"CPPP","A,B,C","incircle of △ABC"}},
+    {"diameter",{"CPP","A,B","circle with diameter AB"}},
+    {"circle",{"CPP","A,B","circle with center A passing through B"}},
+    {"tangent",{"LCP","w,A","tangent to circle w at A"}},
+    {"antipode",{"PCP","w,A","point on w diametrically opposite to A"}},
+    {"intersect",{"PLL","l_1,l_2","intersection of lines ℓ_1 and ℓ_2"}},
+    {"line_circle",{"PLCP","l,w,P","the second intersection of line ℓ and circle w other than P"}},
+    {"circle_circle",{"PCCP","w_1,w_2,P","the second intersection of circles w_1 and w_2 other than P"}}
 };
 
 static Point unit(Point x) {
     if (abs(x)<1e-7) throw Invalid{};
     return x/abs(x);
 }
-Shape evaluate(const string& op, Shape a, Shape b, Shape c) {
-    Point x=a.p,y=b.p,z=c.p, I{0,1};
+Shape evaluate(const string& op,Shape a,Shape b,Shape c) {
+    Point x=a.p,y=b.p,z=c.p,I{0,1};
     Point m=(x+y)*.5;
     if (op=="line") return {x,unit(y-x)};
     if (op=="midpoint") return {m};
@@ -51,7 +66,7 @@ Shape evaluate(const string& op, Shape a, Shape b, Shape c) {
     if (op=="angle_bisector") return {y,unit(unit(x-y)+unit(z-y))};
     if (op=="external_bisector") return {y,unit(unit(x-y)-unit(z-y))};
     if (op=="incenter" || op=="excenter" || op=="incircle") {
-        double A=abs(z-y)*(op=="excenter"?-1:1), B=abs(v), C=abs(u);
+        double A=abs(z-y)*(op=="excenter"?-1:1),B=abs(v),C=abs(u);
         Point o=(A*x+B*y+C*z)/(A+B+C);
         if (op=="incircle") return {o,{},abs(cross(o-x,unit(u)))};
         return {o};
@@ -94,7 +109,7 @@ int Scene::add(string op,Ids a,string name) {
     }
     if (op=="circle" && types()=="PPP") op="circumcircle";
     if ((op=="antipode" || op=="tangent") && types()=="PC") swap(a[0],a[1]);
-    if (!tools.contains(op) || tools.at(op).substr(1)!=types())
+    if (!tools.contains(op) || tools.at(op)[0].substr(1)!=types())
         throw runtime_error("unknown construction or wrong arguments: "+op);
     if (set<int>(a.begin(),a.end()).size()!=a.size()) throw Invalid{};
     if ((op=="antipode" || op=="tangent") && !on(a[1],a[0])) throw Invalid{};
@@ -105,7 +120,7 @@ int Scene::add(string op,Ids a,string name) {
         name="_"+to_string(id);
         while (names.contains(name)) name+="_";
     }
-    Object o{name,op,a,tools.at(op)[0],0};
+    Object o{name,op,a,tools.at(op)[0][0],0};
     o.depth=depthOf(obj,o.type,a);
     for (int s=0;s<samples;s++) {
         auto get=[&](int i){return obj[a[i]].value[s];};

@@ -197,7 +197,7 @@ int Scene::pick(const Ids& pool) {
 
 int Scene::construct(const string& op) {
     Ids args;
-    for (char type:tools.at(op).substr(1)) {
+    for (char type:tools.at(op)[0].substr(1)) {
         Ids pool=ofType(type);
         erase_if(pool,[&](int i){return ranges::find(args,i)!=args.end();});
         args.push_back(pick(pool));

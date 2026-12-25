@@ -81,7 +81,7 @@ Here X is available for random generation. The tangent, circumcircle and nested 
 | `reflect_line(A,l)`, `reflect_point(A,M)`, `foot(A,l)` | Mirror image, point reflection, orthogonal projection |
 | `parallelogram(A,B,C)`, `trapezoid(A,B,C)` | Fourth vertex D of ABCD. For the isosceles trapezoid AB is parallel to CD |
 | `circumcenter(A,B,C)`, `orthocenter(A,B,C)`, `incenter(A,B,C)`, `excenter(A,B,C)` | Triangle centers. The excenter is opposite A |
-| `arc_midpoint(B,A,C)`, `opposite_arc_midpoint(B,A,C)` | Midpoint of arc BAC, or of arc BC not containing A, on the circumcircle of ABC |
+| `arc_midpoint(B,A,C)`, `opp_arc_midpoint(B,A,C)` | Midpoint of arc BAC, or of arc BC not containing A, on the circumcircle of ABC |
 | `circumcircle(A,B,C)` (also `circle(A,B,C)`), `incircle(A,B,C)` | Circumcircle or incircle |
 | `diameter(A,B)`, `circle(O,A)` | Circle on diameter AB or centered at O through A |
 | `antipode(k,A)` | Point diametrically opposite A on circle k. A must lie on k. The reversed argument order also works |

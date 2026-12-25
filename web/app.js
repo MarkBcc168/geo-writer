@@ -41,9 +41,13 @@ function boot() {
   }
   worker.onmessage=({data})=>{
     if (data.tools) {
-      const rows = data.tools.split('\n')
-      $('ref').textContent=rows.join('\n')
-      choices('tools',rows.map(x=>x.split(' ')[0]),'toolCount')
+      const rows = data.tools.split('\n');
+      const tools = [];
+      for(let i=0; i<rows.length; i+=3){
+        $('ref').innerHTML += `<tr><td><code>${rows[i]+'('+rows[i+1]+')'}</code></td> <td>${rows[i+2]}</td></tr>`
+        tools.push(rows[i])
+      }
+      choices('tools',tools,'toolCount')
       $('generate').disabled=false
     } else if (data.trial) {
       $('status').textContent='Trial '+data.trial+' of '+data.total
@@ -218,8 +222,8 @@ function openReport(data) {
 
 function filter(preferred) {
   const tags=selected('markers'), sort=$('sort').value, kind=$('relation').value
-  visible=graph.groups.filter(g=>(!kind||kind===g.kind)&&tags.every(t=>g.tags.includes(t)))
-  if (sort!=='default') visible.sort((a,b)=>sort==='bash'?b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
+  visible=graph.groups.filter(g=>(!kind||kind===g.kind) && tags.every(t=>g.tags.includes(t)))
+  if (sort!=='default') visible.sort((a,b)=>sort==='bash' ? b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
   $('filters').querySelector('summary').textContent='Markers'+(tags.length?' ('+tags.length+')':'')
   $('total').textContent=visible.length+' theorem'+(visible.length===1?'':'s')
   $('list').replaceChildren()
@@ -233,10 +237,17 @@ function filter(preferred) {
   for (const g of visible) {
     const b=el('button')
     b.onclick=()=>select(g)
-    const title=el('span',g.value)
+    const title=el('p',g.value)
     if (report.labels[g.index]) appendFormula(title,g.value,graph,i=>report.labels[g.index][i]||graph.objects[i].name)
-    b.append(el('small','#'+(g.index+1)+' · '+g.kind+' · bash '+g.bash),title)
-    $('list').append(b)
+    b.append(el('small','#'+(g.index+1)
+      +' · '+g.kind
+      +' · '+g.points+' points'
+      +' · bash '+g.bash
+    ),title)
+    if(g.unused.length>0){
+      b.innerHTML += '<small>unused: ' + g.unused.join(",") + '</small>';
+    }
+    $('list').append(b);
   }
   select(visible.find(g=>g.index===preferred)||visible[0])
 }
@@ -255,7 +266,7 @@ function select(group) {
   const b=$('list').children[i]
   b.classList.add('active')
   $('list').scrollTop=b.offsetTop-$('list').clientHeight/3
-  $('tags').replaceChildren(...['Bash '+group.bash,group.points+' points',...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
+  $('tags').replaceChildren(...[group.points+' points','Bash score: '+group.bash,...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
   if (group.unused.length) $('tags').append(el('small','Unused: '+group.unused.join(', ')))
   $('alternatives').open=false
   $('alternatives').hidden=!group.alts.length
@@ -266,7 +277,7 @@ function select(group) {
 function show(statement) {
   active=statement
   $('names').replaceChildren()
-  for (const i of active.deps) if (graph.objects[i].type==='P') {
+  for (const i of active.deps) {
     const row=el('label',graph.objects[i].name), input=el('input')
     input.value=label(i)
     input.maxLength=40
@@ -284,7 +295,7 @@ function show(statement) {
 function render() {
   const formula=(node,str)=>appendFormula(node,str,graph,label)
   formula($('claim'),active.value)
-  formula($('list').children[visible.indexOf(current)].lastChild,current.value)
+  formula($('list').children[visible.indexOf(current)].children[1],current.value)
   $('definitions').replaceChildren()
   const given=active.deps.filter(i=>i<graph.roots)
   const base=el('div')

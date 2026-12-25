@@ -64,7 +64,7 @@ struct Parser {
                 if (i>=words.size()) return 0;
                 auto& name=words[i].first;
                 if (i+1<words.size() && words[i+1].first=="(" && tools.contains(name))
-                    return tools.at(name)[0];
+                    return tools.at(name)[0][0];
                 return variables.contains(name)?variables.at(name):0;
             };
             if (offsets.size()==3 && e.op=="circle") e.op="circumcircle";
@@ -75,7 +75,7 @@ struct Parser {
             if (offsets.size()==2 && e.op=="antipode")
                 reverse=type(0)=='P' || type(1)=='C';
         }
-        auto sig=tools.at(e.op);
+        auto sig=tools.at(e.op)[0];
         if (reverse) swap(sig[1],sig[2]);
         if (expected && sig[0]!=expected) error("wrong result type for "+e.op);
         for (size_t i=1;i<sig.size();i++) {
@@ -108,7 +108,7 @@ struct Parser {
             auto from=parse();
             if (!take("->")) error("expected ->");
             rhs=true;
-            auto to=parse(tools.at(from.op)[0]);
+            auto to=parse(tools.at(from.op)[0][0]);
             rules.byOperation[from.op].push_back({move(from),move(to)});
         }
     }
@@ -172,7 +172,7 @@ bool improve(Scene& g,int target,const string& op,const Ids& args) {
     // Check for cycles even when the new expression has fewer steps.
     auto complexity=[](const string& op) {
         if (op=="line") return 0;
-        if (tools.at(op)[0]=='C') return 3;
+        if (tools.at(op)[0][0]=='C') return 3;
         if (op=="circumcenter" || op=="orthocenter" || op=="incenter" || op=="excenter") return 2;
         return 1;
     };
