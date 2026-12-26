@@ -11,21 +11,42 @@ jobs:
         with:
           version: 4.0.15
       - run: make web && node tests/web.mjs
+      - name: Stage static site
+        run: |
+          mkdir _site
+          cp web/*.{html,css,js,mjs,wasm} _site/
       - uses: actions/upload-artifact@v4
         with:
           name: geo-writer-web
-          path: |
-            web/*.html
-            web/*.css
-            web/*.js
-            web/*.mjs
-            web/*.wasm
+          path: _site/
       - run: |
           pip install playwright
-          python -m http.server 8123 -d web &
+          python -m http.server 8123 -d _site &
           python tests/browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-checks
           path: '*.png'
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _site/
+
+  deploy:
+    needs: browser
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
