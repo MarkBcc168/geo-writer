@@ -15,6 +15,7 @@ jobs:
         run: |
           mkdir _site
           cp web/*.{html,css,js,mjs,wasm} _site/
+          cp -R web/fonts _site/fonts
       - uses: actions/upload-artifact@v4
         with:
           name: geo-writer-web
