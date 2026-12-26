@@ -3,33 +3,58 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Geo Writer</title>
+    <title>GeoWriter</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=info,feedback,upload,download,build,settings,construction,shapes,polyline,help,arrow_left_alt,arrow_right_alt,open_in_new,new_window,filter_alt,edit" />
+    <script id="MathJax-script" async="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   </head>
   <body>
     <header>
-      <nav><button class="brand plain" id="home"><svg viewBox="0 0 36 36" width="34" aria-hidden="true">
+      <nav><div class="icon-wrapper" style="gap:12px;"><button class="brand plain" id="home">
+        <!-- <svg viewBox="0 0 36 36" width="34" aria-hidden="true">
             <circle cx="18" cy="18" r="15" fill="none" stroke="#67bdaa" stroke-width="2" />
             <path d="M14 4L5 26L32 21Z" fill="#107866" fill-opacity=".12" stroke="#107866" stroke-width="2" />
             <circle cx="14" cy="4" r="3" fill="#e38744" />
-          </svg>Geo Writer</button>
-        <div class="row"><button id="new" hidden>New configuration</button><button id="import">↑ &nbsp; Import report</button><input hidden id="file" type="file" accept=".json,.geojson"><button hidden class="primary" id="save">↓ &nbsp; Save report</button></div>
+          </svg> -->
+          GeoWriter</button>
+          <a id="about-link", href="#about", title="Info", class="material-symbols-outlined">info</a>
+          <a href="https://github.com/MarkBcc168/geo-writer", title="View Source">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+        </svg>
+        </a>
+        <a href="https://forms.gle/EtexGPbM7Wy2pxdcA", class="material-symbols-outlined", title="Send feedback">feedback</a></div>
+        <div class="row push-right">
+        <button id="new" hidden><div class="icon-wrapper">
+            <span class="material-symbols-outlined">new_window</span> &nbsp; New configuration
+          </div></button>
+        <button id="import">
+          <div class="icon-wrapper">
+            <span class="material-symbols-outlined">upload</span> &nbsp; Import report
+          </div></button>
+        <input hidden id="file" type="file" accept=".json,.geojson">
+        <button hidden class="primary" id="save">
+          <div class="icon-wrapper">
+          <span class="material-symbols-outlined">download</span>  &nbsp; Save report
+          </div>
+        </button>
+      </div>
       </nav>
     </header>
     <main>
       <p id="error" role="alert" hidden></p>
       <section id="setup">
-        <div class="intro">
-          <h1>Explore a configuration</h1>
-          <p>Start with a geometric construction or import a saved report.</p>
-        </div>
+
         <form id="config">
           <div class="columns">
             <div>
               <section class="panel">
-                <h2>Starting configuration</h2><textarea required id="source" spellcheck="false" aria-label="Starting configuration">triangle(A, B, C)
+                <h2><div class="icon-wrapper"> 
+                  Starting Configuration &nbsp; <span class="material-symbols-outlined">shapes</span>
+                </div></h2><textarea required id="source" spellcheck="false" aria-label="Starting configuration">triangle(A, B, C)
 M = midpoint(B, C)</textarea>
-                <aside><svg viewBox="0 0 186 146" aria-hidden="true">
+                <aside>
+                  <svg viewBox="0 0 186 146" aria-hidden="true">
                     <circle cx="93" cy="73" r="63" fill="#daf1e9" stroke="#92c9ba" stroke-dasharray="4 4" />
                     <path d="M73 13L41 109H145Z M73 13L93 109" stroke="#147968" stroke-width="1.8" fill="none" />
                     <path d="M64 105l4 8m49 -8l4 8" stroke="#147968" stroke-width="1.8" />
@@ -42,12 +67,19 @@ M = midpoint(B, C)</textarea>
                     <g fill="#183e38" font-family="Georgia" font-style="italic" font-size="16"><text x="56" y="16">A</text><text x="25" y="119">B</text><text x="152" y="119">C</text><text x="85" y="128">M</text></g>
                   </svg>
                   <div>
-                    <h3>Try a triangle and its median</h3><code>triangle(A, B, C)<br>M = midpoint(B, C)<br>m = line(A, M)</code>
-                    <p>Use one definition per line.</p><button type="button" class="plain" id="sample">Use this example ↗</button>
+                    <h3>Example input</h3><code>triangle(A, B, C)<br>M = midpoint(B, C)<br>m = line(A, M)</code>
+                    <p>Write one definition per line.</p>
+                    <button type="button" class="plain" id="sample">
+                    <div class="icon-wrapper">
+                      Use this example &nbsp;<span class="material-symbols-outlined">open_in_new</span>
+                    </div>
+                    </button>
                   </div>
                 </aside>
                 <details>
-                  <summary>Input reference</summary>
+                  <summary><div class="icon-wrapper"> 
+                  Input reference &nbsp; <span class="material-symbols-outlined">help</span>
+                </div></summary>
                   <p> Start with one of the following initial configuration.
                   <table id="start-ref">
                     <tr>
@@ -68,32 +100,48 @@ M = midpoint(B, C)</textarea>
                     </tr>
                   </table>
                   </p>
-                  <p>Tools can be nested freely, such as <code>X = antipode(A, circumcircle(A, B, C))</code>. Prefix helpers with <code>_</code>, such as <code>_l = line(A,B)</code> to exclude it from random sampling.</p>
+                  <p>Tools can be nested freely, such as <code>X = antipode(A, circumcircle(A, B, C))</code>. Prefix helpers with <code>_</code>, such as <code>_l = line(A,B)</code>, to exclude it from random sampling.</p>
                   <p><b>Construction tools references</b></p>
                   <table id="ref"></table>
                 </details>
               </section>
             </div>
             <section class="panel">
-              <h2>Generation settings</h2>
+              <h2>
+                <div class="icon-wrapper">Generation settings &nbsp;<span class="material-symbols-outlined">settings</span></div>
+              </h2>
               <div class="grid"><label>Trials<input type="number" id="trials" required min="1" max="10000" value="10"></label><label>Points per trial<input type="number" id="points" required min="0" max="200" value="50"></label><label>Symmetry<select id="symmetry"></select></label><label>Seed<input type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Random each run" id="seed"></label></div><label class="check"><input type="checkbox" id="symmetric"> Symmetric theorems only</label>
               <details>
-                <summary>Construction tools <small id="toolCount"></small></summary>
+                <summary>
+                  <div class="icon-wrapper">
+                    Construction tools &nbsp;<span class="material-symbols-outlined">build</span>
+                  </div>
+                    <small id="toolCount"></small></summary>
                 <div id="tools"></div>
               </details>
               <details>
-                <summary>Coincidences <small id="kindCount"></small></summary>
+                <summary><div class="icon-wrapper"> 
+                  Coincidences detected &nbsp; <span class="material-symbols-outlined">polyline</span>
+                </div>
+                <small id="kindCount"></small></summary>
                 <div id="kinds"></div>
               </details>
               <details>
-                <summary>Advanced settings</summary>
+                <summary><div class="icon-wrapper"> 
+                  Advanced settings &nbsp; <span class="material-symbols-outlined">construction</span>
+                </div></summary>
                 <p>See <a href="https://github.com/MarkBcc168/geo-writer/blob/main/README.md#file-settings">the Github repository</a> for the explanation of these settings.
                 <div class="grid"><label>Depth penalty<input type="number" min="0" step="any" value="3" id="depth" required></label><label>Proof scope<select id="scope">
                       <option value="all">All points</option>
                       <option value="used">Used points</option>
                     </select></label><label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label><label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label></div><label class="check"><input type="checkbox" id="easy"> Include proved theorems.</label>
                 <p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p><label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label><label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
-              </details><button type="submit" id="generate" class="primary wide" disabled>Generate theorems &nbsp; →</button><small class="note">Runs locally in your browser</small>
+              </details><button type="submit" id="generate" class="primary wide" disabled>
+                <div class="icon-wrapper">
+                Generate theorems &nbsp; <span class="material-symbols-outlined">arrow_right_alt</span>
+                </div>
+              </button>
+                <small class="note">Runs locally in your browser</small>
             </section>
           </div>
         </form>
@@ -103,36 +151,70 @@ M = midpoint(B, C)</textarea>
         <p id="timer"></p><button id="stop">Cancel</button>
       </section>
       <section id="results" hidden>
-        <div class="row heading">
-          <h1 id="total"></h1><small id="meta"></small>
+        <div class="heading">
+          <h1 id="total"></h1>
+          <small id="meta"></small>
         </div>
-        <div class="row toolbar"><select aria-label="Sort theorems" id="sort">
+        <div class="row toolbar">
+          <span>Sort by:</span>
+          <select aria-label="Sort theorems" id="sort">
             <option value="default">Report order</option>
             <option value="bash">Highest bash score</option>
             <option value="points">Fewest points</option>
             <option value="unused">Fewest unused</option>
           </select>
-          <div class="row step"><button id="prev" aria-label="Previous theorem">←</button><span id="position"></span><button id="next" aria-label="Next theorem">→</button></div>
+          <div class="row step">
+            <button id="prev" aria-label="Previous theorem">
+              <span class="material-symbols-outlined">arrow_left_alt</span>
+            </button>
+                <span id="position"></span>
+            <button id="next" aria-label="Next theorem">
+              <span class="material-symbols-outlined">arrow_right_alt</span>
+            </button></div>
         </div>
         <details id="filters" class="panel">
-          <summary>Filters</summary>
-          <div class="limits"><label>Bash score <span><input type="number" id="bashMin" min="0" placeholder="≥ Min" aria-label="Minimum result bash score"><input type="number" id="bashMax" min="0" placeholder="≤ Max" aria-label="Maximum result bash score"></span></label><label>Number of points <span><input type="number" id="pointsMin" min="0" placeholder="≥ Min" aria-label="Minimum points"><input type="number" id="pointsMax" min="0" placeholder="≤ Max" aria-label="Maximum points"></span></label><label>Unused points<select id="unusedFilter">
-                <option value="">Either</option>
-                <option value="yes">Has unused points</option>
-                <option value="no">No unused points</option>
-              </select></label><label>Symmetry<select id="symFilter">
-                <option value="">Either</option>
-                <option value="symmetric">Symmetric</option>
-                <option value="asymmetric">Asymmetric</option>
-              </select></label><label>Proof status<select id="proofFilter">
-                <option value="">Either</option>
-                <option value="yes">Proved</option>
-                <option value="no">Unproved</option>
-              </select></label></div>
-          <div class="grid">
-            <fieldset>
-              <legend>Special markers</legend>
-              <div id="special"></div><button type="button" id="noMarkers" aria-pressed="false" title="Include statements without special markers">None</button>
+          <summary><div class="icon-wrapper">
+            <span id="filters-text">Filters</span>
+            &nbsp;<span class="material-symbols-outlined">filter_alt</span> 
+          </div></summary>
+          <div class="limits">
+            <label>Bash score <span>
+              <input type="number" id="bashMin" min="0" placeholder="≥ min" aria-label="Minimum result bash score">
+              <input type="number" id="bashMax" min="0" placeholder="≤ max" aria-label="Maximum result bash score">
+            </span>
+            </label>
+            <label>Number of points <span>
+              <input type="number" id="pointsMin" min="0" placeholder="≥ min" aria-label="Minimum points">
+              <input type="number" id="pointsMax" min="0" placeholder="≤ max" aria-label="Maximum points">
+            </span>
+            </label>
+            <label>Unused points
+              <select id="unusedFilter">
+                  <option value="">Either</option>
+                  <option value="yes">Has unused points</option>
+                  <option value="no">No unused points</option>
+              </select>
+            </label>
+            <label>Symmetry
+              <select id="symFilter">
+                  <option value="">Either</option>
+                  <option value="symmetric">Symmetric</option>
+                  <option value="asymmetric">Asymmetric</option>
+                </select>
+            </label>
+            <label>Proof status<select id="proofFilter">
+                  <option value="">Either</option>
+                  <option value="yes">Proved</option>
+                  <option value="no">Unproved</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid">
+              <fieldset>
+                <legend>Special markers</legend>
+                <div id="special"></div>
+                <label class="check" style="margin-top: 6px;">
+                  <input type="checkbox" style="margin: 0;" id="noMarkers"></input>none</label>
             </fieldset>
             <fieldset>
               <legend>Coincidence types</legend>
@@ -152,8 +234,12 @@ M = midpoint(B, C)</textarea>
             <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label></p>
             <h3>Construction</h3>
             <div id="definitions"></div>
+            <div id="goal"></div>
             <details id="rename">
-              <summary>Rename objects</summary>
+              <summary>
+                <div class="icon-wrapper">
+                  Rename objects &nbsp; <span class="material-symbols-outlined">edit</span>
+                </div></summary>
               <p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p>
               <div id="names" class="grid"></div>
             </details>
@@ -164,6 +250,87 @@ M = midpoint(B, C)</textarea>
           </article>
         </div>
       </section>
+      <section id="about" class="panel">
+      <h1>About GeoWriter</h1>
+      <p>GeoWriter is a Olympiad geometry theorem explorer program designed to help users generate interesting geometry problems suitable for Olympiad contests. This program is vibe-coded by ChatGPT 6.3 Astra and is inspired by <a href="https://github.com/PatrikBak/GeoGen">Patrik Bak's GeoGen</a>.</p>
+        
+      <p>The source code of this program is hosted on <a href="https://github.com/MarkBcc168/geo-writer/">Github</a>. Please <a href="https://forms.gle/EtexGPbM7Wy2pxdcA">report bug and share feedback</a>.</p>
+      <h2>How it works</h2>
+      A typical run of the program consists of the following.
+      <ul>
+      <li> The user specifices an initial geometric configuration to be searched. </li>
+      <li> The system randomly generates a specified number of additional points, and then look for coincidences (such as collinear and concyclic points). </li>
+      <li> To filter out trivial or routine problems, the system uses a prover optimized for speed to search for a routine proof of each problem. If a problem can be proved by a prover, it is deemed too simple and is filtered out. </li>
+      <li> Problems that survived the prover undergo some postprocessing, including grouping theorems by equivalence (known to a prover) and searching for simpler definition of each point using a hand-written set of <a href="https://github.com/MarkBcc168/geo-writer/tree/main/simplifications">simplification rules</a>. </li>
+      <li> The output is an interactive report of problems that a human solver can solve, evaluate, and possibly develop into a usable contest problem. The report includes the number of points and the "bash score", which attempts to estimate the bash complexity of a problem. </li>
+      </ul>
+      Our prover is capable at disposing most problems that can be routinely solved by angle chasing and linear vector / coordinate operations without introducing additional points. However, we expect a large fraction of problems to not be suitable for a contest for various reasons such as the statement is too unappealing, the problem is too easy to bash, or the synthetic solution is not interesting. The system aims to provide a list of coincidences for a human to explore, not to completely automate the process of writing Olympiad geometry problems.
+      </p>
+      <p>
+      If you use this tool to create problems that got accepted into the contest, you are encouraged to disclose the usage of the tool, especially if a human is involved in refining the problem.
+      </p>
+      <h2>AI Disclosure</h2>
+      This system was entirely vibe-coded by ChatGPT 6.3 Astra. The algorithm for the generator and the prover were developed in conjunction with the owner and ChatGPT and were implemented by ChatGPT. The owner fine-tuned several small details of the system afterwards. The "bash score" was entirely develop by ChatGPT with minimal human input.
+      <h2>FAQ</h2>
+      <details>
+      <summary>How does the prover work?</summary>
+      <p>The prover deduces geometry theorem through a corpus of inference rules and 3 linear system solvers. In particular, it consists of:
+      <ul>
+      <li><b>Inference rules</b>. The prover uses a corpus of inference rules (such as "if \(XA=XB\) and \(M\) is the foot from \(X\) to \(AB\), then \(M\) is the midpoint of \(AB\)") that contains statements ranging from basic facts from high school geometry to several lemmas only known to experienced Olympiad geometry solver. Here is the <a href=https://github.com/MarkBcc168/geo-writer/tree/main/rules>full list of rules</a>. Many of these rules convert between geometry facts and linear relations between angles, vectors, or components, connecting the three linear system solvers below.</li>
+      <li><b>Angle solver</b>. The angle solver tracks linear relations between (directed) angles. (For example, the fact that \(ABCD\) is cyclic is equivalent to \(\measuredangle(AB) + \measuredangle(CD) = \measuredangle(AC) + \measuredangle(BD)\).) Performing linear combination of these relations gives a new relation that might deduce a new geometric fact.
+      <li><b>Vector solver</b>. The prover is capable of doing proofs involving vectors. (For example, \(ABCD\) is a parallelogram if and only if \(A+B=C+D\).) Again, taking linear combination between these vectors gives a new relation that might reveal a new geometric fact.
+      <li><b>Coordinate solver</b>. Upon fixing a certain direction, the prover is capable of doing linear relations between the parallel and perpendicular components of each point. (For example, if \(ABCD\) is an isosceles trapezoid with \(AB\parallel CD\), then the length of projections of \(AD\) and \(BC\) onto \(CD\) are equal.) This is equivalent to a coordinate bash, but we only allow linear relations between coordinate.
+      </ul>
+      Each linear system solvers is implemented under a field of integers modulo \(10^9+7\). To avoid halving angles, a valid linear combination of angles must have all coefficients between \(-B\) and \(B\), where \(B\) is defaulted to be \(10\,000\).</p>
+
+      <p>The prover <b>does not construct auxiliary points</b>, although chances are that the auxiliary points needed in the proof was already generated, and so the prover is able to utilize those.</p>
+      </details>
+      <details>
+      <summary>What can the prover do / not do?</summary>
+      <p>In light of the previous answer, the prover can do the following.
+      <ul class="can_do">
+      <li>Use geometric facts implemented in this <a href=https://github.com/MarkBcc168/geo-writer/tree/main/rules>list of rules</a>.</li>
+      <li>Perform a full angle chasing.</li>
+      <li>Manipulate linear combinations of vectors.</li>
+      <li>Manipulate linear combinations of parallel / perpendicular components with respect to some direction.</li>
+      </ul>
+      On the other hand, the prover cannot do the following.
+      <ul class="cannot_do">
+      <li>Construct additional points.</li>
+      <li>Perform coordinate bashes (with exception to linear relations only).</li>
+      <li>Bash the problem using trigonometry, complex numbers, or barycentric coordinates.</li>
+      <li>Use similar triangles, power of a point, or radical axis.</li>
+      <li>Perform sophisticated length / ratio chasing.</li>
+      <li>Use inversion, projective geometry, DDIT, moving points, or other advanced geometry techniques.</li>
+      </ul>
+      The goal of the prover is not to solve every problem. Rather, the goal is to quickly filter out trivial or routine problems. Every coincidences that the prover cannot prove is outputted.</p>
+      </details>
+      <details>
+      <summary>What is the "bash score" and how does it work?</summary>
+      <p>The bash complexity score is a preliminary rating developed entirely by ChatGPT to give a very rough estimate on how susceptible the problems are to coordinate, complex, or barycentric bashes. Lower score means that a problem is less complex and hence more susceptible to bashes.</p>
+
+      <p>The rating system only assess the complexity from looking at the definition of the points. It did not attempt to perform a bash. In practice, this means that higher-scoring problems might still be very susceptible to bash due to unexpected cancellation or more clever steup. However, lower-scoring problems (say \(\leq 10\)) are very likely to be easy to bash.</p>
+
+      <h3>The scoring algorithm given by ChatGPT.</h3>
+
+      <p>For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.</p>
+
+      <p>The score is \(2G + 2D + N + H + 3R + V\), where
+      <ul>
+      <li>\(G\) sums the depths of every point occurrence in the conclusion, including repeats.</li>
+      <li>\(D\) is the maximum depth and N counts nonlinear operations after discounts.</li>
+      <li>\(H\) counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles, angle bisectors and arc midpoints. 
+      <li>\(R\) is 1 if any of the latter five types occur and 0 otherwise.</li>
+      <li>\(V\) is 2 for angle groups, 1 for equal lengths and 0 otherwise.</li>
+      </ul>
+      Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.</p>
+      </details>
+      </section>
+      <div class="footer">
+        Pitchayut Saengrungkongka
+        &middot;
+        <a href="https://forms.gle/EtexGPbM7Wy2pxdcA">Report bug and share feedback</a>
+    </div>
     </main>
     <script type="module" src="app.js"></script>
   </body>

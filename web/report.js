@@ -57,23 +57,28 @@ export function labelParts(name) {
   return m ? [m[1],m[2]||m[3]] : [name]
 }
 
-export function appendFormula(node,value,graph,label) {
-  node.replaceChildren()
+export function formatFormula(value,graph,label){
+  let result = ""
   let offset = 0
   for (const match of value.matchAll(/(?<=[(,])\s*([^(),\s]+)(?=[,)])/g)) {
     const id = graph.ids.get(match[1])
     if (id===undefined) continue
     const start = match.index + match[0].length-match[1].length
     const [base,index] = labelParts(label(id))
-    node.append(value.slice(offset,start),base)
+    result += value.slice(offset,start) + base
     if (index) {
       const sub = document.createElement('sub')
       sub.textContent = index
-      node.append(sub)
+      result += "<sub>" + index + "</sub>"
     }
     offset = start+match[1].length
   }
-  node.append(value.slice(offset))
+  return result + value.slice(offset)
+}
+
+export function appendFormula(node,value,graph,label) {
+  node.replaceChildren()
+  node.innerHTML += formatFormula(value, graph, label)
 }
 
 export function matches(group,f,types,special) {

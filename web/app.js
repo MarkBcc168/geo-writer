@@ -21,6 +21,8 @@ function error(message='') {
 }
 function page(id) {
   for (const name of ['setup','results','running']) $(name).hidden = name!==id
+  $('about').hidden = id!=='setup'
+  $('about-link').hidden = id!=='setup'
   $('new').hidden = $('save').hidden = id!=='results'
   $('import').disabled = id==='running'
   clearInterval(timer)
@@ -118,7 +120,7 @@ function symmetry(pair=$('symmetry').value) {
   $('symmetric').disabled=!$('symmetry').value
 }
 function persist() {
-  saved.noMarkers=$('noMarkers').getAttribute('aria-pressed')==='true'
+  saved.noMarkers=($('noMarkers').checked)
   for (const id of [...settings,'symmetry']) saved[id]=$(id).type==='checkbox'?$(id).checked:$(id).value
   for (const id of ['tools','kinds','special','relations']) if (checks(id).length) saved[id]=selected(id)
   try { localStorage.setItem(key,JSON.stringify(saved)) } catch {}
@@ -127,11 +129,10 @@ choices('kinds',kinds,display_kinds,'kindCount')
 choices('relations',kinds,display_kinds)
 choices('special',markers,markers)
 const none=$('noMarkers')
-none.setAttribute('aria-pressed',String(saved.noMarkers===true))
-none.onclick=()=>{
-  none.setAttribute('aria-pressed',String(none.getAttribute('aria-pressed')!=='true'))
+none.checked = (saved.noMarkers===true)
+none.addEventListener('change', (event) => {
   refresh()
-}
+})
 for (const id of settings) if (saved[id]!==undefined)
   $(id)[$(id).type==='checkbox'?'checked':'value']=saved[id]
 symmetry(saved.symmetry??'B,C')
@@ -236,19 +237,19 @@ function openReport(data) {
   report=data
   current=null
   page('results')
-  $('meta').textContent='Seed '+data.options.seed+' · '+data.options.trials+' trials'
+  $('meta').textContent='Seed '+data.options.seed+' · '+data.options.trials+' trials' + ' · ' + data.options.points + ' points per trial'
   filter(data.selected)
 }
 
 function filter(preferred) {
   const sort=$('sort').value
   const types=selected('relations'), special=selected('special')
-  if (none.getAttribute('aria-pressed')==='true') special.push('None')
+  if (none.checked) special.push('None')
   const values=Object.fromEntries(fields.map(id=>[id,$(id).value]))
   visible=graph.groups.filter(g=>matches(g,values,types,special))
   if (sort!=='default') visible.sort((a,b)=>sort==='bash' ? b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
   const count=Object.values(values).filter(Boolean).length+types.length+special.length
-  $('filters').querySelector('summary').textContent='Filters'+(count?' ('+count+')':'')
+  $('filters-text').textContent='Filters'+(count?' ('+count+')':'')
   $('total').textContent=visible.length+' theorem'+(visible.length===1?'':'s')
   $('list').replaceChildren()
   $('detail').hidden=!visible.length
@@ -313,7 +314,9 @@ function show(statement) {
   active=statement
   $('names').replaceChildren()
   for (const i of active.deps) {
-    const row=el('label',graph.objects[i].name), input=el('input')
+    const o = graph.objects[i]
+    const row=el('label',o.name), input=el('input')
+    if(o.op != "given") row.title = o.op+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')'
     input.value=label(i)
     input.maxLength=40
     input.oninput=()=>{
@@ -347,6 +350,7 @@ function render() {
     row.append(' = ',rhs)
     $('definitions').append(row)
   }
+  formula($('goal'),"Goal: " + active.value)
   $('equivs').replaceChildren()
   for (const alt of [current,...current.alts]) {
     const b=el('button')
