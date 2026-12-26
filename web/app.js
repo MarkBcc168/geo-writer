@@ -283,7 +283,7 @@ function refresh() {
 $('filters').oninput=refresh
 $('sort').onchange=refresh
 $('clearFilters').onclick=()=>{
-  none.setAttribute('aria-pressed','false')
+  none.checked = false;
   for (const id of fields) $(id).value=''
   for (const id of ['special','relations']) checks(id).forEach(x=>x.checked=false)
   refresh()
