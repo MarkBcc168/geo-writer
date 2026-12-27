@@ -62,8 +62,30 @@ void Scene::variable(string name,Ids args) {
 }
 
 void Scene::parse(istream& input) {
+    // Replay the whole configuration so descendants use the new parameters.
+    // Continue the seed's random stream, without consuming another trial.
+    const string source{istreambuf_iterator<char>(input),{}};
+    constexpr int attempts=16;
+    int furthest=0;
+    for (int attempt=1;;attempt++) {
+        int number=0;
+        istringstream in(source);
+        try {
+            parseOnce(in,number);
+            return;
+        } catch (Invalid&) {
+            furthest=max(furthest,number);
+            if (attempt==attempts)
+                throw runtime_error("invalid or degenerate construction on line "+to_string(furthest));
+            Scene fresh(opt,0);
+            fresh.rng=rng;
+            *this=move(fresh);
+        }
+    }
+}
+
+void Scene::parseOnce(istream& input,int& number) {
     string line;
-    int number=0;
     while (getline(input,line)) {
         number++;
         auto t=tokens(line);
@@ -132,8 +154,6 @@ void Scene::parse(istream& input) {
                 if (obj[i].name.starts_with("_") && !names.contains(obj[i].name)) obj[i].name=key;
             }
             if (pos!=t.size()) throw runtime_error("trailing tokens");
-        } catch (Invalid&) {
-            throw runtime_error("invalid or degenerate construction on line "+to_string(number));
         } catch (runtime_error& e) {
             throw runtime_error("line "+to_string(number)+": "+e.what());
         }

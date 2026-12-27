@@ -85,6 +85,7 @@ struct Scene {
 private:
     void rewriteDefinitions(const Rewrites&);
     bool replays() const;
+    void parseOnce(istream& input,int& number);
     void base(string kind,vector<string> labels);
     void applySymmetry();
     void variable(string name,Ids args);

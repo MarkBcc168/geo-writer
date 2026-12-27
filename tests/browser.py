@@ -89,5 +89,11 @@ with sync_playwright() as p:
     page.click("#generate")
     page.wait_for_selector('#diagram .handle[data-id="4"]')
     assert "point(" in page.locator("#definitions").inner_text()
+    page.click("#new")
+    page.fill("#source","\n# comment\ntriangle(A,B,C)\nE=point(line(A,C))\nF=circumcenter(A,C,E)")
+    message = "invalid or degenerate construction on line 5"
+    page.locator("#discovery", has_text=message).wait_for()
+    page.click("#generate")
+    page.locator("#error", has_text=message).wait_for()
     assert not errors, errors
     browser.close()

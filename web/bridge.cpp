@@ -27,8 +27,13 @@ void Report::writeGraph(ostream& out) const {
         for (auto& text:bucket) out<<text<<'\n';
 }
 
-static void generateReport(istream& input,ostream& out) {
-    auto [opt,source]=readInput(input);
+static void generateReport(const string& input,ostream& out) {
+    // The worker can prepend rule paths. Keep all generated settings outside
+    // the editor's line count, including when the editor starts with blanks.
+    auto boundary=input.find('\f');
+    istringstream settings(input.substr(0,boundary));
+    auto [opt,source]=readInput(settings);
+    if (boundary!=string::npos) source=input.substr(boundary+1);
     if (opt.proof || opt.points>200) throw runtime_error("Use generation mode with at most 200 points");
     opt.showEquivalents=opt.showBash=true;
     auto rules=readRules(opt.rules);
@@ -92,7 +97,7 @@ extern "C" const char* geometry(int action,const char* input) {
     try {
         std::istringstream in(input);
         std::ostringstream out;
-        if (action==0) geo::generateReport(in,out);
+        if (action==0) geo::generateReport(input,out);
         else if (action==1) geo::diagram(in,out);
         else if (action==3) {
             geo::Scene scene({},1);

@@ -37,3 +37,12 @@ assert.ok(call(3,ortho).split('\n').includes('B,C,E,F'))
 assert.equal(readGraph(call(0,'points=5\nshow_easy=true\nsymmetry=(B,C),(E,F)\n'+ortho)).variables.length,4)
 assert.match(call(1,'0 given 0 0\n1 given 4 0\n2 line 0 1\n3 point 2 1.5'),/3 1.5 0 /)
 assert.match(call(1,'0 given 0 0\n1 given 4 0\n2 circle 0 1\n3 point 2 0'),/3 4 0 /)
+
+const header='points=0\nshow_easy=true\nseed=1972\n\f'
+const slider='triangle(A,B,C)\nE=point(line(A,C))\n'
+assert.match(call(0,header+slider+'F=intersect(line(A,B),perpendicular_line(C,line(B,E)))'),/collinear\(A, B, F\)/)
+for (const [action,prefix] of [[0,header],[3,'']]) {
+  const source=prefix+'\n# comment\n'+slider
+  assert.match(call(action,source+'F=circumcenter(A,C,E)'),/^!invalid or degenerate construction on line 5$/)
+  assert.match(call(action,source+'F=midpoint(A,Z)'),/^!line 5: unknown object Z$/)
+}
