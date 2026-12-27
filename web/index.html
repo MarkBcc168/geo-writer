@@ -318,17 +318,19 @@ M = midpoint(B, C)</textarea>
 
       <p>The rating system only assess the complexity from looking at the definition of the points. It did not attempt to perform a bash. In practice, this means that higher-scoring problems might still be very susceptible to bash due to unexpected cancellation or more clever steup. However, lower-scoring problems (say \(\leq 10\)) are very likely to be easy to bash.</p>
 
-      <h3>The scoring algorithm given by ChatGPT.</h3>
+      <h3>The scoring formula given by ChatGPT.</h3>
 
       <p>For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.</p>
 
-      <p>The score is \(2G + 2D + N + H + 3R + V\), where
+      <p>The score is \(2G + 2D + N + H + 3R + V + \max(0,P-6)\), where
       <ul>
       <li>\(G\) sums the depths of every point occurrence in the conclusion, including repeats.</li>
-      <li>\(D\) is the maximum depth and N counts nonlinear operations after discounts.</li>
+      <li>\(D\) is the maximum depth after discounts (see below).</li>
+      <li>\(N\) counts nonlinear operations after discounts (see below).</li>
       <li>\(H\) counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles, angle bisectors and arc midpoints. 
-      <li>\(R\) is 1 if any of the latter five types occur and 0 otherwise.</li>
-      <li>\(V\) is 2 for angle groups, 1 for equal lengths and 0 otherwise.</li>
+      <li>\(R\) is \(1\) if any of the latter five types occur and \(0\) otherwise.</li>
+      <li>\(V\) is \(2\) for angle groups, \(1\) for equal lengths and \(0\) otherwise.</li>
+      <li>\(P\) is a total degree of freedom of the picture. Each free point contributes \(2\), each point along line / circle contributes \(1\), and fully constrained points contributes \(0\).
       </ul>
       Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.</p>
       </details>
