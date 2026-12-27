@@ -4,7 +4,7 @@ namespace geo {
 const map<string,std::array<string,3>> tools = {
     {"line",{"LPP","A,B","line joining A and B"}},
     {"midpoint",{"PPP","A,B","midpoint of AB"}},
-    {"perp_bisector",{"LPP","A,B","perpendicular bisector of AB"}},
+    {"perpendicular_bisector",{"LPP","A,B","perpendicular bisector of AB"}},
     {"perpendicular_line",{"LPL","A,l","line through A perpendicular to ℓ"}},
     {"parallel_line",{"LPL","A,l","line through A parallel to ℓ"}},
     {"angle_bisector",{"LPPP","B,A,C","internal angle bisector of ∠ BAC"}},
@@ -40,7 +40,7 @@ Shape evaluate(const string& op,Shape a,Shape b,Shape c) {
     Point m=(x+y)*.5;
     if (op=="line") return {x,unit(y-x)};
     if (op=="midpoint") return {m};
-    if (op=="perp_bisector") return {m,I*unit(y-x)};
+    if (op=="perpendicular_bisector") return {m,I*unit(y-x)};
     if (op=="perpendicular_line") return {x,I*b.d};
     if (op=="parallel_line") return {x,b.d};
     if (op=="foot") return {b.project(x)};

@@ -143,8 +143,8 @@ void Prover::seed(int i) {
     if (k=="line") { on(a,i); on(b,i); }
     else if (k=="midpoint") put("mid",{i,a,b});
     else if (k=="reflect_point") put("mid",{b,a,i});
-    else if (k=="perp_bisector" || k=="reflect_line") {
-        put("mirror",k=="perp_bisector"?Ids{a,b,i}:Ids{a,i,b});
+    else if (k=="perpendicular_bisector" || k=="reflect_line") {
+        put("mirror",k=="perpendicular_bisector"?Ids{a,b,i}:Ids{a,i,b});
     } else if (k=="foot") {
         put("foot",{i,a,b});
         on(i,b);

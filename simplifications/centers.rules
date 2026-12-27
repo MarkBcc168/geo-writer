@@ -1,5 +1,5 @@
 # A triangle center in place of an intersection of defining lines.
-intersect(perp_bisector(A,B), perp_bisector(A,C))
+intersect(perpendicular_bisector(A,B), perpendicular_bisector(A,C))
     -> circumcenter(A,B,C)
 intersect(perpendicular_line(A,line(B,C)), perpendicular_line(B,line(A,C)))
     -> orthocenter(A,B,C)

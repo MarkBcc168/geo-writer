@@ -26,7 +26,7 @@ BashIndex::BashIndex(const Scene& g) {
             if (op=="circle") e.onAxis=x.onAxis;
             else if (op=="midpoint" || op=="reflect_point" || op=="antipode" ||
                      op=="diameter" || op=="parallelogram") e.onAxis=allOn;
-            else if (op=="line" || op=="perp_bisector") e.aligned=on;
+            else if (op=="line" || op=="perpendicular_bisector") e.aligned=on;
             else if (op=="parallel_line" || op=="perpendicular_line") e.aligned=y.aligned;
 
             e.bisector=op=="incenter" || op=="excenter" || op=="incircle" ||

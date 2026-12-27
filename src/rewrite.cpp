@@ -7,7 +7,7 @@
 namespace geo {
 // Normalize the interchangeable operands of each construction.
 Ids operands(const string& op,Ids a) {
-    if (op=="line" || op=="midpoint" || op=="perp_bisector" || op=="diameter" ||
+    if (op=="line" || op=="midpoint" || op=="perpendicular_bisector" || op=="diameter" ||
         op=="intersect" || op=="circumcenter" || op=="orthocenter" || op=="incenter" ||
         op=="circumcircle" || op=="incircle") ranges::sort(a);
     else if (op=="excenter" && a[1]>a[2]) swap(a[1],a[2]);

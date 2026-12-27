@@ -172,7 +172,7 @@ points=0
 show_equivalents=true
 disable_coincidences=equal, angle, parallel, perpendicular
 triangle(A,B,C)
-P=intersect(perp_bisector(B,C),angle_bisector(B,A,C))
+P=intersect(perpendicular_bisector(B,C),angle_bisector(B,A,C))
 X=foot(P,line(B,C))
 Y=foot(P,line(A,C))
 Z=foot(P,line(A,B))
