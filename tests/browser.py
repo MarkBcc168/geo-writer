@@ -52,7 +52,7 @@ with sync_playwright() as p:
     page.locator("summary",has_text="Advanced settings").click()
     page.check("#easy")
     page.set_input_files("#rewrites",{"name":"extra.rules","mimeType":"text/plain",
-                                     "buffer":b"foot(A,perp_bisector(A,B)) -> midpoint(A,B)"})
+                                     "buffer":b"foot(A,perpendicular_bisector(A,B)) -> midpoint(A,B)"})
     page.wait_for_selector("text=Clear extra.rules")
     page.click("#generate")
     page.wait_for_selector("#diagram .handle")
