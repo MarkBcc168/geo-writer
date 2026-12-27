@@ -82,8 +82,8 @@ M = midpoint(B, C)</textarea>
                 </div></summary>
                   <p> Start with one of the following initial configurations.
                   <table id="start-ref">
-                    <tr><td><code>A = point()</code></td><td>Free point</td></tr>
-                    <tr><td><code>E = point(k)</code></td><td>Point moving on a line or circle k</td></tr>
+                    <tr><td><code>A = point()</code></td><td>free point A</td></tr>
+                    <tr><td><code>E = point(k)</code></td><td>point E moving on a line or circle k</td></tr>
                     <tr>
                       <td><code>triangle(A,B,C)</code></td>
                       <td>triangle ABC</td>
@@ -102,7 +102,12 @@ M = midpoint(B, C)</textarea>
                     </tr>
                   </table>
                   </p>
-                  <p>Tools can be nested freely, such as <code>X = antipode(A, circumcircle(A, B, C))</code>. Prefix helpers with <code>_</code>, such as <code>_l = line(A,B)</code>, to exclude it from random sampling.</p>
+                  <p><b>Tips</b></p>
+                  <ul>
+                  <li>Write one definition per line.
+                  <li>Tools can be nested freely in one line, such as <code>X = antipode(A, circumcircle(A, B, C))</code>.</li> 
+                  <li>Prefix helpers with <code>_</code>, such as <code>_l = line(A,B)</code>, to exclude it from random sampling.</li>
+                  </ul>
                   <p><b>Construction tools references</b></p>
                   <table id="ref"></table>
                 </details>
