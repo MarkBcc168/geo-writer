@@ -110,7 +110,7 @@ void Scene::applySymmetry() {
 
 string Scene::symmetries() const {
     auto vars=parameters(*this);
-    if (vars.size()>9) return "# truncated: more than nine independent points\n";
+    if (vars.size()>9) return "truncated: more than nine independent points\n";
     Ids image(initial,-1),targets;
     for (int i=0;i<initial;i++)
         if (!independent(i) && obj[i].type=='P' && names.contains(obj[i].name))
@@ -204,7 +204,7 @@ string Scene::symmetries() const {
         if (remaining) self(self,remaining-1,displaced|bit[first]);
     };
     for (int k=0;k<=int(min(vars.size(),targets.size())) && !truncated;k++) search(search,k,0);
-    if (truncated) out<<"# truncated: discovery limit reached\n";
+    if (truncated) out<<"truncated: number of symmetries limit reached\n";
     return out.str();
 }
 } // namespace geo
