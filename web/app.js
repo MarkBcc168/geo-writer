@@ -125,7 +125,12 @@ function symmetry(pair=$('symmetry').value) {
       }
       select.add(new Option('Custom…','custom'))
       select.value=options.includes(pair)||pair==='custom'||!pair?pair:options.includes('B,C')?'B,C':''
-      $('discovery').textContent=lines.find(x=>x.startsWith('#')) || options.length+' symmetries found'
+      const limit_msg = lines.find(x=>x.startsWith('#'));
+      if(limit_msg == undefined){
+        $('discovery').textContent=options.length+' symmetries found'
+      }else{
+        $('discovery').textContent=limit_msg.substring(1)
+      }
       choosePair()
     } catch(e) {
       if (version===revision) $('discovery').textContent=e.message
