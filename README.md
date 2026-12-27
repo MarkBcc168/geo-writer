@@ -106,6 +106,8 @@ prove perpendicular(A,C,C,D)
 
 Write `A = point()` for a free point and `E = point(k)` for a point on a line or circle. Each call introduces a new independent parameter, even on a curve used earlier. Give each parameter its own name. Start with at least two free points, or use a shorthand such as `triangle(A,B,C)` and add more points anywhere after their parents. The line is infinite. The prover knows incidence and receives no sampled ratios.
 
+If a numerical construction degenerates, the engine tries up to 16 sets of five samples, redrawing the starting points and rebuilding their dependents. Retries are reproducible for a fixed seed and do not count as extra trials. Website error lines count from the first line in the configuration box, including comments and blank lines.
+
 For example, E moves on AC and F follows on AB so that HE is perpendicular to HF.
 
 ```text

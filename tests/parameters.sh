@@ -62,3 +62,27 @@ D=point(circumcircle(A,B,C))
 X=point()
 GEO
 grep -Eq '^cyclic\(A, B, C, D\).*bash\(3\)$' "$tmp/out"
+
+# Seed 1972 puts the first intersection too far away in one sample.
+cat >"$tmp/resample" <<'GEO'
+seed=1972
+points=0
+show_easy=true
+triangle(A,B,C)
+E=point(line(A,C))
+F=intersect(line(A,B),perpendicular_line(C,line(B,E)))
+GEO
+./geo-writer "$tmp/resample" >"$tmp/out"
+grep -q '^collinear(A, B, F)' "$tmp/out"
+./geo-writer "$tmp/resample" >"$tmp/repeated"
+cmp "$tmp/out" "$tmp/repeated"
+
+# An impossible construction must still fail at the original file line.
+reject <<'GEO'
+points=0
+triangle(A,B,C)
+
+E=point(line(A,C))
+F=circumcenter(A,C,E)
+GEO
+grep -q 'invalid or degenerate construction on line 5$' "$tmp/out"

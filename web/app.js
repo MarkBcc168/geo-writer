@@ -211,7 +211,8 @@ $('config').onsubmit=async e=>{
     disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
   }
   if ($('symmetry').value==='custom' && !options.symmetry) return error('Enter a symmetry pair.')
-  const input=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'+$('source').value
+  const header=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'
+  const source=$('source').value
   persist()
   page('running')
   $('progress').removeAttribute('value')
@@ -223,7 +224,8 @@ $('config').onsubmit=async e=>{
     const files={}
     for (const [key,items] of Object.entries(saved.rules || {}))
       if (items.length) files[key]=items.map(item=>item.text)
-    openReport({version:1,text:await query(0,input,files),input,options,labels:{},positions:{}})
+    openReport({version:1,text:await query(0,header+'\f'+source,files),
+                input:header+source,options,labels:{},positions:{}})
   } catch(e) { page('setup');error(e.message) }
 }
 
