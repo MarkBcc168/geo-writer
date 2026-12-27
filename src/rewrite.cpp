@@ -171,7 +171,7 @@ bool improve(Scene& g,int target,const string& op,const Ids& args) {
     // Zero-depth helpers can share a depth with their children.
     // Check for cycles even when the new expression has fewer steps.
     auto complexity=[](const string& op) {
-        if (op=="line") return 0;
+        if (op=="line" || op=="point") return 0;
         if (tools.at(op)[0][0]=='C') return 3;
         if (op=="circumcenter" || op=="orthocenter" || op=="incenter" || op=="excenter") return 2;
         return 1;

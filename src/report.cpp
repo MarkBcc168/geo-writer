@@ -361,7 +361,8 @@ Ids Report::registerObjects(const Scene& g) {
     for (int i=g.roots;i<int(g.obj.size());i++) {
         Object o=g.obj[i];
         for (int& j:o.args) j=ids[j];
-        auto key=pair{o.op,operands(o.op,o.args)};
+        // Distinct parameters on the same curve are distinct objects.
+        auto key=pair{o.op,o.op=="point"?Ids{i}:operands(o.op,o.args)};
         auto [it,fresh]=constructions.try_emplace(key,catalog.obj.size());
         ids[i]=it->second;
         if (fresh) {
@@ -495,7 +496,8 @@ void Report::print() const {
     const auto& g=catalog;
     Ids base(g.roots);
     iota(base.begin(),base.end(),0);
-    cout<<g.format(g.start,base)<<'\n';
+    if (g.start=="general") cout<<g.obj[0].name<<" = point()\n";
+    else cout<<g.format(g.start,base)<<'\n';
     for (int i:used) if (i>=g.roots) cout<<g.definition(i)<<'\n';
     size_t count=0;
     for (auto& [_,bucket]:buckets) count+=bucket.size();

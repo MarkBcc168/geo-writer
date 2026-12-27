@@ -48,6 +48,9 @@ header a {
   color: black;
   text-decoration: none;
 }
+header button:hover, header a:hover{
+  color: var(--teal);
+}
 nav, main {
   width: min(1160px,94%);
   margin: auto;
@@ -224,14 +227,14 @@ aside svg {
   width: 39%;
   flex-shrink: 0;
 }
-aside code, aside p, details p {
+aside code, aside p, details p, details ul{
   font-size: 14px;
 }
 aside p, details p {
   margin: 8px 0 8px;
 }
 
-#about details p{
+#about details p, #about details ul{
   font-size: 16px;
 }
 .grid, .choices {
@@ -275,6 +278,9 @@ details {
 }
 details[open] {
   padding-bottom: 10px;
+}
+ul{
+  font-size: inherit;
 }
 ul.can_do > li {
   list-style: "✅ ";

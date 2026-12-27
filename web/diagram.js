@@ -19,6 +19,15 @@ function layout(kind,i) {
     return [r*Math.cos(t),r*Math.sin(t)]
   })
 }
+function parameters(graph,i) {
+  const base=layout(graph.header,i)
+  return graph.variables.map(({slot,args})=>{
+    if (slot<graph.roots) return base[slot]
+    const angle=2.4*slot+1.7*i
+    if (!args.length) return [1.2*Math.cos(angle),Math.sin(angle)]
+    return [graph.objects[args[0]].type==='C'?angle:1.6*Math.sin(angle),0]
+  })
+}
 function circleThrough(a,b,c) {
   const [x,y]=sub(b,a),[u,v]=sub(c,a)
   const k=2*(x*v-y*u)
@@ -50,6 +59,7 @@ export function diagram($,query) {
     if (!values) return
     svg.replaceChildren()
     const ids=claim.deps.filter(i=>graph.objects[i].type==='P')
+    const handles=ids.filter(i=>graph.objects[i].slot!==undefined)
     const base=ids.filter(i=>i<graph.roots)
     if (graph.header==='cyclic_quadrilateral') ring([0,0],1)
     if (base.length>1) {
@@ -91,7 +101,7 @@ export function diagram($,query) {
     const taken=ids.map(i=>screen(point(i)))
     for (const i of ids) {
       const p=screen(point(i)),[cx,cy]=p
-      const given=i<graph.roots
+      const given=graph.objects[i].slot!==undefined
       put('circle',{cx,cy,r:given?6:4.5,class:given?'root':'dot'})
       const angle=Math.atan2(cy-height/2,cx-width/2)
       let pos
@@ -112,7 +122,7 @@ export function diagram($,query) {
         text.append(span)
       }
     }
-    for (const i of base) {
+    for (const i of handles) {
       const [cx,cy]=screen(point(i))
       put('circle',{cx,cy,r:15,fill:'transparent','data-id':i,class:'handle'})
     }
@@ -130,10 +140,14 @@ export function diagram($,query) {
   }
   async function update(reset=false,search=false) {
     const id=++seq
-    const attempts=search?Array.from({length:12},(_,i)=>layout(graph.header,i)):[roots]
+    const attempts=search?Array.from({length:12},(_,i)=>parameters(graph,i)):[roots]
     const inputs=attempts.map(coords=>claim.deps.map(i=>{
       const o=graph.objects[i]
-      return [i,o.op,...(o.op==='given'?coords[i]:o.args)].join(' ')
+      if (o.slot!==undefined) {
+        const q=coords[o.slot]
+        return o.args.length?[i,'point',o.args[0],q[0]].join(' '):[i,'given',...q].join(' ')
+      }
+      return [i,o.op,...o.args].join(' ')
     }).join('\n'))
     try {
       const results=await query(1,inputs)
@@ -185,11 +199,17 @@ export function diagram($,query) {
     }
     const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
     let p=add(center,mul([x-width/2,y-height/2],1/scale))
-    if (graph.header==='cyclic_quadrilateral') p=mul(p,1/(distance(p)||1))
+    const variable=graph.objects[drag]
+    if (variable.args.length) {
+      const {p:origin,d,r}=values.get(variable.args[0])
+      const [x,y]=sub(p,origin)
+      p=[r?Math.atan2(y,x):x*d[0]+y*d[1],0]
+    }
+    if (drag<graph.roots && graph.header==='cyclic_quadrilateral') p=mul(p,1/(distance(p)||1))
     const prev=roots
     roots=roots.slice()
-    roots[drag]=p
-    if (graph.header==='triangle_side') {
+    roots[variable.slot]=p
+    if (drag<graph.roots && graph.header==='triangle_side') {
       const v=sub(prev[2],prev[1]),u=sub(drag===3?p:prev[3],prev[1])
       const t=(u[0]*v[0]+u[1]*v[1])/(distance(v)**2 || 1)
       roots[3]=add(roots[1],mul(sub(roots[2],roots[1]),Math.max(.01,Math.min(.99,t))))

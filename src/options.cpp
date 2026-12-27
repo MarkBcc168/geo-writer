@@ -84,7 +84,7 @@ pair<Options,string> readInput(istream& input) {
         n++;
         string text=trim(line.substr(0,line.find('#')));
         auto eq=text.find('=');
-        if (!text.empty() && eq==string::npos) {
+        if (!text.empty() && (eq==string::npos || trim(text.substr(eq+1)).starts_with("point(") || trim(text.substr(eq+1)).starts_with("point "))) {
             source+=line+"\n";
             while (getline(input,line)) source+=line+"\n";
             break;

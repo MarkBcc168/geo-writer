@@ -71,9 +71,23 @@ with sync_playwright() as p:
     page.click("#new")
     for base in ["quadrilateral","cyclic_quadrilateral"]:
         page.fill("#source",base+"(A,B,C,D)\nX=reflect_point(A,C)")
-        assert page.locator("#symmetry option").count()==10
+        page.wait_for_selector("#generate:enabled")
+        assert page.locator('#symmetry option[value="A,B,C,D"]').count()==1
     page.select_option("#symmetry","A,B,C,D")
     page.click("#generate")
     page.wait_for_selector("#diagram .handle")
+    page.click("#new")
+    page.fill("#source","triangle(A,B,C)\nH=orthocenter(A,B,C)\nE=point(line(A,C))\nF=intersect(line(A,B),perpendicular_line(H,line(H,E)))")
+    page.wait_for_selector("#generate:enabled")
+    page.select_option("#symmetry","B,C,E,F")
+    page.click("#generate")
+    page.wait_for_selector("#diagram .handle")
+    page.click("#new")
+    page.fill("#source","A=point()\nB=point()\nC=point()\nD=point(circumcircle(A,B,C))")
+    page.wait_for_selector("#generate:enabled")
+    page.select_option("#symmetry","A,D")
+    page.click("#generate")
+    page.wait_for_selector('#diagram .handle[data-id="4"]')
+    assert "point(" in page.locator("#definitions").inner_text()
     assert not errors, errors
     browser.close()

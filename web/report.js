@@ -6,7 +6,7 @@ export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two 
 export function readGraph(text) {
   if (typeof text !== 'string') throw Error('Expected a Geo Writer report')
   const [header,...lines] = text.trimEnd().split('\n')
-  const roots = {triangle:3,triangle_side:4,quadrilateral:4,cyclic_quadrilateral:4}[header]
+  const roots = {general:1,triangle:3,triangle_side:4,quadrilateral:4,cyclic_quadrilateral:4}[header]
   if (!Number.isInteger(roots)) throw Error('Invalid base configuration')
   const objects = [], ids = new Map(), groups = []
   const end = lines.indexOf('')
@@ -17,6 +17,8 @@ export function readGraph(text) {
     if (!name || !op || !/^[PLC]$/.test(type) || ids.has(name) ||
         (id<roots)!==(op==='given') || args.some(x=>!Number.isInteger(x)||x<0||x>=id))
       throw Error('Invalid construction graph')
+    if (op==='point' && (type!=='P' || args.length>1 || (args.length && objects[args[0]].type==='P')))
+      throw Error('Invalid variable')
     objects.push({name,op,type,args,id})
     ids.set(name,id)
   }
@@ -49,7 +51,9 @@ export function readGraph(text) {
     if (!kinds.includes(kind) || !points || !Number.isFinite(bash)) throw Error('Invalid report metrics')
     groups.push({...statement(claim),kind,tags,unused,points,bash,alts:[],index:groups.length})
   }
-  return {header,roots,objects,ids,groups}
+  const variables=objects.filter(o=>o.op==='given'||o.op==='point')
+  variables.forEach((o,slot)=>o.slot=slot)
+  return {header,roots,objects,ids,groups,variables}
 }
 
 export function labelParts(name) {

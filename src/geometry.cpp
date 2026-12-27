@@ -148,6 +148,7 @@ bool Scene::replays() const {
         for (int i=roots;i<int(obj.size());i++) {
             const auto& o=obj[i];
             for (int j:o.args) if (j<0 || j>=i) return false;
+            if (o.op=="point") { replay.obj.push_back(o); continue; }
             if (replay.add(o.op,o.args,o.name)!=i) return false;
             for (int s=0;s<samples;s++)
                 if (!same(o.type,o.value[s],replay.obj[i].value[s])) return false;
