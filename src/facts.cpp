@@ -126,6 +126,13 @@ void Prover::apply(const Rule& r,const Binding& b,const Ids& proof) {
 void Prover::seed(int i) {
     auto& o=g.obj[i];
     auto& k=o.op;
+    if (k=="point") {
+        if (!o.args.empty()) {
+            int curve=o.args.front();
+            fact(g.obj[curve].type=='L'?"on":"member",{i,curve},step(g.definition(i)));
+        }
+        return;
+    }
     int a=o.args[0],b=o.args[1],c=o.args.size()>2?o.args[2]:-1;
     int why=step(g.definition(i));
     auto put=[&](string kind,Ids args){fact(kind,args,why);};

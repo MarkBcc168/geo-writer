@@ -4,7 +4,7 @@ import {diagram} from './diagram.js'
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
-const settings = ['source','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers',...fields]
+const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers',...fields]
 const key = 'geo-writer-settings-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
@@ -51,7 +51,7 @@ function boot() {
         tools.push(rows[i])
       }
       choices('tools',tools,tools,'toolCount')
-      $('generate').disabled=false
+      symmetry(saved.symmetry??'B,C')
     } else if (data.trial) {
       $('status').textContent='Trial '+data.trial+' of '+data.total
       $('progress').max=data.total
@@ -99,25 +99,40 @@ function choices(id,values,display_values,count) {
   box.append(grid)
   update()
 }
-function symmetry(pair=$('symmetry').value) {
-  const first=$('source').value.replace(/#.*/g,'').trim().split('\n')[0]
-  const roots=first.match(/\(([^)]+)\)/)?.[1].split(',').map(x=>x.trim())||[]
-  const side=first.startsWith('triangle_side') || (first.startsWith('triangle') && roots.length===4)
-  const options=['']
-  for (let i=0;i<Math.min(4,roots.length);i++) for (let j=i+1;j<Math.min(4,roots.length);j++)
-    if (!side || (i===1 && j===2)) options.push(roots[i]+','+roots[j])
-  if (roots.length===4 && /^(cyclic_)?quadrilateral\s*\(/.test(first)) {
-    for (const j of [1,2,3]) {
-      const rest=roots.filter((_,i)=>i!==0 && i!==j)
-      options.push([roots[0],roots[j],...rest].join(','))
-    }
-  }
-  $('symmetry').replaceChildren(...options.map(value=>{
-    const [a,b,c,d]=value.split(',')
-    return new Option(!value?'None':a+' ↔ '+b+(c?' and '+c+' ↔ '+d:''),value)
-  }))
-  $('symmetry').value=options.includes(pair)?pair:options.includes('B,C')?'B,C':''
+let discovery,revision=0
+function choosePair() {
+  const custom=$('symmetry').value==='custom'
+  $('customPair').hidden=!custom
   $('symmetric').disabled=!$('symmetry').value
+}
+function symmetry(pair=$('symmetry').value) {
+  const version=++revision
+  clearTimeout(discovery)
+  $('generate').disabled=true
+  $('discovery').textContent='Checking symmetries…'
+  discovery=setTimeout(async()=>{
+    try {
+      const text=await query(3,$('source').value)
+      if (version!==revision) return
+      const lines=text.split('\n').filter(Boolean)
+      const options=lines.filter(x=>!x.startsWith('#'))
+      const select=$('symmetry')
+      select.replaceChildren(new Option('None',''))
+      for (const value of options) {
+        const names=value.split(','), pairs=[]
+        for (let i=0;i<names.length;i+=2) pairs.push(names[i]+' ↔ '+names[i+1])
+        select.add(new Option(pairs.join(' and '),value))
+      }
+      select.add(new Option('Custom…','custom'))
+      select.value=options.includes(pair)||pair==='custom'||!pair?pair:options.includes('B,C')?'B,C':''
+      $('discovery').textContent=lines.find(x=>x.startsWith('#')) || options.length+' symmetries found'
+      choosePair()
+    } catch(e) {
+      if (version===revision) $('discovery').textContent=e.message
+    } finally {
+      if (version===revision) $('generate').disabled=false
+    }
+  },250)
 }
 function persist() {
   saved.noMarkers=($('noMarkers').checked)
@@ -135,9 +150,8 @@ none.addEventListener('change', (event) => {
 })
 for (const id of settings) if (saved[id]!==undefined)
   $(id)[$(id).type==='checkbox'?'checked':'value']=saved[id]
-symmetry(saved.symmetry??'B,C')
 $('source').oninput=()=>symmetry()
-$('symmetry').onchange=()=>symmetry()
+$('symmetry').onchange=choosePair
 $('config').oninput=persist
 $('config').onchange=persist
 $('sample').onclick=()=>{
@@ -190,12 +204,13 @@ $('config').onsubmit=async e=>{
   if (Number($('depth').value)<=0) return error('Depth penalty must be positive.')
   const options={
     trials:$('trials').value,points:$('points').value,
-    symmetry:$('symmetry').value,symmetric_only:Boolean($('symmetry').value && $('symmetric').checked),
+    symmetry:$('symmetry').value==='custom'?$('customPair').value.trim():$('symmetry').value,symmetric_only:Boolean($('symmetry').value && $('symmetric').checked),
     seed:$('seed').value || String(crypto.getRandomValues(new Uint32Array(1))[0]),
     depth_penalty:$('depth').value,scope:$('scope').value,bound:$('bound').value,
     show_easy:$('easy').checked, minimum_bash_score:$('minimum').value,
     disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
   }
+  if ($('symmetry').value==='custom' && !options.symmetry) return error('Enter a symmetry pair.')
   const input=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'+$('source').value
   persist()
   page('running')
@@ -231,7 +246,7 @@ function openReport(data) {
   for (const set of Object.values(data.labels))
     if (!set || Object.values(set).some(x=>typeof x!=='string')) throw Error('Invalid labels')
   for (const points of Object.values(data.positions))
-    if (!Array.isArray(points)||points.length!==parsed.roots||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))
+    if (!Array.isArray(points)||points.length!==parsed.variables.length||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))
       throw Error('Invalid diagram')
   graph=parsed
   report=data
@@ -338,15 +353,15 @@ function render() {
   const given=active.deps.filter(i=>i<graph.roots)
   const base=el('div')
   formula(base,(given.length===graph.roots?graph.header:'given')+'('+given.map(i=>graph.objects[i].name).join(', ')+')')
-  $('definitions').append(base)
+  if (graph.header!=='general' && given.length) $('definitions').append(base)
   for (const i of active.deps) {
     const o=graph.objects[i]
-    if (o.op==='given') continue
+    if (o.op==='given' && graph.header!=='general') continue
     const row=el('div'),rhs=el('span')
     const [name,index]=labelParts(label(i))
     row.append(name)
     if (index) row.append(el('sub',index))
-    formula(rhs,o.op+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')')
+    formula(rhs,(o.op==='given'?'point':o.op)+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')')
     row.append(' = ',rhs)
     $('definitions').append(row)
   }

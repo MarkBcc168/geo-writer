@@ -32,3 +32,8 @@ for (const kind of ['quadrilateral','cyclic_quadrilateral']) {
   const text=call(0,'points=0\nshow_easy=true\nsymmetry=A,B,C,D\n'+kind+'(A,B,C,D)\nX=reflect_point(A,C)')
   assert.match(text,/reflect_point P 1 3/)
 }
+const ortho = 'triangle(A,B,C)\nH=orthocenter(A,B,C)\nE=point(line(A,C))\nF=intersect(line(A,B),perpendicular_line(H,line(H,E)))'
+assert.ok(call(3,ortho).split('\n').includes('B,C,E,F'))
+assert.equal(readGraph(call(0,'points=5\nshow_easy=true\nsymmetry=(B,C),(E,F)\n'+ortho)).variables.length,4)
+assert.match(call(1,'0 given 0 0\n1 given 4 0\n2 line 0 1\n3 point 2 1.5'),/3 1.5 0 /)
+assert.match(call(1,'0 given 0 0\n1 given 4 0\n2 circle 0 1\n3 point 2 0'),/3 4 0 /)

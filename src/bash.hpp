@@ -5,7 +5,7 @@ namespace geo {
 // A frame uses one pair of base points as a horizontal axis.
 class BashIndex {
     struct Entry {
-        int depth=0;
+        int depth=0,parameters=0;
         bool onAxis=false, aligned=false, nonlinear=false;
         bool center=false, bisector=false;
     };

@@ -5,6 +5,8 @@ namespace geo {
 // Only points increase depth. Helper dependencies may have equal depth.
 void Scene::rewriteDefinitions(const Rewrites& rules) {
     const int count=obj.size();
+    // Preserve the input parametrization, including its curve definitions.
+    const int fixed=general?initial:roots;
     auto points=ofType('P');
     bool changed=false;
     vector<pair<double,int>> lookup;
@@ -21,7 +23,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
                 try {
                     int i=add(op,{a,b,c});
                     if (i==count) obj.pop_back();
-                    else improve(*this,i,op,{a,b,c});
+                    else if (i>=fixed) improve(*this,i,op,{a,b,c});
                 } catch (Invalid&) {}
             }
         }
@@ -30,7 +32,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
     // Complete a pair of right angles even if its circumcircle was never
     // sampled. Only add a helper when the diameter is actually present.
     for (int i:points) {
-        if (obj[i].op!="intersect" || obj[i].depth<=1) continue;
+        if (i<fixed || obj[i].op!="intersect" || obj[i].depth<=1) continue;
         auto args=obj[i].args;
         if (obj[args[0]].op!="perpendicular_line" ||
             obj[args[1]].op!="perpendicular_line") continue;
@@ -82,7 +84,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
     do {
         changed=false;
         int end=obj.size();
-        for (int i=roots;i<end;i++) changed |= rules.apply(*this,i,inputHelpers);
+        for (int i=fixed;i<end;i++) changed |= rules.apply(*this,i,inputHelpers);
         if (indexed!=obj.size()) {
             // Rules can append helper lines or circles.
             candidates.clear();
@@ -113,6 +115,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
             }
         }
         for (auto [op,i,a,b]:candidates) {
+            if (i<fixed) continue;
             if (eligible(i) && (!eligible(a) || !eligible(b))) continue;
             changed |= improve(*this,i,op,{a,b});
         }
@@ -120,7 +123,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
         Ids order(obj.size());
         iota(order.begin(),order.end(),0);
         ranges::sort(order,{},[&](int i){return obj[i].depth;});
-        for (int i:order) if (i>=roots) {
+        for (int i:order) if (i>=fixed) {
             int depth=depthOf(obj,obj[i].type,obj[i].args);
             changed |= obj[i].depth!=depth;
             obj[i].depth=depth;

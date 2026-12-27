@@ -14,7 +14,7 @@ src/%.o: src/%.cpp
 .PHONY: test stress benchmark clean
 test: geo-writer
 	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/sampling.cpp src/scene.o src/geometry.o src/rewrite.o src/simplify.o -o "$$bin"; \
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/sampling.cpp src/scene.o src/symmetry.o src/geometry.o src/rewrite.o src/simplify.o -o "$$bin"; \
 	"$$bin"
 	sh tests/run.sh
 stress: geo-writer
@@ -25,7 +25,7 @@ clean:
 	rm -f geo-writer src/*.o src/*.d
 
 .PHONY: stress-cleanup
-stress-cleanup: src/scene.o src/geometry.o src/rewrite.o src/simplify.o
+stress-cleanup: src/scene.o src/symmetry.o src/geometry.o src/rewrite.o src/simplify.o
 	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/rewrite_stress.cpp $^ $(LDFLAGS) -o "$$bin"; \
 	"$$bin"

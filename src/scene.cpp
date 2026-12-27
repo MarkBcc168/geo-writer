@@ -35,24 +35,30 @@ void Scene::base(string kind,vector<string> labels) {
             obj[i].value[s]={v};
         }
     }
-    if (!opt.swap.empty()) {
-        auto t=tokens(opt.swap);
-        if (t.size()==11 && t[0]=="(" && t[4]==")" && t[6]=="(" && t[10]==")")
-            t={t[1],t[2],t[3],t[5],t[7],t[8],t[9]};
-        const bool quad=kind=="quadrilateral" || kind=="cyclic_quadrilateral";
-        if (t.size()!=3 && !(quad && t.size()==7 && t[3]==","))
-            throw runtime_error("expected one symmetry pair or two disjoint quadrilateral pairs");
-        set<int> used;
-        for (size_t i=0;i<t.size();i+=4) {
-            if (t[i+1]!="," || !names.contains(t[i]) || !names.contains(t[i+2]))
-                throw runtime_error("invalid symmetry pair");
-            int a=names.at(t[i]),b=names.at(t[i+2]);
-            if (!used.insert(a).second || !used.insert(b).second ||
-                (kind=="triangle_side" && used!=set<int>{1,2}))
-                throw runtime_error("symmetry requires distinct eligible vertices");
-            swap(obj[a].twin,obj[b].twin);
+
+}
+
+void Scene::variable(string name,Ids args) {
+    if (args.size()>1 || (!args.empty() && obj[args[0]].type=='P'))
+        throw runtime_error("point expects no argument or one line or circle");
+    general=true;
+    if (!roots) { start="general"; roots=1; }
+    int id=obj.size();
+    Object point{name,id?"point":"given",args,'P',0,id};
+    auto random=[&]{return generate_canonical<double,53>(rng);};
+    for (int s=0;s<samples;s++) {
+        Point x;
+        if (args.empty()) x={2*random()-1,2*random()-1};
+        else {
+            auto k=obj[args[0]].value[s];
+            if (obj[args[0]].type=='L') x=k.p+(4*random()-2)*k.d;
+            else x=k.p+polar(k.r,2*std::numbers::pi*random());
         }
+        for (int i=0;i<id;i++) if (obj[i].type=='P' && close(abs(x-p(i,s)))) throw Invalid{};
+        point.value[s]={x};
     }
+    names[name]=id;
+    obj.push_back(move(point));
 }
 
 void Scene::parse(istream& input) {
@@ -85,7 +91,14 @@ void Scene::parse(istream& input) {
         };
         try {
             string key=take();
-            if (!roots) {
+            if (t.size()>=4 && t[1]=="=" && t[2]=="point" && t[3]=="(") {
+                if (names.contains(key)) throw runtime_error("duplicate "+key);
+                pos=4;
+                Ids args;
+                if (pos<t.size() && t[pos]!=")") args.push_back(expr());
+                expect(")");
+                variable(key,move(args));
+            } else if (!roots) {
                 expect("(");
                 vector<string> labels{take()};
                 while (pos<t.size() && t[pos]==",") { pos++; labels.push_back(take()); }
@@ -126,15 +139,15 @@ void Scene::parse(istream& input) {
         }
     }
     if (!roots) throw runtime_error("empty input");
+    if (ofType('P').size()<2) throw runtime_error("need at least two points");
     initial=obj.size();
     // Anonymous subexpressions and private names stay available for
     // explicit references and proofs. A public alias opts an object in.
     for (int i=0;i<initial;i++) excluded.insert(i);
     for (auto& [name,i]:names) if (!name.starts_with("_")) excluded.erase(i);
     if (!opt.swap.empty()) {
-        try { for (int i=roots;i<initial;i++) mirror(i); }
-        catch (Invalid&) { throw runtime_error("invalid reflected input"); }
-        for (int i=0;i<initial;i++) if (obj[i].twin>=initial && excluded.contains(i))
+        applySymmetry();
+        for (int i=0;i<initial;i++) if (excluded.contains(i))
             excluded.insert(obj[i].twin);
     }
 }
@@ -157,7 +170,7 @@ string Scene::format(string op,const Ids& a,const int depth) const {
     string result=op+"(";
     for (int i:a) {
         if (result.back()!='(') result+=", ";
-        result+= (depth > 0 && obj[i].op != "given" && obj[i].name.starts_with("_")) ? 
+        result+= (depth > 0 && !independent(i) && obj[i].name.starts_with("_")) ? 
             format(obj[i].op,obj[i].args,depth-1) : obj[i].name;
     }
     return result+")";
@@ -175,6 +188,10 @@ Ids Scene::ofType(char type) const {
 // copy. Only original objects are eligible for the reported involution.
 void Scene::identifyTwins() {
     if (!opt.swap.empty()) return;
+    if (general) {
+        for (auto& o:obj) o.twin=-1;
+        return;
+    }
     Scene scratch=*this;
     swap(scratch.obj[1].twin,scratch.obj[2].twin);
     for (int i=roots;i<int(obj.size());i++) {
@@ -200,9 +217,13 @@ int Scene::pick(const Ids& pool) {
     if (ids.empty()) throw Invalid{};
     vector<double> weights;
     // Scale by the largest weight so even very deep pools stay sampleable.
-    int pivot=obj[ids.front()].depth;
-    for (int i:ids) pivot=opt.depthPenalty>=1?min(pivot,obj[i].depth):max(pivot,obj[i].depth);
-    for (int i:ids) weights.push_back(pow(opt.depthPenalty,pivot-obj[i].depth));
+    auto depth=[&](int i) {
+        int j=obj[i].twin;
+        return j<0?obj[i].depth:min(obj[i].depth,obj[j].depth);
+    };
+    int pivot=depth(ids.front());
+    for (int i:ids) pivot=opt.depthPenalty>=1?min(pivot,depth(i)):max(pivot,depth(i));
+    for (int i:ids) weights.push_back(pow(opt.depthPenalty,pivot-depth(i)));
     return ids[discrete_distribution<size_t>(weights.begin(),weights.end())(rng)];
 }
 

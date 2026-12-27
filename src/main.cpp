@@ -22,6 +22,15 @@ static int run(int argc,char** argv) {
         for (auto& [name,sig]:tools) cout<<name<<" "<<sig[0].substr(1)<<" -> "<<sig[0][0]<<'\n';
         return 0;
     }
+    if (path=="--symmetries") {
+        auto [opt,source]=readInput(cin);
+        opt.swap.clear();
+        Scene scene(opt,1);
+        istringstream in(source);
+        scene.parse(in);
+        cout<<scene.symmetries();
+        return 0;
+    }
     if (path.starts_with("-")) throw runtime_error("put run settings in the input file");
     ifstream file;
     if (!path.empty()) {

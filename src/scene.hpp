@@ -72,6 +72,9 @@ struct Scene {
     bool on(int i,int j) const;
     int add(string op,Ids a,string name = {});
     void parse(istream&);
+    bool general=false;
+    bool independent(int i) const { return i<roots || obj[i].op=="point"; }
+    string symmetries() const;
     void generate();
     void simplify(const Rewrites&);
     void identifyTwins();
@@ -83,6 +86,8 @@ private:
     void rewriteDefinitions(const Rewrites&);
     bool replays() const;
     void base(string kind,vector<string> labels);
+    void applySymmetry();
+    void variable(string name,Ids args);
     set<int> excluded;
     int pick(const Ids&);
     int construct(const string&);

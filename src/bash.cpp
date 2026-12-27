@@ -3,23 +3,38 @@
 
 namespace geo {
 BashIndex::BashIndex(const Scene& g) {
-    for (int a=0;a<g.roots;a++) for (int b=a+1;b<g.roots;b++) {
+    Ids axes;
+    for (int i=0;i<g.initial && axes.size()<9;i++)
+        if (g.independent(i) && g.obj[i].args.empty()) axes.push_back(i);
+    for (int a:axes) for (int b:axes) if (a<b) {
         // For triangle_side the fourth point lies on the second-third side.
         if (g.start=="triangle_side" && b==3) continue;
         auto& frame=frames.emplace_back(g.obj.size());
+        if (g.general) for (int i=0;i<g.roots;i++)
+            frame[i].parameters=(i==3 && (g.start=="triangle_side" || g.start=="cyclic_quadrilateral"))?1:2;
         frame[a].onAxis=frame[b].onAxis=true;
         if (g.start=="triangle_side" && a==1 && b==2) frame[3].onAxis=true;
         for (int i=g.roots;i<int(g.obj.size());i++) {
             const auto& op=g.obj[i].op;
             const auto& args=g.obj[i].args;
             auto& e=frame[i];
+            if (op=="point") {
+                if (args.empty()) e.parameters=2;
+                else {
+                    int k=args.front();
+                    e.parameters=g.obj[k].type=='C'?2:1;
+                    e.depth=frame[k].depth;
+                    e.onAxis=g.obj[k].op=="line" && frame[k].aligned;
+                }
+                continue;
+            }
             const auto& x=frame[args[0]];
             const auto& y=frame[args[1]];
             bool on=x.onAxis && y.onAxis;
             bool original=true,allOn=true;
             for (int j:args) {
                 e.depth=max(e.depth,frame[j].depth);
-                original &= j<g.roots;
+                original &= g.independent(j) && g.obj[j].args.empty();
                 allOn &= frame[j].onAxis;
             }
             // For circles onAxis refers to the center, not the circumference.
@@ -47,11 +62,13 @@ BashIndex::BashIndex(const Scene& g) {
 long long BashIndex::score(const Group& group,const Ids& dependencies) const {
     long long best=numeric_limits<long long>::max();
     for (const auto& frame:frames) {
+        int parameters=0;
         int depth=0, nonlinear=0, centers=0;
         bool bisector=false;
         for (int i:dependencies) {
             const auto& e=frame[i];
             depth=max(depth,e.depth);
+            parameters+=e.parameters;
             nonlinear+=e.nonlinear;
             centers+=e.center || e.bisector;
             bisector |= e.bisector;
@@ -60,7 +77,7 @@ long long BashIndex::score(const Group& group,const Ids& dependencies) const {
         long long goal=0;
         for (const auto& term:group.terms) for (int i:term) goal+=frame[i].depth;
         int verification=group.kind==Angle?2:group.kind==Length?1:0;
-        best=min(best,2*goal+2*depth+nonlinear+centers+3*bisector+verification);
+        best=min(best,max(0,parameters-6)+2*goal+2*depth+nonlinear+centers+3*bisector+verification);
     }
     return best;
 }

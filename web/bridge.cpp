@@ -61,6 +61,13 @@ static void diagram(istream& in,ostream& out) {
             double x,y;
             if (!(in>>x>>y)) throw Invalid{};
             value.p={x,y};
+        } else if (op=="point") {
+            int k;
+            double t;
+            if (!(in>>k>>t)) throw Invalid{};
+            auto [kind,curve]=values.at(k);
+            if (kind=='P') throw Invalid{};
+            value.p=curve.p+(kind=='L'?curve.d*t:polar(curve.r,t));
         } else {
             auto sig=tools.at(op)[0];
             type=sig[0];
@@ -87,6 +94,11 @@ extern "C" const char* geometry(int action,const char* input) {
         std::ostringstream out;
         if (action==0) geo::generateReport(in,out);
         else if (action==1) geo::diagram(in,out);
+        else if (action==3) {
+            geo::Scene scene({},1);
+            scene.parse(in);
+            out<<scene.symmetries();
+        }
         else for (auto& [name,sig]:geo::tools) out<<name<<'\n'<<sig[1]<<'\n'<<sig[2]<<'\n';
         result=out.str();
     } catch (const geo::Invalid&) {
