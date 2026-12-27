@@ -22,3 +22,5 @@ orthocenter.euler orth HABC iso OAB iso OAC -> vec H O O -A -B -C
 midline.bisectors parallel BUCV bisect CBUP bisect BCVP mid ABV -> parallel APBU
 # Each foot lies halfway in height between A and BC.
 midline.feet bisector LABC bisector MACB foot FAL foot GAM -> parallel FGBC
+# The perpendicular foot may have been constructed as an intersection.
+projection.pedal right PFA col FAB -> pedal FPAB
