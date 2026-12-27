@@ -104,10 +104,14 @@ static void compare(int n,int m,int seed,bool bench) {
 // Neither circle nor their common tangent has an explicit ID. Mixed
 // can find the shared point only in the second run. Deep also finds it
 // when the point (1,0) has deliberately been omitted.
-static void implicit(bool known) {
+static void implicit(bool known,int extra=0) {
     Scene g({},1);
     g.opt.tangencies=known?"mixed":"deep";
-    vector<Point> p={{0,1},{0,-1},{-1,0},{2,1},{2,-1},{3,0},{1,3},{1,4}};
+    vector<Point> p;
+    // Put the defining points last so this also tests later batches.
+    auto draw=[&]{return 5+generate_canonical<double,53>(g.rng);};
+    for (int i=0;i<extra;i++) p.push_back({draw(),draw()});
+    p.insert(p.end(),{{0,1},{0,-1},{-1,0},{2,1},{2,-1},{3,0},{1,3},{1,4}});
     if (known) p.push_back({1,0});
     for (int i=0;i<int(p.size());i++) {
         Object o{to_string(i),"given",{},'P',0};
@@ -127,6 +131,7 @@ static void implicit(bool known) {
 
 int main(int argc,char**) {
     implicit(false);
+    implicit(false,25); // 33 points, no explicit targets or contact point
     implicit(true);
     Shape c{{0,0},{},1};
     assert(!touches(c,c,false));

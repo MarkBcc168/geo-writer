@@ -93,7 +93,6 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
     auto pts=g.ofType('P');
     const int n=pts.size(),base=g.obj.size();
     bool deep=g.opt.tangencies=="deep";
-    if (deep && n>32) throw runtime_error("deep tangencies require at most 32 points; use mixed");
     bool incremental=added>=0 && !deep;
     if (incremental) {
         auto it=ranges::find(pts,added);
@@ -180,15 +179,6 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
             index.tangents(t.shape.p-g.p(pts[p]),t.shape.r,2*eps*t.shape.r,
                            [&](Curve l){test(l,t.curve);});
     }
-    if (deep) for (int p=0;p<n;p++) for (int q=p+1;q<n;q++) {
-        auto include=[&](Curve c) {
-            try { targets.push_back({c,c.get(g),c.line(g)}); }
-            catch (Invalid&) {}
-        };
-        if (lines) include({-1,pts[p],pts[q]});
-        if (circles) for (int r=q+1;r<n;r++) include({-1,pts[p],pts[q],pts[r]});
-    }
-
     // Invert about P. For implicit center K relative to P and radius R,
     // Q'R' has unit normal K/R and offset 1/(2R). Its signed distance
     // condition is |(g+f Q').N|=rho, including f=0 (target through P).
@@ -196,7 +186,7 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
     // is cheaper than building/querying the inverted index.
     vector<pair<Curve,Shape>> row;
     row.reserve(n);
-    for (int p=0;p<pivots;p++) for (int q=p+1;q+1<n;q++) {
+    auto scanRow=[&](int p,int q) {
         Point origin=g.p(pts[p]),u=g.p(pts[q])-origin;
         double len=abs(u);
         bool direct=n-q-1<12 || targets.size()<4 || len<1e-7;
@@ -212,7 +202,7 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
             if (direct) row.push_back({c,w});
             else index.put(signature(p,q,r),c);
         }
-        if (!populated) continue;
+        if (!populated) return;
         for (auto& t:targets) {
             if (!(t.line?lines:circles)) continue;
             auto& a=t.shape;
@@ -233,7 +223,26 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
             index.tangents(v,rho,roundoff+eps*(t.line?1:3*rho),
                            [&](Curve c){test(t.curve,c);});
         }
+    };
+    // Stream implicit targets in quadratic batches instead of retaining
+    // all O(n^3) circumcircles. Keep verified pairs across all batches.
+    auto scanBatch=[&] {
+        if (targets.empty()) return;
+        for (int p=0;p<pivots;p++) for (int q=p+1;q+1<n;q++) scanRow(p,q);
+        targets.clear();
+    };
+    if (deep) {
+        auto include=[&](Curve c) {
+            try { targets.push_back({c,c.get(g),c.line(g)}); }
+            catch (Invalid&) { return; }
+            if (targets.size()>=arms.size()) scanBatch();
+        };
+        for (int p=0;p<n;p++) for (int q=p+1;q<n;q++) {
+            if (lines) include({-1,pts[p],pts[q]});
+            if (circles) for (int r=q+1;r<n;r++) include({-1,pts[p],pts[q],pts[r]});
+        }
     }
+    scanBatch();
     // Complete the twins of newly materialized objects without changing
     // the generation pool or the independent parameter slots.
     for (int i=base,end=g.obj.size();i<end;i++) {
