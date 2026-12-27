@@ -1,5 +1,6 @@
 circle.members member AJ member BJ member CJ member DJ -> cyclic ABCD
 circle.radii center OJ member AJ member BJ -> iso OAB
+circle.circumcenter iso OAB iso OAC -> circum OABC
 circle.four_radii iso OAB iso OAC iso OAD -> cyclic ABCD
 circle.complete cyclic ABCD iso OAB iso OAC -> iso OAD
 circle.central iso OAB iso OAC -> ang BC -AC -AB OA -90
@@ -15,3 +16,9 @@ circle.diameter_tangent diameter JAB tangent LJA -> ang AB -L -90
 # Equal chords of one circle give equal distances from each opposite
 # vertex to its orthocenter (twice the center-to-chord distance).
 circle.orthocenters orth HABC orth KADE eq ABAD cyclic ABCD cyclic ABCE -> eq HCKE
+# Recover facts even when a different construction produced the point.
+circle.recover_member cyclic ABCD member AJ member BJ member CJ -> member DJ
+circle.equal_radius center OJ member AJ iso OAB -> member BJ
+circle.recover_diameter right AXB member AJ member BJ member XJ -> diameter JAB
+circle.recover_center diameter JAB mid OAB -> center OJ
+circle.thales_converse diameter JAB right AXB -> member XJ

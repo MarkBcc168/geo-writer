@@ -102,12 +102,7 @@ void Prover::scan() {
                 }
             }
         } else if (group.kind==Direction) {
-            for (int i=0;i<int(terms.size());i++) if (included(terms[i]))
-                for (int j=i+1;j<int(terms.size());j++) if (included(terms[j])) {
-                    Ids v{terms[i][0],terms[i][1],terms[j][0],terms[j][1]};
-                    string k=i<group.split && j>=group.split?"perp":"parallel";
-                    if (int why=check(angles,relation(k,v),"directions")) fact(k,v,why);
-                }
+            scanDirections(group);
         } else if (group.kind==Angle && !group.right) {
             // Only instantiate shared-endpoint angle pairs which can take
             // part in the two-angle spiral similarity rule.
@@ -152,11 +147,44 @@ void Prover::scan() {
 }
 
 // Numerical candidates are fixed for the entire proof scope.
-void Prover::findRightAngles() {
+void Prover::indexCandidates() {
+    // The detector reports only the first segment on a line. Rule variables
+    // can require any other endpoints, including two nonrepresentatives.
+    for (auto& group:groups) if (group.kind==Collinear) {
+        auto& t=group.terms;
+        auto& alternatives=segments[{t[0][0],t[1][0]}];
+        for (auto& a:t) for (auto& b:t)
+            if (a[0]<b[0] && active[a[0]] && active[b[0]])
+                alternatives.push_back({a[0],b[0]});
+    }
+    for (int k:g.ofType('C')) if (active[k]) for (int o:pts)
+        if (close(abs(g.p(o)-g.obj[k].value[0].p))) centerCandidates.emplace_back(o,k);
     for (int b:pts) for (int a:pts) if (a!=b) for (int c:pts) if (a<c && c!=b) {
         auto u=g.p(a)-g.p(b),v=g.p(c)-g.p(b);
         if (close(dot(u,v)/(abs(u)*abs(v)))) rightCandidates.push_back({a,b,c});
     }
+}
+
+void Prover::scanDirections(const Group& group) {
+    auto each=[&](const Ids& term,auto visit) {
+        auto it=segments.find(term);
+        if (it!=segments.end()) {
+            for (auto& pair:it->second) visit(pair);
+        } else if (included(term)) visit(term);
+    };
+    for (int i=0;i<int(group.terms.size());i++)
+        for (int j=i+1;j<int(group.terms.size());j++) {
+            string kind=i<group.split && j>=group.split?"perp":"parallel";
+            each(group.terms[i],[&](const Ids& u){
+                each(group.terms[j],[&](const Ids& v){
+                    auto& a=min(u,v);
+                    auto& b=max(u,v);
+                    Ids args{a[0],a[1],b[0],b[1]};
+                    if (known.contains({kind,args})) return;
+                    if (int why=check(angles,relation(kind,args),"directions")) fact(kind,args,why);
+                });
+            });
+        }
 }
 
 // Partition terms by proved equivalence. A reduced row is a lookup key

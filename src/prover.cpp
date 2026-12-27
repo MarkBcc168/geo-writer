@@ -139,11 +139,12 @@ Prover::Prover(const Scene& scene,const vector<Group>& found,const Rules& rules,
         fact("cyclic",{0,1,2,3},step(g.start));
     if (g.start=="triangle_side" && included({1,2,3})) fact("col",{1,2,3},step(g.start));
     for (int i=g.roots;i<size;i++) if (active[i]) seed(i);
-    findRightAngles();
+    indexCandidates();
     while (changed) {
         changed=false;
         match.run([&](auto& r,auto& b,auto& proof){apply(r,b,proof);});
         scan();
+        identifyCenters();
         compareBisectors();
         project();
         if (!changed) congruence();

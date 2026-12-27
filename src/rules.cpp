@@ -69,7 +69,7 @@ Matcher::Matcher(const Rules& r):rules(r) {
             triggers[r[i].when[j].name].emplace_back(i,j);
 }
 void Matcher::put(string name,Ids args,int reason) {
-    if (!triggers.contains(name) || !seen.emplace(name,args).second) return;
+    if (!triggers.contains(name) || !seen.try_emplace(pair{name,args},facts.size()).second) return;
     facts.push_back({name,args,reason});
 }
 
@@ -88,6 +88,17 @@ void Matcher::join(const Rule& rule,int skip,int pos,Binding b,Ids proof,const C
     if (pos==skip) pos++;
     if (pos==int(rule.when.size())) { emit(rule,b,proof); return; }
     auto& [name,vars]=rule.when[pos];
+    // Orthocenter and parallelogram joins reuse all four labels. Look up
+    // the exact permutation without walking a crowded endpoint index.
+    if (ranges::all_of(vars,[&](char x){return b[x-'A']>=0;})) {
+        Ids args;
+        for (char x:vars) args.push_back(b[x-'A']);
+        auto it=seen.find({name,args});
+        if (it==seen.end() || it->second>=cursor) return;
+        proof.push_back(facts[it->second].reason);
+        join(rule,skip,pos+1,b,move(proof),emit);
+        return;
+    }
     const Ids* best=nullptr;
     for (int i=0;i<int(vars.size());i++) {
         int id=b[vars[i]-'A'];

@@ -9,6 +9,7 @@ void Prover::fact(string k,Ids v,int why) {
     if (k=="parallel" && (v[0]==v[2] || v[0]==v[3] || v[1]==v[2] || v[1]==v[3] ||
         trueGoal(g,{"collinear",{v[0],v[1],v[2]}}))) return;
     if (k=="col" || k=="cyclic") ranges::sort(v);
+    if (k=="circum") sort(v.begin()+1,v.end());
     if (k=="iso" || k=="mid" || k=="diameter") {
         if (v[1]>v[2]) swap(v[1],v[2]);
     }
@@ -28,11 +29,14 @@ void Prover::fact(string k,Ids v,int why) {
     changed=true;
     if (g.opt.proof) why=step(g.format(k,v),{why});
     int a=v[0],b=v[1],c=v.size()>2?v[2]:-1,d=v.size()>3?v[3]:-1;
+    if (k=="member") circles[b].members[a]=why;
+    if (k=="tangent") circles[b].tangents.push_back({a,c,why});
+    if (k=="diameter") circles[a].diameters.push_back({b,c,why});
     match.put(k,v,why);
     if (k=="bisect") bisectors.emplace(v,why);
     if (k=="bisector") bisectors.emplace(Ids{b,c,d,a},why);
     if (pairs) {
-        for (int i=0;i<8;i++) {
+        for (int i=1;i<8;i++) {
             Ids w=v;
             if (i&1) swap(w[0],w[1]);
             if (i&2) swap(w[2],w[3]);

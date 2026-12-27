@@ -18,6 +18,16 @@ class Prover {
     vector<Step> steps{{}};
     int nextReason=0;
     vector<Ids> rightCandidates;
+    map<Ids,vector<Ids>> segments;
+    struct CircleFacts {
+        map<int,int> members;
+        vector<array<int,3>> tangents,diameters;
+    };
+    map<int,CircleFacts> circles;
+    vector<pair<int,int>> centerCandidates;
+    void indexCandidates();
+    void identifyCenters();
+    void scanDirections(const Group&);
     set<Ids> processedFrames;
     set<pair<string,Ids>> known;
     map<int,int> parent,link;
@@ -36,7 +46,6 @@ class Prover {
     void fact(string,Ids,int);
     void apply(const Rule&,const Binding&,const Ids&);
     void seed(int);
-    void findRightAngles();
     void scan();
     void affineDirections();
     map<Ids,int> bisectors;

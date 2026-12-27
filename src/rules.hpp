@@ -17,7 +17,7 @@ class Matcher {
     size_t cursor=0;
     map<string,vector<pair<int,int>>> triggers;
     map<tuple<string,int,int>,Ids> index;
-    set<pair<string,Ids>> seen;
+    map<pair<string,Ids>,size_t> seen;
     using Callback=function<void(const Rule&,const Binding&,const Ids&)>;
     void join(const Rule&,int skip,int pos,Binding,Ids,const Callback&) const;
 public:

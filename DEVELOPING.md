@@ -77,13 +77,15 @@ The rule files are the executable inventory. Check both implications and convers
 
 A point reflection supplies a midpoint. The affine basis and projection engine also handle projections of midpoints. Equal-length classes are transitive. Circle and angle queries use directed lines modulo 180 degrees. For branch-dependent rules such as equal legs with parallel bases, retain both the parallelogram and cyclic possibilities until a sample distinguishes them.
 
-The larger configurations start from explicit construction facts. The matcher indexes every argument position and chooses a small candidate list for each next premise. Avoid generating every possible crossing from collinear triples. On a dense line this would expose many interchangeable descriptions. The restricted rules deliberately miss intersections or feet known only indirectly. No rule searches all hexagons.
+The detector retains a single segment per line for display. In `src/scan.cpp` the prover indexes the other endpoint pairs from collinear groups. Each candidate parallel or perpendicular relation needs its own angle certificate before it reaches a rule. This lets the orthocenter and parallelogram converses use the correct vertices. The matcher looks up fully bound premises by exact argument tuple and otherwise scans a small index by argument position. Crossing rules still require explicit intersections to limit the cost on dense lines.
+
+In `src/centers.cpp`, numerical proximity shortlists existing points for a circle. Two independent lines must contain the proposed center. A tangent normal needs a tangent fact and a proved perpendicular direction. A chord bisector needs two membership facts and a proof of equal distances. A diameter needs its diameter fact and proved collinearity. Directions must be nonparallel in all five samples, so two descriptions of one axis cannot suffice. The resulting `center` fact activates ordinary radius and tangent rules. A proved midpoint of a diameter also suffices directly.
 
 ### Named configuration references
 
 - [Newton–Gauss](https://www.cut-the-knot.org/Curriculum/Geometry/Quadri.shtml) uses the three existing diagonal midpoints of a complete quadrilateral. [Brocard](https://mathwo.github.io/assets/files/Proof_of_Brocards_Theorem_Shounak_Kar.pdf) relates the three diagonal intersections to the circumcenter.
 - [Pascal](https://mathworld.wolfram.com/PascalsTheorem.html) uses three crossings and three cyclic facts sharing the same noncollinear triple. [Pappus](https://mathworld.wolfram.com/PappussHexagonTheorem.html) instead checks two alternating collinear triples.
-- [Simson](https://mathworld.wolfram.com/SimsonLine.html) uses three explicit pedal feet. The [nine-point circle](https://mathworld.wolfram.com/FeuerbachsTheorem.html) rules use three feet and a side midpoint or three side midpoints and a foot.
+- [Simson](https://mathworld.wolfram.com/SimsonLine.html) uses three proved pedal feet. The [nine-point circle](https://mathworld.wolfram.com/FeuerbachsTheorem.html) rules use three feet and a side midpoint or three side midpoints and a foot.
 
 ## Writing inference rules
 
@@ -103,8 +105,8 @@ Use one uppercase letter per object. Letters are local to a rule. Repeated lette
 | Predicate and argument order | Meaning |
 | --- | --- |
 | `crossing XABCD` | X explicitly constructed as AB intersect CD |
-| `pedal XPAB` | X explicitly constructed as the foot of P on AB |
-| `circum OABC` | O explicitly constructed as circumcenter of ABC |
+| `pedal XPAB` | X is the foot of P on AB, given directly or proved by incidence and a right angle |
+| `circum OABC` | O is the circumcenter of ABC, given directly or proved by equal radii |
 | `mid MAB`, `col ABC`, `iso XAB` | M is the midpoint of AB, A B C collinear, XA = XB |
 | `right ABC`, `bisect ABCD` | ABC is right, or BD bisects ABC internally or externally |
 | `parallel ABCD`, `perp ABCD`, `eq ABCD` | AB and CD are distinct parallel lines, perpendicular lines, or equal segments |
