@@ -86,7 +86,7 @@ void Scene::parse(istream& input) {
             Ids a{expr()};
             while (pos<t.size() && t[pos]==",") { pos++; a.push_back(expr()); }
             expect(")");
-            if (key=="perpendicular_bisector") key="perpendicular_bisector";
+            if (key=="perp_bisector") key="perpendicular_bisector";
             return add(key,a);
         };
         try {

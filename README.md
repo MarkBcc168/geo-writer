@@ -61,7 +61,7 @@ Preferences, including selected rule file contents, are stored in this browser w
 
 ## Construction language
 
-Begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadrilateral(A,B,C,D)` or `quadrilateral(A,B,C,D)`. The four-argument form of `triangle` also puts D on BC. Names are case sensitive. Equivalent objects share one identity and names such as `_7` identify intermediate objects.
+Use independent points as described below or begin with `triangle(A,B,C)`, `triangle_side(A,B,C,D)` (D on BC), `cyclic_quadrilateral(A,B,C,D)` or `quadrilateral(A,B,C,D)`. The four-argument form of `triangle` also puts D on BC. Names are case sensitive. Equivalent objects share one identity and names such as `_7` identify intermediate objects.
 
 A leading underscore reserves a point, line or circle for explicit use. Anonymous nested constructions are reserved too. For example,
 
@@ -102,6 +102,28 @@ prove perpendicular(A,B,B,D)
 prove perpendicular(A,C,C,D)
 ```
 
+### Independent points and symmetry
+
+Write `A = point()` for a free point and `E = point(k)` for a point on a line or circle. Each call introduces a new independent parameter, even on a curve used earlier. Give each parameter its own name. Start with at least two free points, or use a shorthand such as `triangle(A,B,C)` and add more points anywhere after their parents. The line is infinite. The prover knows incidence and receives no sampled ratios.
+
+For example, E moves on AC and F follows on AB so that HE is perpendicular to HF.
+
+```text
+symmetry = (B,C),(E,F)
+points = 50
+
+triangle(A,B,C)
+H = orthocenter(A,B,C)
+E = point(line(A,C))
+F = intersect(line(A,B), perpendicular_line(H,line(H,E)))
+```
+
+Use the website's symmetry menu or run `./geo-writer --symmetries < problem.geo` to discover possible swaps. Each output line lists pairs in order. For example, `B,C,E,F` means two simultaneous swaps. You may also use the parenthesized notation above. In the diagram, drag a green point on its line or circle. Dragging a parent moves the curve and carries the point along with it.
+
+Each disjoint pair must include at least one independent point. Its partner may be free, constrained, or a named constructed point. Unpaired independent points stay fixed. The engine computes the images of deterministic objects. For example, it discovers the swap of a triangle vertex with its orthocenter. A proposed symmetry must preserve all incidence constraints and return every exchanged variable to its starting value after two applications. These are numerical checks on five samples. Branch-sensitive constructions may behave differently after a drag or at another seed.
+
+Discovery tries pairings with fewer constructed partners first. It skips automatic search above nine independent points and reports truncation after 50,000 search nodes or 256 results. Manual swaps in the file or the **Custom** menu bypass the search limits and still undergo validation. With symmetry enabled, both partners use the shallower sampling depth. A private partner blocks random sampling of the whole pair until independently rediscovered. Cleanup preserves the input definitions of configurations containing explicit `point` declarations.
+
 ## File settings
 
 Use one `key = value` per line. Blank lines and comments are allowed. For example, replace `mode = proof` above with the following settings to generate two symmetric trials.
@@ -128,7 +150,7 @@ Run settings are read from the file or standard input. The informational command
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
 | `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
 | `disable = incircle, excenter` | Exclude tools from random generation |
-| `symmetry = B, C` | Complete the construction under this swap of base points. For a side configuration only the endpoints may swap. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
+| `symmetry = B, C` | Complete the construction under this exchange. Select any valid involution, including exchanges within the collinear triple of a side configuration. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |
@@ -169,6 +191,8 @@ Angles at a vertex use one representative per incident line. For example, when P
 
 ### Bash resistance
 
+For explicit point declarations the score adds one per parameter unit above the six units of a generic triangle, counting only dependencies of the statement. A free point costs two units and a point on a line costs one. A circle parameter costs two including an allowance for the rational parametrization. A slider inherits the algebraic depth of its curve. These weights are heuristic. Existing configurations without point declarations retain the previous formula.
+
 A larger `bash(n)` suggests more algebra in a routine coordinate solution. These **provisional** bands come from experiments on generic triangles. The score is a ranking aid. A short synthetic solution, an unexpected cancellation or a clever choice of coordinates can still make a high-scoring problem easy.
 
 | Score | Provisional interpretation |
@@ -196,7 +220,7 @@ Equivalent claims within one trial and proof scope share a representative. Among
 
 For example, if the prover already knows that EF is perpendicular to AM, the same new claim can appear as XY parallel to EF or XY perpendicular to AM. When AM needs fewer inputs, the second formulation can mark E and F unused. Set `show_equivalents = true` to also see the other formulations and their definitions. The unused list always describes the primary statement. Alternatives may be asymmetric even for a symmetric primary.
 
-The symmetry label compares the selected statement under the chosen swap, or the second and third base points when symmetry is not forced. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
+The symmetry label compares the selected statement under the chosen swap, or the second and third base points for legacy configurations without a forced swap. With explicit point declarations, select a symmetry to get symmetry labels. The unused list includes input points outside the dependency graph. It also uses a heuristic for a free vertex appearing only through a point that can replace it, such as A in a construction using only I, B, C with I the incenter of ABC. Cyclic fours receive special labels for isosceles trapezoids and pairs of right angles.
 
 
 ## AI Statement

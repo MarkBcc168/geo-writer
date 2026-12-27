@@ -13,6 +13,12 @@ Keep the program lightweight and C++20 compatible. Proof search filters routine 
 3. `src/simplify.cpp` tries base-triangle centers and fourth vertices, then alternates [pattern rewrites](README.md#writing-simplification-rules) and numerical searches until stable. The numerical pass looks up plausible targets on the first sample and requires agreement on all five. The graph is topologically reordered and replayed before committing. Remap names, twins and goals. The trial catalog interns definitions by operation and global argument IDs, including helpers in the input prefix.
 4. Detect candidates, run the prover on the full configuration or the requested dependency closures, then reduce groups by proved relations. Reuse collinear arms, aggregate whole circles and lines, and group parallel families with their perpendicular partners. Keep one term per proved class and enough anchors to recover proved incidences. Fully proved groups remain optional. Representative selection examines up to 512 combinations before using a greedy fallback. Prefer eligible cyclic fours, respecting symmetric-only filtering. Compute point counts and unused labels from the selected dependencies. Intern definitions across trials and emit only those needed for displayed results.
 
+## Parametric scenes
+
+The legacy root prefix remains contiguous. In a scene starting with a free point, the first declaration occupies one root slot under the `general` header. Additional variables use `point` nodes with zero or one parent. Never intern two variables by their parent list. Parameter slots in a web report follow graph order and store a coordinate pair, a signed line distance or a circle angle. The second coordinate is padding for a slider.
+
+`src/symmetry.cpp` enumerates disjoint assignments in increasing order of constructed partners. It rejects missing variable support, evaluates only ancestors needed to test partial constraints, and replays survivors on four additional samples. Manual selection repeats validation at each trial. Only independent images need assignments. Constructed images follow by substitution. The reverse equation for a constructed partner must be checked explicitly. The website calls the same search via bridge action 3.
+
 ## Simplifier internals
 
 `src/rewrite.cpp` indexes typed expression trees by outer operation once per run. Each rule matches only ancestors of a candidate. The matcher and report catalog share operand normalization. The matcher tries valid permutations with a variable binding per branch. Highly symmetric nested patterns can produce many bindings. Keep patterns short and bind repeated objects early.
@@ -48,7 +54,7 @@ The last two commands require Python 3. Benchmark times include detection, proof
 
 For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.
 
-The score is `2G + 2D + N + H + 3R + V`.
+The baseline score is `2G + 2D + N + H + 3R + V`. Explicit parameter scenes add `max(0, P - 6)` with P the total dependency weights from the README. Each shorthand root contributes two except the dependent fourth vertex in a side or cyclic configuration, which contributes one. Frame enumeration considers the first nine independent points without explicit curve parents, retaining the side exception.
 
 - **G** sums the depths of every point occurrence in the conclusion, including repeats.
 - **D** is the maximum depth and **N** counts nonlinear operations after discounts.

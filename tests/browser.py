@@ -82,5 +82,12 @@ with sync_playwright() as p:
     page.select_option("#symmetry","B,C,E,F")
     page.click("#generate")
     page.wait_for_selector("#diagram .handle")
+    page.click("#new")
+    page.fill("#source","A=point()\nB=point()\nC=point()\nD=point(circumcircle(A,B,C))")
+    page.wait_for_selector("#generate:enabled")
+    page.select_option("#symmetry","A,D")
+    page.click("#generate")
+    page.wait_for_selector('#diagram .handle[data-id="4"]')
+    assert "point(" in page.locator("#definitions").inner_text()
     assert not errors, errors
     browser.close()

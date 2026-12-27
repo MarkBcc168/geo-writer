@@ -15,7 +15,7 @@ static int run(int argc,char** argv) {
         cout<<"geo-writer [input.geo] (default stdin)\n"
               "Put settings before the construction, one per line. Example\n\n"
               "points = 20\nseed = 42\ntriangle(A,B,C)\n\n"
-              "See README.md for settings or use --tools to list constructions.\n";
+              "Use --symmetries < input.geo to list swaps, or --tools for constructions.\n";
         return 0;
     }
     if (path=="--tools") {

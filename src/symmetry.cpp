@@ -126,23 +126,29 @@ string Scene::symmetries() const {
         support[i]=bit[i];
         for (int j:obj[i].args) support[i]|=support[j];
     }
+    // Assign variables determining a fixed slider's support early, so
+    // its incidence can cut off the search before unrelated choices.
+    Ids priority(vars.size());
+    for (size_t k=0;k<vars.size();k++)
+        for (int i:vars) if (!obj[i].args.empty() && (support[obj[i].args[0]] & bit[vars[k]]))
+            priority[k]++;
     Replay replay(*this,image);
     int visited=0,found=0;
     bool truncated=false;
     ostringstream out;
-    auto search=[&](auto&& self,int remaining,int displaced,int covered)->void {
-        if (!remaining && (displaced & ~covered)) return;
-        if (++visited>50000 || found>=256) { truncated=true; return; }
-        int first=-1,left=0;
-        for (int i:vars) if (image[i]<0) {
-            if (first<0) first=i;
-            left++;
-        }
-        if (left<remaining || !replay.check(vars,0)) return;
+    // Select which independent variables need constructed partners first.
+    // This fixes all other coordinates before branching over the large
+    // target list, so inverse checks can often reject a partner immediately.
+    auto budget=[&]() {
+        if (++visited>50000 || found>=256) truncated=true;
+        return !truncated;
+    };
+    auto partners=[&](auto&& self,int displaced,int left,int covered)->void {
+        if (!budget()) return;
         if (!left) {
             for (int s=1;s<samples;s++) if (!replay.check(vars,s)) return;
             bool any=false;
-            for (int i:vars) if (image[i]>i || (!independent(image[i]) && image[i]<i)) {
+            for (int i:vars) if (image[i]>i || !independent(image[i])) {
                 if (any) out<<',';
                 out<<obj[i].name<<','<<obj[image[i]].name;
                 any=true;
@@ -150,19 +156,54 @@ string Scene::symmetries() const {
             if (any) { out<<'\n'; found++; }
             return;
         }
-        auto assign=[&](int j,int count) {
-            image[first]=j; image[j]=first;
-            if (count==remaining) self(self,count,displaced,covered);
-            else self(self,count,displaced|bit[first],covered|support[j]);
+        // Prefer sliders on curves that can already be evaluated.
+        int first=-1,best=-1;
+        for (size_t k=0;k<vars.size();k++) {
+            int i=vars[k];
+            if (!(left & bit[i])) continue;
+            if (priority[k]>best) { first=i; best=priority[k]; }
+            if (!obj[i].args.empty() && !(support[obj[i].args.front()] & left)) {
+                first=i;
+                break;
+            }
+        }
+        int rest=left^bit[first];
+        for (int j:targets) {
+            if (truncated) break;
+            if (image[j]>=0 || !(support[j]&displaced)) continue;
+            int available=covered|support[j];
+            if (!rest && (displaced & ~available)) continue;
+            if (!budget()) break;
+            image[first]=j;
+            image[j]=first;
+            if (replay.check(vars,0)) self(self,displaced,rest,available);
+            image[first]=image[j]=-1;
+        }
+    };
+    auto search=[&](auto&& self,int remaining,int displaced)->void {
+        if (!budget()) return;
+        int first=-1,left=0;
+        for (int i:vars) if (image[i]<0 && !(displaced&bit[i])) {
+            if (first<0) first=i;
+            left++;
+        }
+        if (left<remaining || !replay.check(vars,0)) return;
+        if (!left) {
+            partners(partners,displaced,displaced,0);
+            return;
+        }
+        auto assign=[&](int j) {
+            image[first]=j;
+            image[j]=first;
+            self(self,remaining,displaced);
             image[first]=image[j]=-1;
         };
-        if (left>remaining) assign(first,remaining);
+        if (left>remaining) assign(first);
         if (left>=remaining+2)
-            for (int j:vars) if (!truncated && j>first && image[j]<0) assign(j,remaining);
-        if (remaining)
-            for (int j:targets) if (!truncated && image[j]<0) assign(j,remaining-1);
+            for (int j:vars) if (!truncated && j>first && image[j]<0) assign(j);
+        if (remaining) self(self,remaining-1,displaced|bit[first]);
     };
-    for (int k=0;k<=int(min(vars.size(),targets.size())) && !truncated;k++) search(search,k,0,0);
+    for (int k=0;k<=int(min(vars.size(),targets.size())) && !truncated;k++) search(search,k,0);
     if (truncated) out<<"# truncated: discovery limit reached\n";
     return out.str();
 }
