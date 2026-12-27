@@ -133,10 +133,14 @@ void Scene::parseOnce(istream& input,int& number) {
                 while (pos<t.size() && t[pos]==",") { pos++; ids.push_back(expr()); }
                 expect(")");
                 static const map<string,int> arity={{"collinear",3},{"cyclic",4},{"parallel",4},
-                    {"perpendicular",4},{"equal",4},{"angle",6},{"midpoint",3}};
+                    {"perpendicular",4},{"equal",4},{"angle",6},{"midpoint",3},
+                    {"tangent_line",2},{"tangent_circle",2}};
                 if (!arity.contains(kind) || int(ids.size())!=arity.at(kind))
                     throw runtime_error("invalid goal "+kind);
-                for (int i:ids) if (obj[i].type!='P') throw runtime_error("goals require points");
+                if (kind=="tangent_line" || kind=="tangent_circle") {
+                    if (obj[ids[0]].type!=(kind=="tangent_line"?'L':'C') || obj[ids[1]].type!='C')
+                        throw runtime_error("wrong object types for "+kind);
+                } else for (int i:ids) if (obj[i].type!='P') throw runtime_error("goals require points");
                 auto distinct=[&](int offset,int length) {
                     auto begin=ids.begin()+offset;
                     return int(set<int>(begin,begin+length).size())==length;

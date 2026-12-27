@@ -30,6 +30,11 @@ void Prover::fact(string k,Ids v,int why) {
     if (g.opt.proof) why=step(g.format(k,v),{why});
     int a=v[0],b=v[1],c=v.size()>2?v[2]:-1,d=v.size()>3?v[3]:-1;
     if (k=="member") circles[b].members[a]=why;
+    if (k=="center") {
+        auto& circle=circles[b];
+        circle.center=a;
+        circle.centerReason=why;
+    }
     if (k=="tangent") circles[b].tangents.push_back({a,c,why});
     if (k=="diameter") circles[a].diameters.push_back({b,c,why});
     match.put(k,v,why);
@@ -188,6 +193,14 @@ void Prover::seed(int i) {
         string center=circum?"circumcenter":"incenter";
         auto vertices=o.args;
         ranges::sort(vertices);
+        // A measured distance to an arbitrary line is not a proof
+        // that it is an incircle side. Use defining vertices only.
+        auto side=[&](int j) {
+            auto& l=g.obj[j];
+            return l.op=="line" && ranges::all_of(l.args,[&](int v){
+                return ranges::find(vertices,v)!=vertices.end();
+            });
+        };
         for (int j=0;j<size;j++) if (active[j] && g.obj[j].op==center) {
             auto args=g.obj[j].args;
             ranges::sort(args);
@@ -195,14 +208,11 @@ void Prover::seed(int i) {
                 put("center",{j,i});
                 if (circum) continue;
                 for (int h=0;h<size;h++) if (active[h] && g.obj[h].op=="foot" &&
-                    g.obj[h].args[0]==j && g.on(h,i)) on(h,i);
+                    g.obj[h].args[0]==j && side(g.obj[h].args[1])) on(h,i);
             }
         }
         if (circum) return;
-        for (auto [x,y]:{pair{a,b},pair{b,c},pair{c,a}}) {
-            for (int j=0;j<size;j++) if (active[j] && g.obj[j].type=='L' &&
-                g.on(x,j) && g.on(y,j)) put("contact",{j,i});
-        }
+        for (int j=0;j<size;j++) if (active[j] && side(j)) put("contact",{j,i});
     } else if (k=="diameter") { on(a,i); on(b,i); put("diameter",{i,a,b}); }
     else if (k=="circle") { put("center",{a,i}); on(b,i); }
     else if (k=="tangent") { on(b,a); on(b,i); put("tangent",{i,a,b}); }

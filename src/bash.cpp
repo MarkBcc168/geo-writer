@@ -76,7 +76,7 @@ long long BashIndex::score(const Group& group,const Ids& dependencies) const {
         // Dependencies count once, but every occurrence in the goal matters.
         long long goal=0;
         for (const auto& term:group.terms) for (int i:term) goal+=frame[i].depth;
-        int verification=group.kind==Angle?2:group.kind==Length?1:0;
+        int verification=tangency(group.kind)?3:group.kind==Angle?2:group.kind==Length?1:0;
         best=min(best,max(0,parameters-6)+2*goal+2*depth+nonlinear+centers+3*bisector+verification);
     }
     return best;

@@ -22,6 +22,7 @@ class Prover {
     struct CircleFacts {
         map<int,int> members;
         vector<array<int,3>> tangents,diameters;
+        int center=-1,centerReason=0;
     };
     map<int,CircleFacts> circles;
     vector<pair<int,int>> centerCandidates;
@@ -33,6 +34,7 @@ class Prover {
     map<int,int> parent,link;
     map<int,Ids> incidence;
     map<pair<int,int>,int> onReason;
+    int proveTangency(const Goal&);
     bool changed=true;
 
     int line(int a,int b) const { return (min(a,b)+1)*size+max(a,b); }

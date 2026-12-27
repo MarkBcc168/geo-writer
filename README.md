@@ -126,6 +126,26 @@ Each disjoint pair must include at least one independent point. Its partner may 
 
 Discovery tries pairings with fewer constructed partners first. It skips automatic search above nine independent points and reports truncation after 50,000 search nodes or 256 results. Manual swaps in the file or the **Custom** menu bypass the search limits and still undergo validation. With symmetry enabled, both partners use the shallower sampling depth. A private partner blocks random sampling of the whole pair until independently rediscovered. Cleanup preserves the input definitions of configurations containing explicit `point` declarations.
 
+## Tangency
+
+```text
+points = 0
+show_easy = true
+triangle(A,B,C)
+l = line(B,C)
+w = incircle(A,B,C)
+v = circle(A,B)
+u = diameter(A,B)
+prove tangent_line(l,w)
+prove tangent_circle(v,u)
+```
+
+Use generation mode to discover contacts or add `mode = proof` at the top to check the two typed goals. The constructor `tangent(w,P)` still produces a line. The tags `[internal]`, `[external]` and `[variable contact]` describe the sampled drawings. A proof of `tangent_circle` establishes tangency alone. The contact type can change when points move. The browser links results with a common tangent and can mark the contact while dragging. The marker is computed for the drawing and adds no premise to the proof.
+
+Mixed search includes pairs of scene curves, lines through pairs of points against scene circles, triples of points against scene curves, and fully implicit pairs at known contact points. Deep search also tests pairs of implicit curves with an unknown contact. Above 32 points it returns an error. Search uses the same validity limits as explicit construction. Singular and poorly conditioned diagrams can cause misses. Five numerical checks provide evidence only. The prover can use a constructed tangent, a defining incircle side or matching directions at a proved common point via radii and alternate segments.
+
+The detector hashes doubled directions one pivot at a time. Inversion about the pivot turns a circumcircle into a line with the same direction as its tangent at that pivot. Mixed search uses quadratic scratch space and targets cubic work plus a quadratic pass per scene curve, explicit curve pairs and candidate processing. Large buckets, direct fallback, geometric interning, proof search and reporting add costs. Deep mode can be much more expensive. Run `make test-tangency BENCH=1` for the independent scan comparison and `node tests/tangency-benchmark.mjs` after `make web` for full reports.
+
 ## File settings
 
 Use one `key = value` per line. Blank lines and comments are allowed. For example, replace `mode = proof` above with the following settings to generate two symmetric trials.
@@ -150,7 +170,8 @@ Run settings are read from the file or standard input. The informational command
 | `depth_penalty = 3` | Relative weight of a depth-d operand is $c^{-d}$ for positive finite $c$. Use 1 for uniform draws. |
 | `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
-| `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
+| `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal`, `angle`, `tangent_line` and `tangent_circle` |
+| `tangencies = mixed` | `explicit` uses only scene objects, `mixed` adds implicit objects, `deep` also searches for hidden contacts of two implicit objects |
 | `disable = incircle, excenter` | Exclude tools from random generation |
 | `symmetry = B, C` | Complete the construction under this exchange. Select any valid involution, including exchanges within the collinear triple of a side configuration. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |

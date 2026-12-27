@@ -69,7 +69,7 @@ echo 'midpoint.collinear mid MAB -> col MAB' >"$tmp/minimal/min.rules"
 points=0
 show_equivalents=true
 rules=$tmp/minimal
-disable_coincidences=angle,cyclic,parallel,perpendicular,collinear
+disable_coincidences=angle,cyclic,parallel,perpendicular,collinear,tangent_line,tangent_circle
 triangle(A,B,C)
 D=trapezoid(A,B,C)
 E=trapezoid(A,C,B)
@@ -104,6 +104,7 @@ grep -Fq 'equivalent: cyclic(B, C, D, X)' "$tmp/incidence"
 
 # A projection on AB, an original orthocenter and affine operations.
 cat >"$tmp/bash" <<'GEO'
+disable_coincidences=tangent_line,tangent_circle
 show_easy=true
 points=0
 triangle(A,B,C)

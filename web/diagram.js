@@ -78,6 +78,24 @@ export function diagram($,query) {
       if (o.op==='midpoint') stroke(point(o.args[0]),point(o.args[1]),'guide')
     }
     for (const {op,args} of claim.terms) {
+      if (op==='tangent_line' || op==='tangent_circle') {
+        const [a,b]=args.map(i=>values.get(i)), v=sub(b.p,a.p)
+        ring(b.p,b.r,'edge')
+        let contact
+        if (op==='tangent_line') {
+          contact=add(a.p,mul(a.d,v[0]*a.d[0]+v[1]*a.d[1]))
+          const ray=mul(a.d,width/scale)
+          stroke(sub(contact,ray),add(contact,ray))
+        } else {
+          ring(a.p,a.r,'edge')
+          const d=distance(v)
+          if (d<=1e-8*Math.max(a.r,b.r)) continue
+          contact=add(a.p,mul(v,(d*d+(a.r-b.r)*(a.r+b.r))/(2*d*d)))
+        }
+        if ($('contacts').checked && Math.abs(distance(sub(contact,b.p))-b.r)<1e-6*b.r)
+          ring(contact,5/scale,'contact')
+        continue
+      }
       const pts=args.map(point)
       if (op==='cyclic') {
         const circle=circleThrough(...pts)
@@ -129,8 +147,14 @@ export function diagram($,query) {
   }
   function fit() {
     const pts=claim.deps.filter(i=>graph.objects[i].type==='P').map(point)
-    const low=[0,1].map(k=>Math.min(...pts.map(p=>p[k])))
-    const high=[0,1].map(k=>Math.max(...pts.map(p=>p[k])))
+    const bounds=pts.slice()
+    for (const {op,args} of claim.terms) if (op.startsWith('tangent_'))
+      for (const i of args) if (graph.objects[i].type==='C') {
+        const {p,r}=values.get(i)
+        bounds.push(add(p,[r,r]),sub(p,[r,r]))
+      }
+    const low=[0,1].map(k=>Math.min(...bounds.map(p=>p[k])))
+    const high=[0,1].map(k=>Math.max(...bounds.map(p=>p[k])))
     center=mul(add(low,high),.5)
     scale=Math.min((width-96)/(high[0]-low[0]||1),(height-88)/(high[1]-low[1]||1))
     let gap=Infinity

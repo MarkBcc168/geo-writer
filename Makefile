@@ -17,6 +17,13 @@ test: geo-writer
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/sampling.cpp src/scene.o src/symmetry.o src/geometry.o src/rewrite.o src/simplify.o -o "$$bin"; \
 	"$$bin"
 	sh tests/run.sh
+	$(MAKE) test-tangency
+
+.PHONY: test-tangency
+test-tangency: src/scene.o src/symmetry.o src/geometry.o src/tangency.o
+	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/tangency.cpp $^ $(LDFLAGS) -o "$$bin"; \
+	"$$bin" $(BENCH)
 stress: geo-writer
 	python3 tests/stress.py
 benchmark: geo-writer

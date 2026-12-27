@@ -4,7 +4,7 @@ import {diagram} from './diagram.js'
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
-const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers',...fields]
+const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','contacts','tangencies',...fields]
 const key = 'geo-writer-settings-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
@@ -213,7 +213,7 @@ $('config').onsubmit=async e=>{
     seed:$('seed').value || String(crypto.getRandomValues(new Uint32Array(1))[0]),
     depth_penalty:$('depth').value,scope:$('scope').value,bound:$('bound').value,
     show_easy:$('easy').checked, minimum_bash_score:$('minimum').value,
-    disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
+    tangencies:$('tangencies').value,disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
   }
   if ($('symmetry').value==='custom' && !options.symmetry) return error('Enter a symmetry pair.')
   const header=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'
@@ -326,6 +326,12 @@ function select(group) {
   $('list').scrollTop=b.offsetTop-$('list').clientHeight/3
   $('tags').replaceChildren(...[group.points+' points','Bash score: '+group.bash,...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
   if (group.unused.length) $('tags').append(el('small','Unused: '+group.unused.join(', ')))
+  const related=group.common?.filter(j=>j!==group.index && visible.includes(graph.groups[j]))
+  for (const j of related || []) {
+    const b=el('button','Also touches '+graph.objects[graph.groups[j].terms[0].args[1]].name)
+    b.onclick=()=>select(graph.groups[j])
+    $('tags').append(b)
+  }
   $('alternatives').open=false
   $('alternatives').hidden=!group.alts.length
   $('altCount').textContent='Equivalent statements ('+group.alts.length+')'
@@ -382,5 +388,5 @@ function render() {
     $('equivs').append(b)
   }
 }
-$('helpers').onchange=()=>{persist();board.redraw()}
+$('contacts').onchange=$('helpers').onchange=()=>{persist();board.redraw()}
 boot()

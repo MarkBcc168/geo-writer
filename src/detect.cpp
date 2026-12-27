@@ -9,11 +9,18 @@ Ids Group::points() const {
 }
 
 // Squared unit directions represent unoriented lines modulo pi.
-static Point dir(Point d) { return d*d/norm(d); }
+static Point dir(Point d) { return squaredDirection(d); }
 static Point phase(Point a,Point b,Point c) { return dir(c-b)*conj(dir(a-b)); }
 
 bool trueGoal(const Scene& g,const Goal& goal) {
     auto& [kind,a]=goal;
+    if (kind=="tangent_line" || kind=="tangent_circle") {
+        bool line=kind=="tangent_line";
+        if (a.size()!=2 || g.obj[a[0]].type!=(line?'L':'C') || g.obj[a[1]].type!='C') return false;
+        for (int s=0;s<samples;s++)
+            if (!touches(g.obj[a[0]].value[s],g.obj[a[1]].value[s],line)) return false;
+        return true;
+    }
     for (int s=0;s<samples;s++) {
         auto p=[&](int i){return g.p(a[i],s);};
         auto d=[&](int i,int j){return dir(p(i)-p(j));};

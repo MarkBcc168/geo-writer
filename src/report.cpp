@@ -15,6 +15,7 @@ Blocks signature(const Group& group) {
     auto terms=group.terms;
     for (auto& t:terms) if ((t.size()==2 || group.right) && t.front()>t.back())
         swap(t.front(),t.back());
+    if (group.kind==TangentLine) return terms;
     if (group.kind==Direction) {
         Blocks other(terms.begin()+group.split,terms.end());
         terms.resize(group.split);
@@ -97,7 +98,8 @@ vector<Group> selectGroups(const vector<Group>& groups,const set<string>& disabl
     for (const auto& group:groups) {
         if (group.kind!=Direction) {
             const char* name=group.kind==Collinear?"collinear":group.kind==Cyclic?"cyclic":
-                             group.kind==Length?"equal":"angle";
+                             group.kind==Length?"equal":group.kind==TangentLine?"tangent_line":
+                             group.kind==TangentCircle?"tangent_circle":"angle";
             if (!disabled.contains(name)) result.push_back(group);
         } else if (parallel && perpendicular) result.push_back(group);
         else {
@@ -135,6 +137,16 @@ Ids unused(const Scene& g,const Ids& points,const Ids& deps) {
 }
 
 string special(const Scene& g,const Group& group) {
+    if (group.kind==TangentCircle) {
+        int a=group.terms[0][0],b=group.terms[1][0];
+        bool internal=false,external=false;
+        for (int s=0;s<samples;s++) {
+            auto x=g.obj[a].value[s],y=g.obj[b].value[s];
+            if (abs(x.p-y.p)>max(x.r,y.r)) external=true;
+            else internal=true;
+        }
+        return internal && external?" [variable contact]":internal?" [internal]":" [external]";
+    }
     if (group.right) return " [90 degrees]";
     if (group.kind==Angle) {
         auto p=group.points();
@@ -163,6 +175,9 @@ string special(const Scene& g,const Group& group) {
 }
 
 string describe(const Scene& g,const Group& group,const Ids& subset) {
+    if (tangency(group.kind))
+        return g.format(group.kind==TangentLine?"tangent_line":"tangent_circle",
+                        {group.terms[0][0],group.terms[1][0]});
     if (group.kind==Collinear || group.kind==Cyclic) {
         Ids ids;
         for (int i:subset) ids.push_back(group.terms[i][0]);
@@ -186,6 +201,11 @@ string describe(const Scene& g,const Group& group,const Ids& subset) {
 // A maximal proved subline or subcircle is determined by a pair or
 // triple of anchors. Include every other point proved incident with it.
 Blocks proved(const Group& group,Prover& prover) {
+    if (tangency(group.kind)) {
+        if (prover.prove({group.kind==TangentLine?"tangent_line":"tangent_circle",
+                          {group.terms[0][0],group.terms[1][0]}})) return {{0,1}};
+        return {{0},{1}};
+    }
     if (group.kind!=Collinear && group.kind!=Cyclic) return prover.partitions(group);
     int n=group.terms.size(),m=group.kind==Cyclic?3:2;
     Blocks result;
@@ -377,12 +397,16 @@ Ids Report::registerObjects(const Scene& g) {
     return ids;
 }
 
-void Report::collect(const Scene& g,const Rules& rules) {
-    if (!g.opt.proof && g.opt.disabledCoincidences.size()==6) {
+void Report::collect(Scene& g,const Rules& rules) {
+    if (!g.opt.proof && g.opt.disabledCoincidences.size()==8) {
         if (!catalog.roots) registerObjects(g);
         return;
     }
     auto groups=detect(g,g.ofType('P'));
+    if (!g.opt.proof) {
+        auto tangent=findTangencies(g,groups);
+        groups.insert(groups.end(),tangent.begin(),tangent.end());
+    }
     vector<Group> localGroups;
     unique_ptr<Prover> prover;
     auto selectScope=[&](const Ids& scope) {
@@ -487,7 +511,7 @@ void Report::collect(const Scene& g,const Rules& rules) {
                         text+="\n  equivalent: "+render(f);
                 }
             }
-            buckets[{!best->symmetric,best->missing.size(),!marker.empty(),g.opt.sortBash?-score:0}].push_back(move(text));
+            buckets[{!best->symmetric,best->missing.size(),!marker.empty() && !tangency(primary.kind),g.opt.sortBash?-score:0}].push_back(move(text));
         }
     }
 }

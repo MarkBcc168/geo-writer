@@ -118,9 +118,71 @@ int Prover::cyclic(const Ids& v) {
     }
     return 0;
 }
+// Compare tangent directions only at a proved common point. A numerical
+// contact is never inserted into the proof database.
+int Prover::proveTangency(const Goal& goal) {
+    int a=goal.ids[0],b=goal.ids[1];
+    bool straight=goal.kind=="tangent_line";
+    if (straight) {
+        auto& l=g.obj[a];
+        auto& w=g.obj[b];
+        if (l.op=="line" && w.op=="incircle" &&
+            ranges::all_of(l.args,[&](int i){return ranges::find(w.args,i)!=w.args.end();}))
+            return step("incircle touches its side",{step(g.definition(a)),step(g.definition(b))});
+    }
+    if (!circles.contains(b)) return 0;
+    const auto& target=circles.at(b);
+    if (straight) for (const auto& t:target.tangents) if (t[0]==a) return t[2];
+    for (const auto& member:target.members) {
+        int p=member.first;
+        Ids proof;
+        auto tangent=[&](int i,bool isLine,Row& r) {
+            if (isLine) {
+                auto it=onReason.find({p,i});
+                if (it==onReason.end()) return false;
+                proof.push_back(it->second);
+                r[i]=1;
+                return true;
+            }
+            if (!circles.contains(i)) return false;
+            const auto& circle=circles.at(i);
+            if (!circle.members.contains(p)) return false;
+            proof.push_back(circle.members.at(p));
+            auto& w=g.obj[i];
+            int center=circle.center;
+            if (center>=0) {
+                proof.push_back(circle.centerReason);
+            } else if (w.op=="diameter" && (p==w.args[0] || p==w.args[1]))
+                center=w.args[p==w.args[0]?1:0];
+            if (center>=0 && center!=p) {
+                r[line(p,center)]=1;
+                r[-1]=1;
+                return true;
+            }
+            if (w.op!="circumcircle") return false;
+            Ids other=w.args;
+            erase(other,p);
+            int x=other[0],y=other[1];
+            if (!circle.members.contains(x) || !circle.members.contains(y)) return false;
+            proof.push_back(circle.members.at(x));
+            proof.push_back(circle.members.at(y));
+            add(r,line(p,x),1); add(r,line(p,y),1); add(r,line(x,y),-1);
+            return true;
+        };
+        Row l,r;
+        if (!tangent(a,straight,l) || !tangent(b,false,r)) continue;
+        if (int id=check(angles,difference(l,r),"equal tangent directions by radii or alternate segments")) {
+            proof.push_back(id);
+            return step(g.format(goal.kind,goal.ids)+" at "+g.obj[p].name,proof);
+        }
+    }
+    return 0;
+}
+
 int Prover::prove(const Goal& goal) {
     auto& [kind,v]=goal;
     if (!trueGoal(g,goal)) return 0;
+    if (kind=="tangent_line" || kind=="tangent_circle") return proveTangency(goal);
     if (kind=="equal") return equal(line(v[0],v[1]),line(v[2],v[3]));
     if (kind=="cyclic") return cyclic(v);
     return check(kind=="midpoint"?affine:angles,relation(kind,v),g.format(kind,v));

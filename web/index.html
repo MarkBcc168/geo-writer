@@ -132,6 +132,11 @@ M = midpoint(B, C)</textarea>
                 </div>
                 <small id="kindCount"></small></summary>
                 <div id="kinds"></div>
+                <label>Tangency search <select id="tangencies">
+                  <option value="mixed">Mixed (including known contacts)</option>
+                  <option value="explicit">Declared objects only</option>
+                  <option value="deep">Deep (up to 32 points)</option>
+                </select></label>
               </details>
               <details>
                 <summary><div class="icon-wrapper"> 
@@ -238,7 +243,7 @@ M = midpoint(B, C)</textarea>
             <div class="drawing"><svg id="diagram" viewBox="0 0 760 440" aria-label="Interactive construction"></svg>
               <div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div>
             </div>
-            <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label></p>
+            <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label><label class="check"><input id="contacts" type="checkbox" checked> Contact points</label></p>
             <h3>Construction</h3>
             <div id="definitions"></div>
             <div id="goal"></div>
