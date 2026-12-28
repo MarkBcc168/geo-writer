@@ -24,3 +24,4 @@ midline.bisectors parallel BUCV bisect CBUP bisect BCVP mid ABV -> parallel APBU
 midline.feet bisector LABC bisector MACB foot FAL foot GAM -> parallel FGBC
 # The perpendicular foot may have been constructed as an intersection.
 projection.pedal right PFA col FAB -> pedal FPAB
+parallelogram.midpoint parallel ABCD parallel ADBC mid MAC -> mid MBD

@@ -48,26 +48,57 @@ void Prover::compareBisectors() {
     // The difference of two bisectors through a common vertex is
     // itself a half-angle when a common arm cancels.
     map<int,vector<Half>> atVertex;
+    // Condense repeated names only after proving the directions equal.
+    // In a dense diagram one geometric bisector can have many labels
+    // on each of its three rays. Keep the substitution witnesses.
+    map<int,pair<int,int>> aliases;
+    map<Row,int> directions;
+    auto canonical=[&](int l) {
+        auto [it,fresh]=aliases.try_emplace(l,l,0);
+        if (fresh) {
+            Row key=angles.normalForm({{l,1}});
+            if (key.contains(-1)) {
+                if (key[-1]%2) key[-1]=1;
+                else key.erase(-1);
+            }
+            int rep=directions.try_emplace(move(key),l).first->second;
+            if (rep!=l) {
+                int why=check(angles,{{l,1},{rep,-1}},"same direction for bisector");
+                if (why) it->second={rep,why};
+            }
+        }
+        return it->second;
+    };
     map<int,set<int>> rays;
-    for (auto& [v,_]:bisectors) {
-        rays[v[1]].insert(v[0]);
-        rays[v[1]].insert(v[2]);
+    map<array<int,4>,int> unique;
+    for (auto& [v,id]:bisectors) {
+        auto [a,i]=canonical(line(v[0],v[1]));
+        auto [b,j]=canonical(line(v[2],v[1]));
+        auto [h,k]=canonical(g.obj[v[3]].type=='L'?v[3]:line(v[1],v[3]));
+        if (a>b) swap(a,b);
+        auto [it,fresh]=unique.try_emplace(array{v[1],a,b,h},id);
+        if (!fresh) continue;
+        if (g.opt.proof && (i || j || k)) {
+            Ids parents{id};
+            for (int why:{i,j,k}) if (why) parents.push_back(why);
+            it->second=step("substitute proved directions",parents);
+        }
+        rays[v[1]].insert(a);
+        rays[v[1]].insert(b);
     }
-    for (auto& [v,reason]:bisectors) {
-        int a=line(v[0],v[1]),b=line(v[2],v[1]);
-        int h=g.obj[v[3]].type=='L'?v[3]:line(v[1],v[3]);
+    for (auto& [key,reason]:unique) {
+        auto [vertex,a,b,h]=key;
         Row full{{a,1},{b,1}},half{{h,1}};
         compare(full,half,reason);
-        for (auto& prev:atVertex[v[1]]) {
+        for (auto& prev:atVertex[vertex]) {
             auto r=difference(full,prev.full),t=difference(half,prev.half);
             if (t.empty() || r.size()>2) continue;
             int why=step("difference of bisectors",{reason,prev.reason});
             compare(r,t,why);
             compare(difference(prev.full,full),difference(prev.half,half),why);
         }
-        atVertex[v[1]].push_back({full,half,reason});
-        for (int p:rays[v[1]]) {
-            int l=line(p,v[1]);
+        atVertex[vertex].push_back({full,half,reason});
+        for (int l:rays[vertex]) {
             if (l==h) continue;
             // Only compare to recognized half-angles or their reverses.
             Row r=full,t=half;

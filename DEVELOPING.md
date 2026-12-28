@@ -33,7 +33,8 @@ Instantiate a replacement with `Scene::add` to reuse its domain checks and five-
 - `src/detect.cpp` hashes segments, directions, triples of points defining circles and directed angles. The expected enumeration cost and worst-case storage for ordinary configurations are cubic in the point count. First-sample hash collisions trigger comparisons on up to five samples. Dense degeneracies and hash collisions can cost more. Proof search and reporting have separate costs.
 - `src/linear.hpp` implements sparse elimination over the prime field of order 1,000,000,007. Angle queries require small signed coefficients on the original equations and an even residual multiple of 90 degrees. Euclidean elimination keeps direction pivots integral so a stronger relation can replace a doubled one. This rejects ordinary illicit halving but can miss valid proofs. Affine equations have no coefficient limit.
 - `src/projection.cpp` transfers affine equations to two coordinate systems along proved directions and their normals. Equal projections can yield additional directions or incidence, and the two components together can prove vector relations, equal lengths and scaled reflections.
-- `src/bisectors.cpp` compares known bisectors. It checks the parent equations first and uses five samples to distinguish the two possible branches. `src/congruence.cpp` checks corresponding angles and equal sides for ASA and SAS.
+- `src/bisectors.cpp` compares known bisectors. It merges ray names only after verifying a direction certificate and uses five samples to distinguish the two possible branches.
+- `src/congruence.cpp` checks ASA, SAS and the extended sine rule. For a candidate AB = CD, try a common vertex X and a shared chord AX. If A lies on (CDX), equal absolute sines of ABX and ACX establish equal circumradii of (ABX) and (CDX). Equal absolute sines of AXB and CXD then give equal chords. The angle solver checks both signs, and the cyclicity test requires a proof unless A is an endpoint of CD. No center needs to be constructed.
 - `src/prover.cpp`, `src/scan.cpp` and `src/facts.cpp` alternate deductions to a fixed point without adding auxiliary points. Read [the rule guide](#writing-inference-rules) to extend the inference corpus.
 - `src/equivalence.cpp` hashes reduced direction equations across angle, direction, collinear and cyclic statements. It accounts for sign and right-angle parity and checks the original equations against the coefficient bound before merging. For lengths it compares affine displacements up to endpoint reversal and one common scale. Matching is conservative. Different proof scopes, different bases for large systems, or equivalences requiring extra inference rules can leave separate statements.
 - `src/report.cpp` groups proof results and computes the author-facing labels. Add new markers in `special`.
@@ -77,13 +78,15 @@ The rule files are the executable inventory. Check both implications and convers
 
 A point reflection supplies a midpoint. The affine basis and projection engine also handle projections of midpoints. Equal-length classes are transitive. Circle and angle queries use directed lines modulo 180 degrees. For branch-dependent rules such as equal legs with parallel bases, retain both the parallelogram and cyclic possibilities until a sample distinguishes them.
 
-The detector retains a single segment per line for display. In `src/scan.cpp` the prover indexes the other endpoint pairs from collinear groups. Each candidate parallel or perpendicular relation needs its own angle certificate before it reaches a rule. This lets the orthocenter and parallelogram converses use the correct vertices. The matcher looks up fully bound premises by exact argument tuple and otherwise scans a small index by argument position. Crossing rules still require explicit intersections to limit the cost on dense lines.
+The detector retains a single segment per line for display. In `src/scan.cpp` the prover indexes the other endpoint pairs from collinear groups. Each candidate parallel or perpendicular relation needs its own angle certificate before it reaches a rule. This lets the orthocenter and parallelogram converses use the correct vertices. The matcher plans a premise order for each trigger, prioritizing fully bound premises and then shared variables. It looks up fully bound tuples directly and otherwise scans a small index by argument position. Conclusions are tokenized once when loading the rules. Crossing rules still require explicit intersections to limit the cost on dense lines.
 
 In `src/centers.cpp`, numerical proximity shortlists existing points for a circle. Two independent lines must contain the proposed center. A tangent normal needs a tangent fact and a proved perpendicular direction. A chord bisector needs two membership facts and a proof of equal distances. A diameter needs its diameter fact and proved collinearity. Directions must be nonparallel in all five samples, so two descriptions of one axis cannot suffice. The resulting `center` fact activates ordinary radius and tangent rules. A proved midpoint of a diameter also suffices directly.
 
 In `src/tangent_proofs.cpp`, each round joins lines and circles at proved incidences within the active scope. Numerical tangency only filters candidates. Every successful direction comparison carries its incidence and angle witnesses. For two circles, link all representations to a common tangent, revisiting the contact when new members or centers appear. The rule matcher receives marked contacts even when the user only asks for a downstream theorem.
 
 In `src/tangency.cpp`, mixed discovery samples triples from a copy of the scene RNG. The full trial search rejects aliases, invalid circles and repeated triples. It stops after eight times the requested number of draws if the sample is still incomplete. If the entire triple set fits, it visits every triple. Only verified contacts materialize helper objects. The single-point incremental lookup keeps its original deterministic candidate set.
+
+The rule `spiral.midpoint_axes` works without adding either midpoint. Suppose AB and CD meet at P, and X is the other intersection of (PAC) and (PBD). Then X is the center of a direct similarity carrying AB to CD. It carries their midpoints M and N to one another, so MXN and MPN agree modulo 180 degrees. If O lies on both perpendicular bisectors, P, M, O, N lie on the circle with diameter PO. Hence PX is perpendicular to OX. This is also the limiting conclusion if P coincides with one midpoint.
 
 ### Named configuration references
 
@@ -139,6 +142,12 @@ All terms are added and the sum is set to zero. A leading minus subtracts a term
 - `proj AB A B -C -D` projects A + B − C − D along the direction AB. The first argument can also be a line object.
 
 ### Alternative outcomes and validation
+
+Use `unequal ABCD` as the final premise before the arrow to require different lengths AB and CD in every sampled diagram. All four letters must already be bound to points. This is a numerical nondegeneracy check. For example, the perpendicular bisectors of two chords pass through the center. If they also share a point X whose distances to the chords’ endpoints differ between chords, X cannot be that center. The bisectors coincide and the chords are parallel.
+
+```text
+circle.chord_axes iso XAB iso XCD cyclic ABCD unequal XAXC -> parallel ABCD
+```
 
 When geometry gives a finite set of outcomes, prefix a conclusion with `?` to select the branch numerically over all five samples. Supported predicates are `?col`, `?cyclic`, `?eq`, `?parallel` and `?perp`. For example, a common pair of angle bisectors may be coincident or perpendicular.
 

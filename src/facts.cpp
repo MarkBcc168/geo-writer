@@ -1,4 +1,5 @@
 #include "prover.hpp"
+#include <string_view>
 
 namespace geo {
 // Canonicalize before recording, then expose only the valid permutations to
@@ -104,31 +105,34 @@ void Prover::fact(string k,Ids v,int why) {
 }
 
 void Prover::apply(const Rule& r,const Binding& b,const Ids& proof) {
-    istringstream stream(r.then);
-    string op,token;
-    stream>>op;
+    const auto& op=r.op;
     auto id=[&](char c){return b.at(c-'A');};
-    int why=g.opt.proof?step(r.name,proof):1;
+    // A guard can reject a degenerate case, never bind a new point.
+    if (!r.unequal.empty()) {
+        auto& v=r.unequal;
+        for (char x:v) if (g.obj[id(x)].type!='P') return;
+        for (int s=0;s<samples;s++) {
+            auto length=[&](int i){return abs(g.p(id(v[i]),s)-g.p(id(v[i+1]),s));};
+            if (close(length(0),length(2))) return;
+        }
+    }
+    int why=g.opt.proof?step(r.unequal.empty()?r.name:r.name+" (unequal lengths sampled)",proof):1;
     if (op=="ang" || op=="vec" || op=="proj") {
-        auto var=[&](string t){return t.size()==1?id(t[0]):line(id(t[0]),id(t[1]));};
-        int axis=-1;
-        if (op=="proj") { stream>>token; axis=var(token); }
+        auto var=[&](string_view t){return t.size()==1?id(t[0]):line(id(t[0]),id(t[1]));};
+        int axis=op=="proj"?var(r.terms.front()):-1;
         Row row;
-        while (stream>>token) {
+        for (size_t i=op=="proj";i<r.terms.size();i++) {
+            string_view token=r.terms[i];
             bool minus=token.starts_with('-');
-            if (minus) token.erase(0,1);
+            if (minus) token.remove_prefix(1);
             add(row,token=="90"?-1:var(token),minus?-1:1);
         }
         if (op=="proj") projection(axis,row,why);
         else equation(op=="ang"?angles:affine,row,why);
     } else {
-        stream>>token;
         Ids args;
-        for (char c:token) args.push_back(id(c));
-        if (op.starts_with('?')) {
-            op.erase(0,1);
-            if (!trueGoal(g,{op,args})) return;
-        }
+        for (char c:r.terms.front()) args.push_back(id(c));
+        if (r.sampled && !trueGoal(g,{op,args})) return;
         fact(op,args,why);
     }
 }

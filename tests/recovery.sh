@@ -153,3 +153,122 @@ prove equal(O,A,O,B)
 GEO
 grep -Fq 'collinear(A, D, O) PROVED' "$tmp/out"
 grep -Fq 'equal(O, A, O, B) NOT PROVED' "$tmp/out"
+
+# Regressions from generated diagrams. Replay as proofs, then ensure
+# proved groups are hidden even with angle and cyclic output disabled.
+check_gap() {
+    for scope in used all; do
+        { echo "scope=$scope"; cat "$tmp/gap"; } >"$tmp/input"
+        check_proofs "$tmp/input"
+        { echo "scope=$scope"; echo points=0
+          echo disable_coincidences=angle,cyclic
+          sed '/^mode=/d; /^prove /d' "$tmp/gap"
+        } | ./geo-writer >"$tmp/replay"
+        grep -qx '0 theorem groups' "$tmp/replay"
+    done
+}
+
+cat >"$tmp/gap" <<'GEO'
+mode=proof
+triangle(A,B,C)
+H=orthocenter(A,B,C)
+_4=line(A,C)
+E=point(_4)
+_6=line(E,H)
+_7=perpendicular_line(H,_6)
+_8=line(A,B)
+F=intersect(_7,_8)
+_148=circumcircle(F,H,B)
+_149=circumcircle(E,H,C)
+_302=circumcircle(B,C,A)
+_389=tangent(_149,C)
+_390=tangent(_148,B)
+_408=line_circle(_389,_302,C)
+_409=line_circle(_390,_302,B)
+prove equal(A,H,_408,_409)
+GEO
+check_gap
+grep -Fq "sine rule with shared chord" "$tmp/out"
+
+cat >"$tmp/gap" <<'GEO'
+mode=proof
+triangle(A,B,C)
+H=orthocenter(A,B,C)
+_4=line(A,C)
+E=point(_4)
+_6=line(E,H)
+_7=perpendicular_line(H,_6)
+_8=line(A,B)
+F=intersect(_7,_8)
+_10=circumcircle(A,B,E)
+_11=circumcircle(A,C,F)
+_721=perpendicular_bisector(B,F)
+_722=perpendicular_bisector(C,E)
+_723=intersect(_721,_722)
+_734=circle_circle(_10,_11,A)
+prove perpendicular(A,_734,_723,_734)
+GEO
+check_gap
+grep -Fq "spiral.midpoint_axes" "$tmp/out"
+
+cat >"$tmp/gap" <<'GEO'
+mode=proof
+triangle(A,B,C)
+H=orthocenter(A,B,C)
+_4=line(A,C)
+E=point(_4)
+_6=line(E,H)
+_7=perpendicular_line(H,_6)
+_8=line(A,B)
+F=intersect(_7,_8)
+_272=midpoint(E,F)
+_376=parallel_line(F,_4)
+_377=parallel_line(E,_8)
+_1517=intersect(_376,_377)
+prove equal(A,_272,_272,_1517)
+prove midpoint(_272,A,_1517)
+prove parallel(A,E,F,_1517)
+prove parallel(A,F,E,_1517)
+GEO
+check_gap
+grep -Fq "parallelogram.midpoint" "$tmp/out"
+
+cat >"$tmp/gap" <<'GEO'
+mode=proof
+triangle(A,B,C)
+P=point()
+_196=circumcircle(B,P,C)
+_229=circle(A,C)
+_230=circle(A,B)
+_254=circle_circle(_196,_229,C)
+_255=circle_circle(_196,_230,B)
+_266=circumcircle(A,B,_255)
+_267=circumcircle(A,C,_254)
+prove tangent_circle(_266,_267)
+prove angle(B,A,C,_254,A,_255)
+prove parallel(B,_255,C,_254)
+GEO
+check_gap
+grep -Fq "circle.chord_axes" "$tmp/out"
+
+# Neither the orthocenter nor the perpendicular sliders are needed
+# for the intersecting chords lemma.
+cat >"$tmp/input" <<'GEO'
+mode=proof
+triangle(P,A,C)
+B=point(line(A,P))
+D=point(line(P,C))
+X=circle_circle(circumcircle(C,P,A),circumcircle(D,B,P),P)
+O=intersect(perpendicular_bisector(D,C),perpendicular_bisector(A,B))
+prove perpendicular(X,P,X,O)
+GEO
+check_proofs "$tmp/input"
+
+# At the common center arbitrary chords need not be parallel.
+./geo-writer >"$tmp/out" <<'GEO'
+mode=proof
+cyclic_quadrilateral(A,B,C,D)
+O=circumcenter(A,B,C)
+prove parallel(A,B,C,D)
+GEO
+grep -q 'NUMERICAL MISMATCH' "$tmp/out"
