@@ -50,7 +50,7 @@ python3 -m http.server 8000 --directory web
 
 Open [localhost:8000](http://localhost:8000). The build generates `web/engine.mjs` and `web/engine.wasm` and embeds the two rule directories. Rebuild after changing the C++ code or the bundled rules. For deployment copy the HTML, CSS, JS, MJS and WASM files together. Serve WASM as `application/wasm` and JavaScript modules as `text/javascript`. Opening the HTML directly with a file URL will usually block the worker.
 
-1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The web limit is 200 additional points per trial. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
+1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The browser and CLI accept the same point and trial counts. Large searches can exhaust memory or take a long time. Use **Cancel** to stop a run. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
 2. Generate, then browse with the list or arrows. Open **Filters** to combine inclusive minimum and maximum bash scores and point counts, unused points, symmetry, proof status, special markers and coincidence types. The categories intersect. Within each checklist any checked item matches, and an empty checklist imposes no restriction. **None** matches statements without special markers, regardless of proof or symmetry. Clearing filters preserves the sort order. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
 3. Drag green vertices to move the construction. In a cyclic quadrilateral they stay on the unit circle. For a triangle with a point on BC, dragging that point slides it along BC. Drag the background to pan and use the zoom controls for crowded diagrams. Reset the view if a construction becomes degenerate.
 4. Rename points within each theorem, for example `X_B`, `X_{BC}`, `A’` or `A*`. A label can be reused in another theorem.
@@ -126,6 +126,30 @@ Each disjoint pair must include at least one independent point. Its partner may 
 
 Discovery tries pairings with fewer constructed partners first. It skips automatic search above nine independent points and reports truncation after 50,000 search nodes or 256 results. Manual swaps in the file or the **Custom** menu bypass the search limits and still undergo validation. With symmetry enabled, both partners use the shallower sampling depth. A private partner blocks random sampling of the whole pair until independently rediscovered. Cleanup preserves the input definitions of configurations containing explicit `point` declarations.
 
+## Tangency
+
+```text
+points = 0
+show_easy = true
+triangle(A,B,C)
+l = line(B,C)
+w = incircle(A,B,C)
+v = circle(A,B)
+u = diameter(A,B)
+prove tangent_line(l,w)
+prove tangent_circle(v,u)
+```
+
+Use generation mode to discover contacts or add `mode = proof` at the top to check the two typed goals. The constructor `tangent(w,P)` still produces a line. The tags `[internal]`, `[external]` and `[variable contact]` describe the sampled drawings. A proof of `tangent_circle` establishes tangency alone. The contact type can change when points move. The browser links results with a common tangent and can mark the contact while dragging. The marker is computed for the drawing and adds no premise to the proof.
+
+Mixed search includes pairs of scene curves, lines through pairs of points against scene circles, triples of points against scene curves, and fully implicit pairs at known contact points. It also samples up to 64 extra circumcircles per trial. Each sampled circle is tested against point-pair lines and other circumcircles, so mixed search can find some contacts even when neither curve nor the contact point is named. Sampling uses a copy of the trial’s random state and leaves point generation unchanged. Set `mixed_circles = 0` to turn off this extra search or increase the limit to improve coverage. The browser saves the same setting under **Coincidences to detect**.
+
+Deep search considers all implicit targets without sampling. Deep search has no separate point limit. It processes implicit targets in batches to bound memory use, but running time grows rapidly with the number of points. Try one trial first and use Cancel in the browser to stop a long search. Search uses the same validity limits as explicit construction. Singular and poorly conditioned diagrams can cause misses. Five numerical checks provide evidence only.
+
+The prover accepts a known tangent or a defining side of an incircle. Otherwise it needs a proved common point. It tries known tangent lines, radii, diameters and alternate segments from every pair of other proved circle members. Proved contacts can then establish other conclusions, including collinearity of two centers with the contact point. A sampled contact alone supplies no proof.
+
+The detector hashes doubled directions one pivot at a time. Inversion about the pivot turns a circumcircle into a line with the same direction as its tangent at that pivot. Mixed search uses quadratic scratch space and targets cubic work plus a quadratic pass per scene curve or sampled target, explicit curve pairs and candidate processing. Large buckets, direct fallback, geometric interning, proof search and reporting add costs. Deep mode can be much more expensive. Run `make test-tangency BENCH=1` for the independent scan comparison and `node tests/tangency-benchmark.mjs` after `make web` for full reports.
+
 ## File settings
 
 Use one `key = value` per line. Blank lines and comments are allowed. For example, replace `mode = proof` above with the following settings to generate two symmetric trials.
@@ -148,9 +172,11 @@ Run settings are read from the file or standard input. The informational command
 | `seed = 1` | First seed. Trial i uses seed + i − 1 |
 | `trials = 1` | Number of generation trials |
 | `depth_penalty = 3` | Relative weight of a depth-d operand is $c^{-d}$ for positive finite $c$. Use 1 for uniform draws. |
-| `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
+| `points = 50` | Additional points per trial. Use 0 to inspect the input alone. A trial stops early after 500 consecutive attempts without a new point |
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
-| `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal` and `angle` |
+| `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal`, `angle`, `tangent_line` and `tangent_circle` |
+| `tangencies = mixed` | `explicit` uses only scene objects, `mixed` adds implicit objects and sampled targets, `deep` searches all implicit targets |
+| `mixed_circles = 64` | Extra circumcircle targets per mixed trial. Zero disables sampling. Explicit and deep searches ignore this setting |
 | `disable = incircle, excenter` | Exclude tools from random generation |
 | `symmetry = B, C` | Complete the construction under this exchange. Select any valid involution, including exchanges within the collinear triple of a side configuration. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |

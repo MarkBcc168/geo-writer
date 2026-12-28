@@ -10,6 +10,8 @@ with sync_playwright() as p:
     page.on("console", lambda msg: print(msg.text[:200]))
     page.goto("http://localhost:8123")
     page.wait_for_selector("#generate:enabled")
+    for field in ("#trials", "#points"):
+        assert page.get_attribute(field, "max") is None
     page.screenshot(path="start.png")
     page.fill("#trials", "2")
     page.fill("#seed", "11")
@@ -95,5 +97,21 @@ with sync_playwright() as p:
     page.locator("#discovery", has_text=message).wait_for()
     page.click("#generate")
     page.locator("#error", has_text=message).wait_for()
+    page.fill("#source","triangle(A,B,C)\nl=line(B,C)\nw=incircle(A,B,C)")
+    page.locator("summary",has_text="Coincidences to detect").click()
+    assert page.input_value("#mixedCircles")=="64"
+    page.fill("#mixedCircles","0")
+    page.select_option("#tangencies","explicit")
+    page.wait_for_selector("#generate:enabled")
+    page.click("#generate")
+    page.locator("#list button").filter(has_text="tangent_line").first.click()
+    page.wait_for_selector("#diagram .contact")
+    page.uncheck("#contacts")
+    assert not page.locator("#diagram .contact").count()
+    page.check("#contacts")
+    page.wait_for_selector("#diagram .contact")
+    page.reload()
+    page.wait_for_selector("#generate:enabled")
+    assert page.input_value("#mixedCircles")=="0"
     assert not errors, errors
     browser.close()

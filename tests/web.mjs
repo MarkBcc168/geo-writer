@@ -5,6 +5,32 @@ globalThis.self = {postMessage: message => progress.push(message.trial)}
 const progress = []
 const engine = await create()
 const call = (action, input) => engine.ccall('geometry','string',['number','string'],[action,input])
+const tangent=readGraph(call(0,`points=0
+show_easy=true
+tangencies=explicit
+triangle(A,B,C)
+U = reflect_point(B,A)
+l = perpendicular_line(A,line(A,B))
+w = circle(B,A)
+v = diameter(A,B)
+u = circle(U,A)`))
+const common=tangent.groups.filter(h=>h.kind==='tangent_line')
+assert.equal(common.length,3)
+assert.equal(common[0].common.length,3)
+assert.ok(common[0].deps.includes(tangent.ids.get('l')))
+assert.equal(tangent.groups.filter(h=>h.tags.includes('external')).length,2)
+const incircle=call(0,'points=0\nshow_easy=true\ntriangle(A,B,C)\nl=line(B,C)\nw=incircle(A,B,C)')
+assert.throws(()=>readGraph(incircle.replace('tangent_line(l, w)','tangent_line(A, w)')))
+assert.throws(()=>readGraph(incircle.replace('tangent_line(l, w)','tangent_circle(w, w)')))
+// Exercise the full bridge above the old web cap without a cubic search.
+const large=readGraph(call(0,`points=201
+only=midpoint
+depth_penalty=1
+disable_coincidences=collinear,cyclic,equal,angle,parallel,perpendicular,tangent_line,tangent_circle
+triangle(A,B,C)`))
+assert.equal(large.objects.filter(o=>o.type==='P').length,204)
+assert.match(call(0,'mode=proof\ntriangle(A,B,C)'),/^!Use generation mode/)
+progress.length=0
 assert.match(call(2,''),/^midpoint\nA,B\nmidpoint of AB$/m)
 const report = call(0,'points=3\ntrials=2\nshow_easy=true\ntriangle(A,B,C)\nM=midpoint(B,C)')
 assert.match(report,/M midpoint P 1 2/)
@@ -33,6 +59,7 @@ for (const kind of ['quadrilateral','cyclic_quadrilateral']) {
   assert.match(text,/reflect_point P 1 3/)
 }
 const ortho = 'triangle(A,B,C)\nH=orthocenter(A,B,C)\nE=point(line(A,C))\nF=intersect(line(A,B),perpendicular_line(H,line(H,E)))'
+assert.match(call(3,Array.from({length:10},(_,i)=>'P'+i+'=point()').join('\n')),/truncated:/)
 assert.ok(call(3,ortho).split('\n').includes('B,C,E,F'))
 assert.equal(readGraph(call(0,'points=5\nshow_easy=true\nsymmetry=(B,C),(E,F)\n'+ortho)).variables.length,4)
 assert.match(call(1,'0 given 0 0\n1 given 4 0\n2 line 0 1\n3 point 2 1.5'),/3 1.5 0 /)

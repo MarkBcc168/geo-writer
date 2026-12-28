@@ -81,6 +81,10 @@ The detector retains a single segment per line for display. In `src/scan.cpp` th
 
 In `src/centers.cpp`, numerical proximity shortlists existing points for a circle. Two independent lines must contain the proposed center. A tangent normal needs a tangent fact and a proved perpendicular direction. A chord bisector needs two membership facts and a proof of equal distances. A diameter needs its diameter fact and proved collinearity. Directions must be nonparallel in all five samples, so two descriptions of one axis cannot suffice. The resulting `center` fact activates ordinary radius and tangent rules. A proved midpoint of a diameter also suffices directly.
 
+In `src/tangent_proofs.cpp`, each round joins lines and circles at proved incidences within the active scope. Numerical tangency only filters candidates. Every successful direction comparison carries its incidence and angle witnesses. For two circles, link all representations to a common tangent, revisiting the contact when new members or centers appear. The rule matcher receives marked contacts even when the user only asks for a downstream theorem.
+
+In `src/tangency.cpp`, mixed discovery samples triples from a copy of the scene RNG. The full trial search rejects aliases, invalid circles and repeated triples. It stops after eight times the requested number of draws if the sample is still incomplete. If the entire triple set fits, it visits every triple. Only verified contacts materialize helper objects. The single-point incremental lookup keeps its original deterministic candidate set.
+
 ### Named configuration references
 
 - [Newton–Gauss](https://www.cut-the-knot.org/Curriculum/Geometry/Quadri.shtml) uses the three existing diagonal midpoints of a complete quadrilateral. [Brocard](https://mathwo.github.io/assets/files/Proof_of_Brocards_Theorem_Shounak_Kar.pdf) relates the three diagonal intersections to the circumcenter.
@@ -113,6 +117,7 @@ Use one uppercase letter per object. Letters are local to a rule. Repeated lette
 | `cyclic ABCD` | A B C D on one circle |
 | `on AL`, `member AJ`, `center OJ` | A on line L, A on circle J, O the center of J |
 | `mirror XYL` | X and Y exchanged by reflection in L |
+| `touching JKP` | Circles J and K are tangent at P. The matcher accepts either circle order |
 | `diameter JAB`, `contact LJ`, `tangent LJA` | AB a diameter of J, L tangent to J, L tangent to J at A |
 | `incenter IABC`, `orth HABC` | I an incenter or excenter of ABC, H the orthocenter |
 | `bisector LABC`, `foot FAL` | L is an internal or external bisector at B of ABC, F the projection of A onto L |

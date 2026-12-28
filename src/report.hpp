@@ -14,7 +14,7 @@ class Report {
     map<tuple<bool,size_t,bool,long long>,vector<string>> buckets;
     Ids registerObjects(const Scene&);
 public:
-    void collect(const Scene&,const Rules&);
+    void collect(Scene&,const Rules&);
     void print() const;
     void writeGraph(ostream&) const;
 };

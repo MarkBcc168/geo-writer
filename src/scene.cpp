@@ -133,10 +133,14 @@ void Scene::parseOnce(istream& input,int& number) {
                 while (pos<t.size() && t[pos]==",") { pos++; ids.push_back(expr()); }
                 expect(")");
                 static const map<string,int> arity={{"collinear",3},{"cyclic",4},{"parallel",4},
-                    {"perpendicular",4},{"equal",4},{"angle",6},{"midpoint",3}};
+                    {"perpendicular",4},{"equal",4},{"angle",6},{"midpoint",3},
+                    {"tangent_line",2},{"tangent_circle",2}};
                 if (!arity.contains(kind) || int(ids.size())!=arity.at(kind))
                     throw runtime_error("invalid goal "+kind);
-                for (int i:ids) if (obj[i].type!='P') throw runtime_error("goals require points");
+                if (kind=="tangent_line" || kind=="tangent_circle") {
+                    if (obj[ids[0]].type!=(kind=="tangent_line"?'L':'C') || obj[ids[1]].type!='C')
+                        throw runtime_error("wrong object types for "+kind);
+                } else for (int i:ids) if (obj[i].type!='P') throw runtime_error("goals require points");
                 auto distinct=[&](int offset,int length) {
                     auto begin=ids.begin()+offset;
                     return int(set<int>(begin,begin+length).size())==length;
@@ -291,15 +295,16 @@ void Scene::generate() {
         enabled.push_back(op);
         weights.push_back(op_to_weight.contains(op) ? op_to_weight[op] : 1);
     }
-    int target=ofType('P').size()+opt.points;
+    int remaining=opt.points;
     if (enabled.empty()) {
-        if (int(ofType('P').size())<target) cerr<<"warning: exhausted enabled constructions\n";
+        if (remaining) cerr<<"warning: exhausted enabled constructions\n";
         return;
     }
     discrete_distribution<size_t> choose(weights.begin(),weights.end());
     int misses=0;
-    while (int(ofType('P').size())<target && misses<500 &&
-           int(obj.size())<initial+20*(opt.points+10)) {
+    // Only new points count toward the request. Keep a stall guard for
+    // tool sets that cannot produce another point, such as only=line.
+    while (remaining>0 && misses<500) {
         int old=obj.size();
         try {
             auto& op=enabled[choose(rng)];
@@ -312,13 +317,15 @@ void Scene::generate() {
             // Only a successful independent construction unlocks an input.
             excluded.erase(id);
             if (!opt.swap.empty()) excluded.erase(obj[id].twin);
-            if (id>=old && obj[id].type=='P') misses=0;
-            else misses++;
+            int added=0;
+            for (size_t i=old;i<obj.size();i++) added+=obj[i].type=='P';
+            remaining-=added;
+            misses=added?0:misses+1;
         } catch (Invalid&) {
             obj.resize(old);
             misses++;
         }
     }
-    if (int(ofType('P').size())<target) cerr<<"warning: exhausted enabled constructions\n";
+    if (remaining>0) cerr<<"warning: exhausted enabled constructions\n";
 }
 } // namespace geo

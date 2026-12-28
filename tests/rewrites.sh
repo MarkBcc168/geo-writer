@@ -48,6 +48,7 @@ check_proofs "$tmp/input"
 # A diameter tangent ties the perpendicular on depth and ancestor counts.
 # Its replacement must also unlock the two-perpendicular antipode rule.
 ./geo-writer >"$tmp/tangent" <<'GEO'
+disable_coincidences=tangent_line,tangent_circle
 points=0
 show_easy=true
 triangle(A,P,C)

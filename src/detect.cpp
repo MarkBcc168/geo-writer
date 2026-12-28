@@ -9,11 +9,18 @@ Ids Group::points() const {
 }
 
 // Squared unit directions represent unoriented lines modulo pi.
-static Point dir(Point d) { return d*d/norm(d); }
+static Point dir(Point d) { return squaredDirection(d); }
 static Point phase(Point a,Point b,Point c) { return dir(c-b)*conj(dir(a-b)); }
 
 bool trueGoal(const Scene& g,const Goal& goal) {
     auto& [kind,a]=goal;
+    if (kind=="tangent_line" || kind=="tangent_circle") {
+        bool line=kind=="tangent_line";
+        if (a.size()!=2 || g.obj[a[0]].type!=(line?'L':'C') || g.obj[a[1]].type!='C') return false;
+        for (int s=0;s<samples;s++)
+            if (!touches(g.obj[a[0]].value[s],g.obj[a[1]].value[s],line)) return false;
+        return true;
+    }
     for (int s=0;s<samples;s++) {
         auto p=[&](int i){return g.p(a[i],s);};
         auto d=[&](int i,int j){return dir(p(i)-p(j));};
@@ -73,8 +80,10 @@ struct Index {
             }
         }
         int& h=chain(cell);
+        if (entries.size()>size_t(numeric_limits<int>::max()))
+            throw length_error("coincidence index exceeds representable range");
         entries.push_back({t,h,cell});
-        h=int(entries.size())-1;
+        h=int(entries.size()-1);
     }
 };
 double key(Point z) { return z.real()+.417*z.imag(); }
@@ -101,7 +110,7 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
     vector<size_t> index(g.obj.size());
     for (size_t i=0;i<n;i++) index[pts[i]]=i;
     bool needAngles=g.opt.proof || !g.opt.disabledCoincidences.contains("angle");
-    vector<array<Point,samples>> arms(cyclic || needAngles?n*n:0);
+    vector<array<Point,samples>> arms(cyclic || needAngles?pairSlots(n):0);
     auto arm=[&](int a,int b) -> auto& { return arms[index[a]*n+index[b]]; };
     if (!arms.empty()) {
         for (int a:pts) for (int b:pts) if (a<b)

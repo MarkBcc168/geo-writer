@@ -121,6 +121,7 @@ int Prover::cyclic(const Ids& v) {
 int Prover::prove(const Goal& goal) {
     auto& [kind,v]=goal;
     if (!trueGoal(g,goal)) return 0;
+    if (kind=="tangent_line" || kind=="tangent_circle") return proveTangency(goal);
     if (kind=="equal") return equal(line(v[0],v[1]),line(v[2],v[3]));
     if (kind=="cyclic") return cyclic(v);
     return check(kind=="midpoint"?affine:angles,relation(kind,v),g.format(kind,v));
@@ -145,6 +146,7 @@ Prover::Prover(const Scene& scene,const vector<Group>& found,const Rules& rules,
         match.run([&](auto& r,auto& b,auto& proof){apply(r,b,proof);});
         scan();
         identifyCenters();
+        propagateTangencies();
         compareBisectors();
         project();
         if (!changed) congruence();

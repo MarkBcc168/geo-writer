@@ -88,7 +88,10 @@ test "$(grep -c '^_.* = midpoint(' "$tmp/out")" = 3
 test "$(grep -c '^collinear(' "$tmp/out")" = 3
 test "$(grep '^_.* = ' "$tmp/out" | cut -d' ' -f1 | sort -u | wc -l)" -eq 3
 grep -q '^6 theorem groups$' "$tmp/out"
-for bad in 'seed = -1' 'points = 1.5' 'mode = unknown' 'show_easy = maybe' 'disable = blah' 'typo = 5'; do
+# Parse large counts without actually scheduling a million trials.
+printf 'points=10001\ntrials=1000001\ntriangle(A,B,C)\n' |
+    ./geo-writer --symmetries | grep -qx 'B,C'
+for bad in 'seed = -1' 'points = 1.5' 'points = -1' 'trials = 0' 'trials = 1.5' 'mode = unknown' 'show_easy = maybe' 'disable = blah' 'typo = 5'; do
     printf '%s\n' "$bad" 'triangle(A,B,C)' | reject
     grep -q 'line 1:' "$tmp/out"
 done

@@ -1,6 +1,6 @@
 // Report text is kept separate from canonical IDs and user-defined labels.
-export const kinds = ['collinear','cyclic','parallel','perpendicular','equal','angle']
-export const display_kinds = ['collinear points', 'cyclic quadrilaterals', 'parallel lines', 'perpendicular lines', 'equal lengths', 'equal angles']
+export const kinds = ['collinear','cyclic','parallel','perpendicular','equal','angle','tangent_line','tangent_circle']
+export const display_kinds = ['collinear points', 'cyclic quadrilaterals', 'parallel lines', 'perpendicular lines', 'equal lengths', 'equal angles', 'line–circle tangencies', 'circle–circle tangencies']
 export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two right angles']
 
 export function readGraph(text) {
@@ -24,6 +24,14 @@ export function readGraph(text) {
   }
   if (objects.length<roots) throw Error('Missing base points')
   function statement(value) {
+    if (value.startsWith('tangent_')) {
+      const match=/^(tangent_line|tangent_circle)\(([^(), ]+), ([^(), ]+)\)$/.exec(value)
+      if (!match) throw Error('Invalid tangency')
+      const [,op,a,b]=match, args=[ids.get(a),ids.get(b)]
+      if (a===b || objects[args[0]]?.type!==(op==='tangent_line'?'L':'C') || objects[args[1]]?.type!=='C')
+        throw Error('Invalid tangency objects')
+      return statementTerms(value,[{op,args}])
+    }
     const terms = [...value.matchAll(/(angle|line|length|cyclic|collinear)\(([^)]+)\)/g)].map(m=>{
       const args = m[2].split(', ').map(name=>ids.get(name))
       if (args.some(i=>objects[i]?.type!=='P') || args.length<(m[1]==='angle'?3:2))
@@ -31,6 +39,9 @@ export function readGraph(text) {
       return {op:m[1],args}
     })
     if (!terms.length) throw Error('Invalid theorem')
+    return statementTerms(value,terms)
+  }
+  function statementTerms(value,terms) {
     const deps = new Set(terms.flatMap(t=>t.args))
     for (const i of deps) for (const j of objects[i].args) deps.add(j)
     return {value,terms,deps:[...deps].sort((a,b)=>a-b)}
@@ -50,6 +61,17 @@ export function readGraph(text) {
     const bash = Number(line.match(/ bash\((\d+)\)/)?.[1])
     if (!kinds.includes(kind) || !points || !Number.isFinite(bash)) throw Error('Invalid report metrics')
     groups.push({...statement(claim),kind,tags,unused,points,bash,alts:[],index:groups.length})
+  }
+  // Keep separate proof scopes for the circles sharing a tangent.
+  const byLine=new Map()
+  for (const group of groups) if (group.kind==='tangent_line') {
+    const [l]=group.terms[0].args
+    if (!byLine.has(l)) byLine.set(l,[])
+    byLine.get(l).push(group.index)
+  }
+  for (const indices of byLine.values()) if (indices.length>1) for (const i of indices) {
+    groups[i].common=indices
+    groups[i].tags.push('common tangent')
   }
   const variables=objects.filter(o=>o.op==='given'||o.op==='point')
   variables.forEach((o,slot)=>o.slot=slot)

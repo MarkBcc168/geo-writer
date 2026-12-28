@@ -1,0 +1,157 @@
+# Test known and hidden contact, including a common tangent and a
+# circumcircle that is absent from the input.
+cat >"$tmp/A" <<'GEO'
+triangle(A,B,C)
+U = reflect_point(B,A)
+l = perpendicular_line(A,line(A,B))
+w = circle(B,A)
+v = diameter(A,B)
+u = circle(U,A)
+GEO
+cat >"$tmp/B" <<'GEO'
+triangle(A,B,C)
+l = line(B,C)
+w = incircle(A,B,C)
+GEO
+cat >"$tmp/C" <<'GEO'
+triangle(A,B,C)
+M = midpoint(A,reflect_line(B,line(A,C)))
+N = midpoint(B,reflect_line(A,line(B,C)))
+w = circle(A,M)
+v = circle(B,N)
+GEO
+cat >"$tmp/D" <<'GEO'
+triangle(A,B,C)
+U = reflect_point(B,A)
+V = reflect_point(A,U)
+w = circle(A,V)
+v = circle(B,A)
+GEO
+cat >"$tmp/E" <<'GEO'
+triangle(A,B,C)
+O = circumcenter(A,B,C)
+D = reflect_point(reflect_point(O,A),O)
+E = reflect_point(O,midpoint(D,B))
+w = circle(D,E)
+a = perpendicular_line(A,line(A,O))
+T = intersect(a,line(B,C))
+S = reflect_point(T,O)
+l = parallel_line(S,a)
+GEO
+for case in A B C D E; do
+    for seed in 1 73 408; do
+        { echo points=0; echo seed=$seed; echo show_easy=true; cat "$tmp/$case"; } |
+            ./geo-writer >"$tmp/result"
+        case $case in
+            A)
+                test "$(grep -c '^tangent_line(l, ' "$tmp/result")" = 3
+                grep -Fq 'tangent_circle(w, v) [internal]' "$tmp/result"
+                grep -Fq 'tangent_circle(w, u) [external]' "$tmp/result"
+                grep -Fq 'tangent_circle(v, u) [external]' "$tmp/result";;
+            B) grep -q '^tangent_line(l, w).*\[proved\]' "$tmp/result";;
+            C) grep -Fq 'tangent_circle(w, v) [external]' "$tmp/result";;
+            D) grep -Fq 'tangent_circle(w, v) [internal]' "$tmp/result";;
+            E)
+                w=$(sed -n 's/^\([^ ]*\) = circumcircle(A, B, C)$/\1/p' "$tmp/result")
+                test -n "$w"
+                grep -Fq "tangent_line(l, $w)" "$tmp/result"
+                grep -Fq "tangent_line(a, $w)" "$tmp/result"
+                grep -Fq 'tangent_line(l, w)' "$tmp/result"
+                grep -Fq "tangent_circle(w, $w) [external]" "$tmp/result";;
+        esac
+    done
+done
+
+{ echo mode=proof; echo scope=used; cat "$tmp/A"; echo 'prove tangent_line(l,w)'; echo 'prove tangent_circle(w,v)'; } >"$tmp/input"
+check_proofs "$tmp/input"
+{ echo mode=proof; cat "$tmp/B"; echo 'prove tangent_line(line(A,midpoint(B,C)),w)'; } |
+    ./geo-writer | grep -q 'NUMERICAL MISMATCH'
+reject <<'GEO'
+mode=proof
+triangle(A,B,C)
+prove tangent_line(A,circle(B,A))
+GEO
+reject <<'GEO'
+mode=proof
+triangle(A,B,C)
+prove tangent_circle(circle(A,B),circle(A,B))
+GEO
+reject <<'GEO'
+tangencies=unknown
+triangle(A,B,C)
+GEO
+# Every parameter is distinct even with the same parent.
+{ echo points=0; echo show_easy=true; echo trials=2; echo tangencies=explicit; cat <<'GEO'
+A=point()
+B=point()
+w=circle(A,B)
+P=point(w)
+Q=point(w)
+l=tangent(w,P)
+m=tangent(w,Q)
+GEO
+} | ./geo-writer >"$tmp/two"
+test "$(grep -c '^tangent_line(' "$tmp/two")" = 2
+
+# Infer the center from a tangent normal and a diameter, then reuse its
+# proof to establish a different tangent. A secant must be rejected.
+cat >"$tmp/contact-center" <<'GEO'
+mode=proof
+triangle(A,B,C)
+k=circumcircle(A,B,C)
+D=antipode(k,A)
+O=intersect(line(A,D),perpendicular_line(B,tangent(k,B)))
+t=perpendicular_line(C,line(O,C))
+prove tangent_line(t,k)
+GEO
+check_proofs "$tmp/contact-center"
+grep -Fq 'center(O, k)' "$tmp/out"
+{ cat "$tmp/contact-center"; echo 'prove tangent_line(line(A,D),k)'; } |
+    ./geo-writer | grep -q 'NUMERICAL MISMATCH'
+
+# Isolate the alternate segment fallback. O is known, but the only
+# provable tangent direction uses D, which is not a defining vertex.
+# Ask for the consequence first to test inference independently of goal order.
+mkdir "$tmp/tangent-rules"
+cat >"$tmp/tangent-rules/min.rules" <<'GEO'
+reflection.direction mirror XYL on PL -> ang PX PY -L -L
+circle.tangent tangent LJA center OJ -> ang OA -L -90
+GEO
+cat >"$tmp/contact" <<GEO
+mode=proof
+rules=$tmp/tangent-rules
+triangle(A,B,C)
+k=circumcircle(A,B,C)
+O=circumcenter(A,B,C)
+D=point(k)
+Q=point(parallel_line(A,line(B,D)))
+R=reflect_line(Q,angle_bisector(B,A,D))
+l=line(A,R)
+prove perpendicular(A,R,A,O)
+prove tangent_line(l,k)
+GEO
+check_proofs "$tmp/contact"
+grep -Fq "circle.tangent" "$tmp/out"
+cat >"$tmp/contact" <<GEO
+mode=proof
+rules=$tmp/tangent-rules
+triangle(A,B,C)
+k=circumcircle(A,B,C)
+O=circumcenter(A,B,C)
+D=point(k)
+Q=point(perpendicular_line(A,line(B,D)))
+X=reflect_line(Q,angle_bisector(B,A,D))
+v=circle(X,A)
+prove collinear(A,O,X)
+prove tangent_circle(v,k)
+GEO
+check_proofs "$tmp/contact"
+grep -Fq "common tangent at A" "$tmp/out"
+
+# Unmarked numerical contact still provides no proof.
+{ echo mode=proof; cat "$tmp/C"; echo 'prove tangent_circle(w,v)'; } |
+    ./geo-writer | grep -Fq 'tangent_circle(w, v) NOT PROVED'
+reject <<'GEO'
+mixed_circles=-1
+triangle(A,B,C)
+GEO

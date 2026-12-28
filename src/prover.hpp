@@ -22,6 +22,7 @@ class Prover {
     struct CircleFacts {
         map<int,int> members;
         vector<array<int,3>> tangents,diameters;
+        int center=-1,centerReason=0;
     };
     map<int,CircleFacts> circles;
     vector<pair<int,int>> centerCandidates;
@@ -33,9 +34,20 @@ class Prover {
     map<int,int> parent,link;
     map<int,Ids> incidence;
     map<pair<int,int>,int> onReason;
+    struct TangentDirection { Row row; Ids reasons; };
+    vector<TangentDirection> tangentDirections(int curve,int p) const;
+    struct Contact { int point,reason; };
+    map<pair<int,int>,Contact> circleContacts;
+    void propagateTangencies();
+    void compareTangents(int a,int b,int p);
+    int proveTangency(const Goal&);
     bool changed=true;
 
-    int line(int a,int b) const { return (min(a,b)+1)*size+max(a,b); }
+    int line(int a,int b) const {
+        auto id=(min(a,b)+1LL)*size+max(a,b);
+        if (id>numeric_limits<int>::max()) throw length_error("line ID exceeds representable range");
+        return int(id);
+    }
     Ids ends(int l) const { return {l/size-1,l%size}; }
     string variable(int i,bool direction) const;
     int step(string text,Ids parents={});

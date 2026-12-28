@@ -477,6 +477,12 @@ progress {
   stroke-dasharray: 6 4;
   fill: none;
 }
+.contact {
+  fill: #e07335;
+  stroke: white;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
 .edge,.arc {
   stroke: #e07335;
   stroke-width: 2;
