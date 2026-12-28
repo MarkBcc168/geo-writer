@@ -25,3 +25,6 @@ circle.thales_converse diameter JAB right AXB -> member XJ
 circle.shared_tangent touching JKP tangent LJP -> tangent LKP
 circle.contact_centers touching JKP center OJ center UK -> col OPU
 circle.known_contact tangent LJP -> contact LJ
+# A common point of two chord bisectors is either the circumcenter
+# or the bisectors coincide. Exclude the common center.
+circle.chord_axes iso XAB iso XCD cyclic ABCD unequal XAXC -> parallel ABCD

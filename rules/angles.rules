@@ -26,3 +26,6 @@ bisectors.line bisector LABC on XL -> bisect ABCX
 isosceles.projection iso XAB -> proj AB X X -A -B
 bisectors.intersection bisect ABCI bisect BACI -> incenter IABC
 similarity.common_side indirect XABCD indirect XAECF -> ang BE DF -XA -XC
+# The spiral carries the midpoint of AB to that of CD. Their chord
+# bisectors meet at O, so P, X and the midpoints lie on diameter PO.
+spiral.midpoint_axes iso OAB iso OCD col PAB col PCD cyclic PXAC cyclic PXBD -> right PXO

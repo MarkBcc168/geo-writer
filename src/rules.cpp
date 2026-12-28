@@ -29,6 +29,12 @@ Rules readRules(const string& folder) {
             string op,vars;
             set<char> bound;
             while (stream>>op && op!="->") {
+                if (op=="unequal") {
+                    if (!(stream>>r.unequal) || r.unequal.size()!=4) error();
+                    for (char v:r.unequal) if (!bound.contains(v)) error();
+                    if (!(stream>>op) || op!="->") error();
+                    break;
+                }
                 if (!(stream>>vars) || !predicates.contains(op) ||
                     int(vars.size())!=predicates.at(op)) error();
                 for (char v:vars) {
@@ -38,17 +44,18 @@ Rules readRules(const string& folder) {
                 r.when.push_back({op,vars});
             }
             if (op!="->" || r.when.empty()) error();
-            getline(stream,r.then);
-            istringstream tail(r.then);
-            if (!(tail>>op)) error();
+            if (!(stream>>op)) error();
             if (op.starts_with('?')) {
+                r.sampled=true;
                 op.erase(0,1);
                 if (op!="col" && op!="cyclic" && op!="eq" && op!="parallel" && op!="perp") error();
             }
+            r.op=op;
             bool linear=op=="ang" || op=="vec" || op=="proj";
             if (!linear && !predicates.contains(op)) error();
             int count=0;
-            while (tail>>vars) {
+            while (stream>>vars) {
+                r.terms.push_back(vars);
                 if (linear && vars.starts_with('-')) vars.erase(0,1);
                 if (linear && vars=="90" && op=="ang") { count++; continue; }
                 if (vars.empty() || (linear ? vars.size()>2 : int(vars.size())!=predicates.at(op))) error();
@@ -64,9 +71,29 @@ Rules readRules(const string& folder) {
 }
 
 Matcher::Matcher(const Rules& r):rules(r) {
-    for (int i=0;i<int(r.size());i++)
-        for (int j=0;j<int(r[i].when.size());j++)
-            triggers[r[i].when[j].name].emplace_back(i,j);
+    // For each possible incoming premise, prefer exact lookups and
+    // joins with more shared arguments. Never change rule priority.
+    for (int i=0;i<int(r.size());i++) {
+        auto& atoms=r[i].when;
+        for (int start=0;start<int(atoms.size());start++) {
+            Ids order{start};
+            array<bool,26> bound{};
+            while (order.size()<atoms.size()) {
+                for (char x:atoms[order.back()].vars) bound[x-'A']=true;
+                int best=-1;
+                pair<bool,int> score{false,-1};
+                for (int k=0;k<int(atoms.size());k++) {
+                    if (ranges::find(order,k)!=order.end()) continue;
+                    const auto& vars=atoms[k].vars;
+                    int shared=ranges::count_if(vars,[&](char x){return bound[x-'A'];});
+                    pair rank{shared==int(vars.size()),shared};
+                    if (rank>score) { best=k; score=rank; }
+                }
+                order.push_back(best);
+            }
+            triggers[atoms[start].name].push_back({i,move(order)});
+        }
+    }
 }
 void Matcher::put(string name,Ids args,int reason) {
     if (!triggers.contains(name) || !seen.try_emplace(pair{name,args},facts.size()).second) return;
@@ -84,10 +111,9 @@ static bool bindArgs(Binding& b,const string& vars,const Ids& args) {
     }
     return true;
 }
-void Matcher::join(const Rule& rule,int skip,int pos,Binding b,Ids proof,const Callback& emit) const {
-    if (pos==skip) pos++;
+void Matcher::join(const Rule& rule,const Ids& order,int pos,const Binding& b,Ids& proof,const Callback& emit) const {
     if (pos==int(rule.when.size())) { emit(rule,b,proof); return; }
-    auto& [name,vars]=rule.when[pos];
+    auto& [name,vars]=rule.when[order[pos]];
     // Orthocenter and parallelogram joins reuse all four labels. Look up
     // the exact permutation without walking a crowded endpoint index.
     if (ranges::all_of(vars,[&](char x){return b[x-'A']>=0;})) {
@@ -96,7 +122,8 @@ void Matcher::join(const Rule& rule,int skip,int pos,Binding b,Ids proof,const C
         auto it=seen.find({name,args});
         if (it==seen.end() || it->second>=cursor) return;
         proof.push_back(facts[it->second].reason);
-        join(rule,skip,pos+1,b,move(proof),emit);
+        join(rule,order,pos+1,b,proof,emit);
+        proof.pop_back();
         return;
     }
     const Ids* best=nullptr;
@@ -113,20 +140,29 @@ void Matcher::join(const Rule& rule,int skip,int pos,Binding b,Ids proof,const C
         best=&it->second;
     }
     for (int id:*best) {
+        const auto& args=facts[id].args;
+        bool compatible=true;
+        for (size_t j=0;j<vars.size();j++) {
+            int x=b[vars[j]-'A'];
+            if (x>=0 && x!=args[j]) { compatible=false; break; }
+        }
+        if (!compatible) continue;
         auto next=b;
         if (!bindArgs(next,vars,facts[id].args)) continue;
         proof.push_back(facts[id].reason);
-        join(rule,skip,pos+1,next,proof,emit);
+        join(rule,order,pos+1,next,proof,emit);
         proof.pop_back();
     }
 }
 void Matcher::run(const Callback& emit) {
     while (cursor<facts.size()) {
         const auto& f=facts[cursor];
-        for (auto [i,j]:triggers.at(f.name)) {
+        for (auto& [i,order]:triggers.at(f.name)) {
             Binding b;
             b.fill(-1);
-            if (bindArgs(b,rules[i].when[j].vars,f.args)) join(rules[i],j,0,b,{f.reason},emit);
+            if (!bindArgs(b,rules[i].when[order.front()].vars,f.args)) continue;
+            Ids proof{f.reason};
+            join(rules[i],order,1,b,proof,emit);
         }
         index[{f.name,-1,-1}].push_back(cursor);
         for (int i=0;i<int(f.args.size());i++) index[{f.name,i,f.args[i]}].push_back(cursor);
