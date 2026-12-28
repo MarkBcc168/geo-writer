@@ -10,6 +10,8 @@ with sync_playwright() as p:
     page.on("console", lambda msg: print(msg.text[:200]))
     page.goto("http://localhost:8123")
     page.wait_for_selector("#generate:enabled")
+    for field in ("#trials", "#points"):
+        assert page.get_attribute(field, "max") is None
     page.screenshot(path="start.png")
     page.fill("#trials", "2")
     page.fill("#seed", "11")

@@ -80,8 +80,10 @@ struct Index {
             }
         }
         int& h=chain(cell);
+        if (entries.size()>size_t(numeric_limits<int>::max()))
+            throw length_error("coincidence index exceeds representable range");
         entries.push_back({t,h,cell});
-        h=int(entries.size())-1;
+        h=int(entries.size()-1);
     }
 };
 double key(Point z) { return z.real()+.417*z.imag(); }
@@ -108,7 +110,7 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
     vector<size_t> index(g.obj.size());
     for (size_t i=0;i<n;i++) index[pts[i]]=i;
     bool needAngles=g.opt.proof || !g.opt.disabledCoincidences.contains("angle");
-    vector<array<Point,samples>> arms(cyclic || needAngles?n*n:0);
+    vector<array<Point,samples>> arms(cyclic || needAngles?pairSlots(n):0);
     auto arm=[&](int a,int b) -> auto& { return arms[index[a]*n+index[b]]; };
     if (!arms.empty()) {
         for (int a:pts) for (int b:pts) if (a<b)

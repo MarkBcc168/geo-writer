@@ -4,7 +4,12 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 EM_JS(void, progress, (int trial,int total), {
-    self.postMessage({trial:trial,total:total});
+    // Avoid flooding the UI with messages during many very short trials.
+    const now=performance.now();
+    if (trial===1 || trial===total || now-self.lastProgress>=100) {
+        self.lastProgress=now;
+        self.postMessage({trial:trial,total:total});
+    }
 });
 #else
 static void progress(int,int) {}
@@ -34,7 +39,7 @@ static void generateReport(const string& input,ostream& out) {
     istringstream settings(input.substr(0,boundary));
     auto [opt,source]=readInput(settings);
     if (boundary!=string::npos) source=input.substr(boundary+1);
-    if (opt.proof || opt.points>200) throw runtime_error("Use generation mode with at most 200 points");
+    if (opt.proof) throw runtime_error("Use generation mode in the browser");
     opt.showEquivalents=opt.showBash=true;
     auto rules=readRules(opt.rules);
     auto rewrites=readRewrites(opt.simplifications);

@@ -295,15 +295,16 @@ void Scene::generate() {
         enabled.push_back(op);
         weights.push_back(op_to_weight.contains(op) ? op_to_weight[op] : 1);
     }
-    int target=ofType('P').size()+opt.points;
+    int remaining=opt.points;
     if (enabled.empty()) {
-        if (int(ofType('P').size())<target) cerr<<"warning: exhausted enabled constructions\n";
+        if (remaining) cerr<<"warning: exhausted enabled constructions\n";
         return;
     }
     discrete_distribution<size_t> choose(weights.begin(),weights.end());
     int misses=0;
-    while (int(ofType('P').size())<target && misses<500 &&
-           int(obj.size())<initial+20*(opt.points+10)) {
+    // Only new points count toward the request. Keep a stall guard for
+    // tool sets that cannot produce another point, such as only=line.
+    while (remaining>0 && misses<500) {
         int old=obj.size();
         try {
             auto& op=enabled[choose(rng)];
@@ -316,13 +317,15 @@ void Scene::generate() {
             // Only a successful independent construction unlocks an input.
             excluded.erase(id);
             if (!opt.swap.empty()) excluded.erase(obj[id].twin);
-            if (id>=old && obj[id].type=='P') misses=0;
-            else misses++;
+            int added=0;
+            for (size_t i=old;i<obj.size();i++) added+=obj[i].type=='P';
+            remaining-=added;
+            misses=added?0:misses+1;
         } catch (Invalid&) {
             obj.resize(old);
             misses++;
         }
     }
-    if (int(ofType('P').size())<target) cerr<<"warning: exhausted enabled constructions\n";
+    if (remaining>0) cerr<<"warning: exhausted enabled constructions\n";
 }
 } // namespace geo

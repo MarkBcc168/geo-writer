@@ -37,7 +37,11 @@ class Prover {
     int proveTangency(const Goal&);
     bool changed=true;
 
-    int line(int a,int b) const { return (min(a,b)+1)*size+max(a,b); }
+    int line(int a,int b) const {
+        auto id=(min(a,b)+1LL)*size+max(a,b);
+        if (id>numeric_limits<int>::max()) throw length_error("line ID exceeds representable range");
+        return int(id);
+    }
     Ids ends(int l) const { return {l/size-1,l%size}; }
     string variable(int i,bool direction) const;
     int step(string text,Ids parents={});

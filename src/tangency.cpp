@@ -1,4 +1,5 @@
 #include "detect.hpp"
+#include <iterator>
 #include <limits>
 
 namespace geo {
@@ -38,29 +39,29 @@ struct Curve {
 // Flat chains keyed by a continuous projection of the doubled direction.
 // No angular seam. Cell collisions cost comparisons, never certificates.
 class Directions {
-    struct Entry { int next; Point d; Curve curve; };
-    vector<int> heads,used;
+    struct Entry { ptrdiff_t next; Point d; Curve curve; };
+    vector<ptrdiff_t> heads,used;
     vector<Entry> entries;
-    int cell(Point d) const {
-        return clamp(int((.5+.4*d.real()+.25*d.imag())*heads.size()),0,int(heads.size())-1);
+    ptrdiff_t cell(Point d) const {
+        return clamp<ptrdiff_t>((.5+.4*d.real()+.25*d.imag())*heads.size(),0,ssize(heads)-1);
     }
 public:
-    explicit Directions(int n):heads(max(32,n),-1) { entries.reserve(n); }
+    explicit Directions(size_t n):heads(max<size_t>(32,n),-1) { entries.reserve(n); }
     void clear() {
-        for (int i:used) heads[i]=-1;
+        for (auto i:used) heads[i]=-1;
         used.clear();
         entries.clear();
     }
     void put(Point d,Curve curve) {
-        int k=cell(d);
+        auto k=cell(d);
         if (heads[k]<0) used.push_back(k);
         entries.push_back({heads[k],d,curve});
-        heads[k]=int(entries.size())-1;
+        heads[k]=ssize(entries)-1;
     }
     template<class F> void lookup(Point d,double window,F visit) const {
-        int k=cell(d),span=1+int(min(window,2.)*heads.size()*.5);
-        for (int j=max(0,k-span);j<min(int(heads.size()),k+span+1);j++)
-            for (int i=heads[j];i>=0;i=entries[i].next)
+        auto k=cell(d),span=1+ptrdiff_t(min(window,2.)*heads.size()*.5);
+        for (auto j=max<ptrdiff_t>(0,k-span);j<min(ssize(heads),k+span+1);j++)
+            for (auto i=heads[j];i>=0;i=entries[i].next)
                 if (norm(entries[i].d-d)<=window*window) visit(entries[i].curve);
     }
     // If the inverted line has unit normal N, |V.N|=rho. Thus its
@@ -126,8 +127,9 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
     if (g.opt.tangencies=="explicit") return result;
 
     // Reuse one doubled direction per arm across all inversion centers.
-    vector<Point> arms(n*n);
-    auto D=[&](int a,int b)->Point& { return arms[a*n+b]; };
+    vector<Point> arms(pairSlots(pts.size()));
+    auto slot=[&](int a,int b){return a*pts.size()+b;};
+    auto D=[&](int a,int b)->Point& { return arms[slot(a,b)]; };
     for (int i=0;i<n;i++) for (int j=0;j<i;j++) {
         Point v=g.p(pts[i])-g.p(pts[j]);
         D(i,j)=D(j,i)=norm(v)>0?squaredDirection(v):Point{};
@@ -141,8 +143,8 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
     vector<vector<const Group*>> through(n);
     for (auto& h:incidence) if (h.kind==Collinear || h.kind==Cyclic)
         for (auto& t:h.terms) through[local[t[0]]].push_back(&h);
-    Directions contact(n*n);
-    vector<bool> skip(n*n);
+    Directions contact(arms.size());
+    vector<bool> skip(arms.size());
     for (int p=0;p<n;p++) {
         contact.clear();
         fill(skip.begin(),skip.end(),false);
@@ -150,17 +152,17 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
             int count=0;
             for (auto& x:h->terms) if (local[x[0]]!=p) {
                 int q=local[x[0]];
-                if (h->kind==Collinear && count) skip[q*n+q]=true;
+                if (h->kind==Collinear && count) skip[slot(q,q)]=true;
                 for (auto& y:h->terms) {
                     int r=local[y[0]];
-                    if (r!=p && r<q && (h->kind==Collinear || count>=2)) skip[r*n+q]=true;
+                    if (r!=p && r<q && (h->kind==Collinear || count>=2)) skip[slot(r,q)]=true;
                 }
                 count++;
             }
         }
-        if (lines) for (int q=0;q<n;q++) if (q!=p && !skip[q*n+q])
+        if (lines) for (int q=0;q<n;q++) if (q!=p && !skip[slot(q,q)])
             contact.put(D(p,q),{-1,pts[p],pts[q]});
-        for (int q=0;q<n;q++) if (q!=p) for (int r=q+1;r<n;r++) if (r!=p && !skip[q*n+r]) {
+        for (int q=0;q<n;q++) if (q!=p) for (int r=q+1;r<n;r++) if (r!=p && !skip[slot(q,r)]) {
             Point d=signature(p,q,r);
             Curve t{-1,pts[p],pts[q],pts[r]};
             contact.lookup(d,8*eps,[&](Curve u){test(u,t);});

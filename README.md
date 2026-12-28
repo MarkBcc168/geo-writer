@@ -50,7 +50,7 @@ python3 -m http.server 8000 --directory web
 
 Open [localhost:8000](http://localhost:8000). The build generates `web/engine.mjs` and `web/engine.wasm` and embeds the two rule directories. Rebuild after changing the C++ code or the bundled rules. For deployment copy the HTML, CSS, JS, MJS and WASM files together. Serve WASM as `application/wasm` and JavaScript modules as `text/javascript`. Opening the HTML directly with a file URL will usually block the worker.
 
-1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The web limit is 200 additional points per trial. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
+1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The browser and CLI accept the same point and trial counts. Large searches can exhaust memory or take a long time. Use **Cancel** to stop a run. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
 2. Generate, then browse with the list or arrows. Open **Filters** to combine inclusive minimum and maximum bash scores and point counts, unused points, symmetry, proof status, special markers and coincidence types. The categories intersect. Within each checklist any checked item matches, and an empty checklist imposes no restriction. **None** matches statements without special markers, regardless of proof or symmetry. Clearing filters preserves the sort order. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
 3. Drag green vertices to move the construction. In a cyclic quadrilateral they stay on the unit circle. For a triangle with a point on BC, dragging that point slides it along BC. Drag the background to pan and use the zoom controls for crowded diagrams. Reset the view if a construction becomes degenerate.
 4. Rename points within each theorem, for example `X_B`, `X_{BC}`, `A’` or `A*`. A label can be reused in another theorem.
@@ -168,7 +168,7 @@ Run settings are read from the file or standard input. The informational command
 | `seed = 1` | First seed. Trial i uses seed + i − 1 |
 | `trials = 1` | Number of generation trials |
 | `depth_penalty = 3` | Relative weight of a depth-d operand is $c^{-d}$ for positive finite $c$. Use 1 for uniform draws. |
-| `points = 50` | Additional points per trial. Use 0 to inspect the input alone |
+| `points = 50` | Additional points per trial. Use 0 to inspect the input alone. A trial stops early after 500 consecutive attempts without a new point |
 | `only = line, midpoint, intersect` | Restrict random generation to the listed tools |
 | `disable_coincidences = equal, angle` | Disable selected coincidence types in generation. Accepted names are `collinear`, `cyclic`, `parallel`, `perpendicular`, `equal`, `angle`, `tangent_line` and `tangent_circle` |
 | `tangencies = mixed` | `explicit` uses only scene objects, `mixed` adds implicit objects, `deep` also searches for hidden contacts of two implicit objects |

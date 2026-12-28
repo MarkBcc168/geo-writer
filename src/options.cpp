@@ -38,8 +38,8 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     }
     else if (key=="scope") opt.local=choice("all","used");
     else if (key=="seed") opt.seed=number<uint64_t>(value,0,UINT64_MAX);
-    else if (key=="trials") opt.trials=number(value,1,1000000);
-    else if (key=="points") opt.points=number(value,0,10000);
+    else if (key=="trials") opt.trials=number(value,1,numeric_limits<int>::max());
+    else if (key=="points") opt.points=number(value,0,numeric_limits<int>::max());
     else if (key=="depth_penalty") {
         size_t end=0;
         double c=stod(value,&end);

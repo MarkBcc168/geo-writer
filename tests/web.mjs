@@ -22,6 +22,14 @@ assert.equal(tangent.groups.filter(h=>h.tags.includes('external')).length,2)
 const incircle=call(0,'points=0\nshow_easy=true\ntriangle(A,B,C)\nl=line(B,C)\nw=incircle(A,B,C)')
 assert.throws(()=>readGraph(incircle.replace('tangent_line(l, w)','tangent_line(A, w)')))
 assert.throws(()=>readGraph(incircle.replace('tangent_line(l, w)','tangent_circle(w, w)')))
+// Exercise the full bridge above the old web cap without a cubic search.
+const large=readGraph(call(0,`points=201
+only=midpoint
+depth_penalty=1
+disable_coincidences=collinear,cyclic,equal,angle,parallel,perpendicular,tangent_line,tangent_circle
+triangle(A,B,C)`))
+assert.equal(large.objects.filter(o=>o.type==='P').length,204)
+assert.match(call(0,'mode=proof\ntriangle(A,B,C)'),/^!Use generation mode/)
 progress.length=0
 assert.match(call(2,''),/^midpoint\nA,B\nmidpoint of AB$/m)
 const report = call(0,'points=3\ntrials=2\nshow_easy=true\ntriangle(A,B,C)\nM=midpoint(B,C)')

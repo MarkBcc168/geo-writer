@@ -41,7 +41,8 @@ void Prover::project() {
             int why=direction(j,parity);
             if (!why) continue;
             directions.push_back({j,parity,why});
-            frame.push_back(2*j+parity);
+            frame.push_back(j);
+            frame.push_back(parity);
             frame.push_back(int(byAxis[j].size()));
             break;
         }
