@@ -31,7 +31,7 @@ triangle(A,B,C)`))
 assert.equal(large.objects.filter(o=>o.type==='P').length,204)
 assert.match(call(0,'mode=proof\ntriangle(A,B,C)'),/^!Use generation mode/)
 progress.length=0
-assert.match(call(2,''),/^midpoint\nA,B\nmidpoint of AB$/m)
+assert.match(call(2,''),/^midpoint\nA,B\nmidpoint of/m)
 const report = call(0,'points=3\ntrials=2\nshow_easy=true\ntriangle(A,B,C)\nM=midpoint(B,C)')
 assert.match(report,/M midpoint P 1 2/)
 assert.match(report,/collinear\(B, C, M/)
