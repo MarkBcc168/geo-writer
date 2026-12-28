@@ -49,6 +49,7 @@ struct Options {
     double depthPenalty=3;
     int minimumBash=0;
     bool showEquivalents = false;
+    int mixedCircles=64;
     string tangencies="mixed";
     string swap, rules = "rules", simplifications = "simplifications";
     set<string> disabled, disabledCoincidences;

@@ -108,3 +108,50 @@ check_proofs "$tmp/contact-center"
 grep -Fq 'center(O, k)' "$tmp/out"
 { cat "$tmp/contact-center"; echo 'prove tangent_line(line(A,D),k)'; } |
     ./geo-writer | grep -q 'NUMERICAL MISMATCH'
+
+# Isolate the alternate segment fallback. O is known, but the only
+# provable tangent direction uses D, which is not a defining vertex.
+# Ask for the consequence first to test inference independently of goal order.
+mkdir "$tmp/tangent-rules"
+cat >"$tmp/tangent-rules/min.rules" <<'GEO'
+reflection.direction mirror XYL on PL -> ang PX PY -L -L
+circle.tangent tangent LJA center OJ -> ang OA -L -90
+GEO
+cat >"$tmp/contact" <<GEO
+mode=proof
+rules=$tmp/tangent-rules
+triangle(A,B,C)
+k=circumcircle(A,B,C)
+O=circumcenter(A,B,C)
+D=point(k)
+Q=point(parallel_line(A,line(B,D)))
+R=reflect_line(Q,angle_bisector(B,A,D))
+l=line(A,R)
+prove perpendicular(A,R,A,O)
+prove tangent_line(l,k)
+GEO
+check_proofs "$tmp/contact"
+grep -Fq "circle.tangent" "$tmp/out"
+cat >"$tmp/contact" <<GEO
+mode=proof
+rules=$tmp/tangent-rules
+triangle(A,B,C)
+k=circumcircle(A,B,C)
+O=circumcenter(A,B,C)
+D=point(k)
+Q=point(perpendicular_line(A,line(B,D)))
+X=reflect_line(Q,angle_bisector(B,A,D))
+v=circle(X,A)
+prove collinear(A,O,X)
+prove tangent_circle(v,k)
+GEO
+check_proofs "$tmp/contact"
+grep -Fq "common tangent at A" "$tmp/out"
+
+# Unmarked numerical contact still provides no proof.
+{ echo mode=proof; cat "$tmp/C"; echo 'prove tangent_circle(w,v)'; } |
+    ./geo-writer | grep -Fq 'tangent_circle(w, v) NOT PROVED'
+reject <<'GEO'
+mixed_circles=-1
+triangle(A,B,C)
+GEO

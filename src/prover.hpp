@@ -34,6 +34,12 @@ class Prover {
     map<int,int> parent,link;
     map<int,Ids> incidence;
     map<pair<int,int>,int> onReason;
+    struct TangentDirection { Row row; Ids reasons; };
+    vector<TangentDirection> tangentDirections(int curve,int p) const;
+    struct Contact { int point,reason; };
+    map<pair<int,int>,Contact> circleContacts;
+    void propagateTangencies();
+    void compareTangents(int a,int b,int p);
     int proveTangency(const Goal&);
     bool changed=true;
 

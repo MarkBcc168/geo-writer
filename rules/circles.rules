@@ -22,3 +22,6 @@ circle.equal_radius center OJ member AJ iso OAB -> member BJ
 circle.recover_diameter right AXB member AJ member BJ member XJ -> diameter JAB
 circle.recover_center diameter JAB mid OAB -> center OJ
 circle.thales_converse diameter JAB right AXB -> member XJ
+circle.shared_tangent touching JKP tangent LJP -> tangent LKP
+circle.contact_centers touching JKP center OJ center UK -> col OPU
+circle.known_contact tangent LJP -> contact LJ

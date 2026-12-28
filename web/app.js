@@ -4,7 +4,7 @@ import {diagram} from './diagram.js'
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
-const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','contacts','tangencies',...fields]
+const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','contacts','tangencies','mixedCircles',...fields]
 const key = 'geo-writer-settings-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
@@ -213,7 +213,8 @@ $('config').onsubmit=async e=>{
     seed:$('seed').value || String(crypto.getRandomValues(new Uint32Array(1))[0]),
     depth_penalty:$('depth').value,scope:$('scope').value,bound:$('bound').value,
     show_easy:$('easy').checked, minimum_bash_score:$('minimum').value,
-    tangencies:$('tangencies').value,disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
+    tangencies:$('tangencies').value,mixed_circles:$('mixedCircles').value,
+    disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
   }
   if ($('symmetry').value==='custom' && !options.symmetry) return error('Enter a symmetry pair.')
   const header=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'

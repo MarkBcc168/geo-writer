@@ -85,6 +85,50 @@ public:
 };
 
 struct Target { Curve curve; Shape shape; bool line; };
+
+// Sample extra targets without creating objects or advancing the generator.
+// Reject repeated triples, alternate descriptions and unstable circles.
+// Bound attempts even if every point lies on one line or circle.
+static void sampleCircles(const Scene& g,const Ids& pts,vector<Target>& targets) {
+    int n=pts.size(),remaining=g.opt.mixedCircles;
+    if (n<3 || !remaining) return;
+    auto rng=g.rng;
+    set<array<int,3>> seen;
+    auto include=[&](array<int,3> ids) {
+        ranges::sort(ids);
+        if (!seen.insert(ids).second) return;
+        Curve c{-1,ids[0],ids[1],ids[2]};
+        try {
+            auto w=c.get(g);
+            for (auto& t:targets) if (!t.line && close(t.shape.r,w.r) && close(abs(t.shape.p-w.p))) {
+                bool same=true;
+                for (int s=1;s<samples && same;s++) {
+                    auto a=c.get(g,s),b=t.curve.get(g,s);
+                    same=close(a.r,b.r) && close(abs(a.p-b.p));
+                }
+                if (same) return;
+            }
+            for (int s=0;s<samples;s++) {
+                auto a=s?c.get(g,s):w;
+                if (!(abs(a.p)<1e4 && a.r>=1e-6 && a.r<1e4)) return;
+            }
+            targets.push_back({c,w,false});
+            --remaining;
+        } catch (Invalid&) {}
+    };
+    if (double(n)*(n-1)*(n-2)/6<=remaining) {
+        for (int i=0;i<n;i++) for (int j=i+1;j<n;j++) for (int k=j+1;k<n;k++)
+            include({pts[i],pts[j],pts[k]});
+        return;
+    }
+    for (long long tries=8LL*remaining;remaining && tries>0;--tries) {
+        int i=rng()%n,j=rng()%(n-1),k=rng()%(n-2);
+        if (j>=i) ++j;
+        if (k>=min(i,j)) ++k;
+        if (k>=max(i,j)) ++k;
+        include({pts[i],pts[j],pts[k]});
+    }
+}
 } // namespace
 
 vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) {
@@ -170,7 +214,9 @@ vector<Group> findTangencies(Scene& g,const vector<Group>& incidence,int added) 
         }
     }
 
-    // All lines against explicit circles. In deep mode these lines are
+    if (!deep && !incremental) sampleCircles(g,pts,targets);
+
+    // All lines against explicit and sampled circles. In deep mode these lines are
     // also targets for the inverted circumcircle search below.
     Directions index(n);
     int pivots=incremental?1:n;

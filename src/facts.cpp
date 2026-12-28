@@ -14,7 +14,7 @@ void Prover::fact(string k,Ids v,int why) {
         if (v[1]>v[2]) swap(v[1],v[2]);
     }
     if ((k=="right" || k=="bisect") && v[0]>v[2]) swap(v[0],v[2]);
-    if (k=="mirror" && v[0]>v[1]) swap(v[0],v[1]);
+    if ((k=="mirror" || k=="touching") && v[0]>v[1]) swap(v[0],v[1]);
     bool pairs=k=="eq" || k=="parallel" || k=="perp";
     if (pairs) {
         if (v[0]>v[1]) swap(v[0],v[1]);
@@ -35,6 +35,7 @@ void Prover::fact(string k,Ids v,int why) {
         circle.center=a;
         circle.centerReason=why;
     }
+    if (k=="touching") circleContacts[{a,b}]={c,why};
     if (k=="tangent") circles[b].tangents.push_back({a,c,why});
     if (k=="diameter") circles[a].diameters.push_back({b,c,why});
     match.put(k,v,why);
@@ -65,7 +66,7 @@ void Prover::fact(string k,Ids v,int why) {
     else if (k=="right") match.put(k,{c,b,a},why);
     else if (k=="bisector") match.put(k,{a,d,c,b},why);
     else if (k=="bisect") match.put(k,{c,b,a,d},why);
-    else if (k=="mirror") match.put(k,{b,a,c},why);
+    else if (k=="mirror" || k=="touching") match.put(k,{b,a,c},why);
     else if (k=="incenter" || k=="orth" || k=="circum") {
         auto w=v;
         sort(w.begin()+1,w.end());

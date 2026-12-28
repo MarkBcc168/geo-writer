@@ -99,6 +99,8 @@ with sync_playwright() as p:
     page.locator("#error", has_text=message).wait_for()
     page.fill("#source","triangle(A,B,C)\nl=line(B,C)\nw=incircle(A,B,C)")
     page.locator("summary",has_text="Coincidences to detect").click()
+    assert page.input_value("#mixedCircles")=="64"
+    page.fill("#mixedCircles","0")
     page.select_option("#tangencies","explicit")
     page.wait_for_selector("#generate:enabled")
     page.click("#generate")
@@ -108,5 +110,8 @@ with sync_playwright() as p:
     assert not page.locator("#diagram .contact").count()
     page.check("#contacts")
     page.wait_for_selector("#diagram .contact")
+    page.reload()
+    page.wait_for_selector("#generate:enabled")
+    assert page.input_value("#mixedCircles")=="0"
     assert not errors, errors
     browser.close()

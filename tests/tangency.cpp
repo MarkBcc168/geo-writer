@@ -101,12 +101,11 @@ static void compare(int n,int m,int seed,bool bench) {
     assert(int(added.size())==2*m);
 }
 
-// Neither circle nor their common tangent has an explicit ID. Mixed
-// can find the shared point only in the second run. Deep also finds it
-// when the point (1,0) has deliberately been omitted.
-static void implicit(bool known,int extra=0) {
-    Scene g({},1);
-    g.opt.tangencies=known?"mixed":"deep";
+// Neither circle nor their common tangent has an explicit ID.
+static int implicit(bool known,int extra=0,int budget=-1,int seed=1) {
+    Scene g({},seed);
+    g.opt.tangencies=budget<0?"deep":"mixed";
+    if (budget>=0) g.opt.mixedCircles=budget;
     vector<Point> p;
     // Put the defining points last so this also tests later batches.
     auto draw=[&]{return 5+generate_canonical<double,53>(g.rng);};
@@ -119,6 +118,7 @@ static void implicit(bool known,int extra=0) {
         g.obj.push_back(o);
     }
     int lines=0,circles=0;
+    auto rng=g.rng;
     for (auto& h:findTangencies(g,{})) {
         auto a=g.obj[h.terms[0][0]].value[0],b=g.obj[h.terms[1][0]].value[0];
         auto target=[](Shape w){return close(w.r,1) && (close(abs(w.p)) || close(abs(w.p-Point(2,0))));};
@@ -126,13 +126,24 @@ static void implicit(bool known,int extra=0) {
         if (h.kind==TangentLine && close(a.p.real(),1) && close(a.d.real())) lines++;
         if (h.kind==TangentCircle && target(a)) circles++;
     }
-    assert(lines==2 && circles==1);
+    assert(g.rng==rng);
+    assert(circles==(lines>0));
+    return lines;
 }
 
 int main(int argc,char**) {
-    implicit(false);
-    implicit(false,25); // 33 points, no explicit targets or contact point
-    implicit(true);
+    assert(implicit(false)==2);
+    assert(implicit(false,25)==2); // Later batches, omitted contact
+    assert(implicit(true,0,0)==2);
+    assert(implicit(false,0,0)==0);
+    assert(implicit(false,0,64)==2); // All 56 triples fit
+    int hits=0;
+    for (int seed=1;seed<=128;seed++) {
+        int count=implicit(false,0,1,seed);
+        assert(count<=1 && count==implicit(false,0,1,seed));
+        hits+=count;
+    }
+    assert(hits>0 && hits<128);
     Shape c{{0,0},{},1};
     assert(!touches(c,c,false));
     assert(!touches(c,{{0,0},{},2},false));

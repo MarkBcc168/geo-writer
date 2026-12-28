@@ -31,6 +31,7 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
         return value==b;
     };
     if (key=="mode") opt.proof=choice("generate","proof");
+    else if (key=="mixed_circles") opt.mixedCircles=number(value,0,numeric_limits<int>::max());
     else if (key=="tangencies") {
         if (value!="explicit" && value!="mixed" && value!="deep")
             throw runtime_error("tangencies expects explicit, mixed or deep");

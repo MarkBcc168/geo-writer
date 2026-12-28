@@ -133,10 +133,13 @@ M = midpoint(B, C)</textarea>
                 <small id="kindCount"></small></summary>
                 <div id="kinds"></div>
                 <label>Tangency search <select id="tangencies">
-                  <option value="mixed">Mixed (including known contacts)</option>
+                  <option value="mixed">Mixed (known contacts + sample)</option>
                   <option value="explicit">Declared objects only</option>
                   <option value="deep">Deep (can be slow for many points)</option>
                 </select></label>
+                <label>Extra circumcircles per trial (mixed only)
+                  <input type="number" id="mixedCircles" min="0" step="1" value="64">
+                </label>
               </details>
               <details>
                 <summary><div class="icon-wrapper"> 
