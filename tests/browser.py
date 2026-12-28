@@ -99,7 +99,7 @@ with sync_playwright() as p:
     page.locator("#error", has_text=message).wait_for()
     page.fill("#source","triangle(A,B,C)\nl=line(B,C)\nw=incircle(A,B,C)")
     page.locator("summary",has_text="Coincidences to detect").click()
-    assert page.input_value("#mixedCircles")=="64"
+    assert page.input_value("#mixedCircles")=="256"
     page.fill("#mixedCircles","0")
     page.select_option("#tangencies","explicit")
     page.wait_for_selector("#generate:enabled")
