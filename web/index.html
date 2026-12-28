@@ -67,7 +67,10 @@ M = midpoint(B, C)</textarea>
                     <g fill="#183e38" font-family="Georgia" font-style="italic" font-size="16"><text x="56" y="16">A</text><text x="25" y="119">B</text><text x="152" y="119">C</text><text x="85" y="128">M</text></g>
                   </svg>
                   <div>
-                    <h3>Example input</h3><p>Use A = point() for a free point or E = point(line(A,C)) for a sliding point on a line or on a circle.</p><code>triangle(A, B, C)<br>M = midpoint(B, C)<br>m = line(A, M)</code>
+                    <h3>Example input</h3><p>Use <code style="font-size:10pt">A = point()</code> 
+                      for a free point or <code style="font-size:10pt">E = point(line(A,C))</code> 
+                      for a sliding point on a line or on a circle.
+                    </p><code>triangle(A, B, C)<br>M = midpoint(B, C)<br>m = line(A, M)</code>
                     <p>Write one definition per line.</p>
                     <button type="button" class="plain" id="sample">
                     <div class="icon-wrapper">
@@ -83,30 +86,30 @@ M = midpoint(B, C)</textarea>
                   <p> Start with one of the following initial configurations.
                   <table id="start-ref">
                     <tr><td><code>A = point()</code></td><td>free point</td></tr>
-                    <tr><td><code>E = point(k)</code></td><td>point moving on a line or circle k</td></tr>
+                    <tr><td><code>E = point(k)</code></td><td>point moving on a line or circle \(k\)</td></tr>
                     <tr>
                       <td><code>triangle(A,B,C)</code></td>
-                      <td>triangle ABC</td>
+                      <td>triangle \(\triangle ABC\)</td>
                     </tr>
                     <tr>
                       <td><code>triangle_side(A,B,C,D)</code></td>
-                      <td>triangle ABC with point D on side BC</td>
+                      <td>triangle \(\triangle ABC\) with point \(D\) on side \(\overline{BC}\)</td>
                     </tr>
                     <tr>
                       <td><code>quadrilateral(A,B,C,D)</code></td>
-                      <td>quadrilateral ABCD</td>
+                      <td>quadrilateral \(\square ABCD\)</td>
                     </tr>
                     <tr>
                       <td><code>cyclic_quadrilateral(A,B,C,D)</code></td>
-                      <td>cyclic quadrilateral ABCD</td>
+                      <td>cyclic quadrilateral \(\square ABCD\)</td>
                     </tr>
                   </table>
                   </p>
                   <p><b>Tips</b></p>
                   <ul>
                   <li>Write one definition per line.
-                  <li>Tools can be nested freely in one line, such as <code>X = antipode(A, circumcircle(A, B, C))</code>.</li> 
-                  <li>Prefix helpers with <code>_</code>, such as <code>_l = line(A,B)</code>, to exclude it from random sampling.</li>
+                  <li>Tools can be nested freely in one line, such as <code style="font-size:10pt">X = antipode(A, circumcircle(A, B, C))</code>.</li> 
+                  <li>Prefix helpers with <code style="font-size:10pt">_</code>, such as <code style="font-size:10pt">_l = line(A,B)</code>, to exclude it from random sampling.</li>
                   </ul>
                   <p><b>Construction tools references</b></p>
                   <table id="ref"></table>
@@ -133,12 +136,12 @@ M = midpoint(B, C)</textarea>
                 <small id="kindCount"></small></summary>
                 <div id="kinds"></div>
                 <label>Tangency search <select id="tangencies">
-                  <option value="mixed">Mixed (known contacts + sample)</option>
+                  <option value="mixed">Mixed (known tangency points + randomly chosen extra circles)</option>
                   <option value="explicit">Declared objects only</option>
-                  <option value="deep">Deep (can be slow for many points)</option>
+                  <option value="deep">Deep (all circumcircles, can be slow for many points)</option>
                 </select></label>
                 <label>Extra circumcircles per trial (mixed only)
-                  <input type="number" id="mixedCircles" min="0" step="1" value="64">
+                  <input type="number" id="mixedCircles" min="0" step="1" value="512">
                 </label>
               </details>
               <details>
@@ -337,7 +340,7 @@ M = midpoint(B, C)</textarea>
       <li>\(N\) counts nonlinear operations after discounts (see below).</li>
       <li>\(H\) counts original circumcenters, orthocenters and circumcircles, plus all incenters, excenters, incircles, angle bisectors and arc midpoints. 
       <li>\(R\) is \(1\) if any of the latter five types occur and \(0\) otherwise.</li>
-      <li>\(V\) is \(2\) for angle groups, \(1\) for equal lengths and \(0\) otherwise.</li>
+      <li>\(V\) is the cost of verification, which is \(3\) for tangency, \(2\) for equal angles, \(1\) for equal lengths and \(0\) otherwise.</li>
       <li>\(P\) is a total degree of freedom of the picture. Each free point contributes \(2\), each point along line / circle contributes \(1\), and fully constrained points contributes \(0\).
       </ul>
       Shared dependencies count once. The estimator uses construction types and dependencies only. Nested radicals and long equality chains were outside the calibration sample.</p>

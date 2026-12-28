@@ -304,6 +304,9 @@ summary small {
   display: block;
   margin-top: 10px;
 }
+#kinds{
+  margin-bottom: 10px;
+}
 #running {
   max-width: 550px;
   margin: 8vh auto;

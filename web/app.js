@@ -50,6 +50,7 @@ function boot() {
         $('ref').innerHTML += `<tr><td><code>${rows[i]+'('+rows[i+1]+')'}</code></td> <td>${rows[i+2]}</td></tr>`
         tools.push(rows[i])
       }
+      MathJax.typesetPromise()
       choices('tools',tools,tools,'toolCount')
       symmetry(saved.symmetry??'B,C')
     } else if (data.trial) {
