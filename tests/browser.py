@@ -21,6 +21,9 @@ with sync_playwright() as p:
     page.wait_for_selector("#diagram .handle")
     page.screenshot(path="explore.png")
     page.click("#rename summary")
+    page.locator("#names input").first.fill("X_{P_B}")
+    page.wait_for_selector("#diagram tspan tspan")
+    assert page.locator("#definitions sub sub").first.text_content() == "B"
     page.locator("#names input").first.fill("X_{BC}")
     page.wait_for_selector("#diagram tspan")
     page.context.grant_permissions(["clipboard-read","clipboard-write"])
@@ -87,12 +90,12 @@ with sync_playwright() as p:
     assert "M = point(line(B, C))" in page.inner_text("#replacements")
     page.click("#autoRename")
     page.click("#rename summary")
-    page.locator("#names input").last.fill("X_B")
-    assert page.locator("#replacements sub").first.text_content() == "B"
+    page.locator("#names input").last.fill("X_{P_B}")
+    assert page.locator("#replacements sub sub").first.text_content() == "B"
     page.click("#copyConstruction")
     page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
     copied = page.evaluate("navigator.clipboard.readText()")
-    assert "X_B = midpoint(B, C)" in copied and "Goal: collinear(B, C, X_B)" in copied
+    assert "X_{P_B} = midpoint(B, C)" in copied and "Goal: collinear(B, C, X_{P_B})" in copied
     assert "point(line(" not in copied
     page.click("#clearFilters")
     assert page.locator("#noMarkers").is_checked()==False

@@ -1,6 +1,6 @@
-import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=3'
-import {autoLabels} from './labels.js'
-import {diagram} from './diagram.js'
+import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=4'
+import {autoLabels} from './labels.js?v=4'
+import {diagram} from './diagram.js?v=4'
 
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})

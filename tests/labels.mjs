@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {autoLabels} from '../web/labels.js'
-import {readGraph,constructionRows,constructionText} from '../web/report.js'
+import {labelParts,readGraph,constructionRows,constructionText} from '../web/report.js'
 
 const text = `triangle
 @pair 1 2
@@ -40,7 +40,7 @@ const graph=readGraph(text)
 const all={deps:graph.objects.map(o=>o.id)}
 const labels=autoLabels(graph,all,'B,C')
 assert.deepEqual(Object.values(labels),[
-  'A','B','C','BC','CA','AB','D','E','F','H','I','J','O','O_B','O_C','M_A','M_B',
+  'A','B','C','BC','CA','AB','D','E','F','H','I','I_B','O','O_B','O_C','M_A','M_B',
   "B'","C'",'(ABC)','(AB)','(A,C)','E_1','F_1','l_E','k_E',"A'"
 ])
 assert.throws(()=>readGraph(text.replace('@pair 1 2','@pair 1 3')))
@@ -49,7 +49,7 @@ const names=autoLabels(graph,group,'B,C',{7:'X_B',0:'A_{BC}'})
 assert.equal(constructionText(constructionRows(graph,group),i=>names[i]),
   'triangle(A_{BC}, B, C)\nCA_{BC} = line(C, A_{BC})\nA_{BC}B = line(A_{BC}, B)\n'+
   'X_B = point(CA_{BC})\n(A_{BC}BC) = circumcircle(A_{BC}, B, C)\n'+
-  'l_{XB} = perpendicular_line(X_B, A_{BC}B)\nGoal: tangent_line(l_{XB}, (A_{BC}BC))')
+  'l_{X_B} = perpendicular_line(X_B, A_{BC}B)\nGoal: tangent_line(l_{X_B}, (A_{BC}BC))')
 assert.equal(constructionText(constructionRows(graph,group.alts[0]),i=>names[i]),
   'given(A_{BC}, C)\nCA_{BC} = line(C, A_{BC})\nX_B = point(CA_{BC})\nGoal: collinear(A_{BC}, C, X_B)')
 const old=readGraph('triangle\nA given P\nB given P\nC given P\nx line L 0 1\ny line L 2 0\n'+
@@ -60,4 +60,31 @@ assert.deepEqual([legacy[8],legacy[9],legacy[10]],['P','D','D_1'])
 const pair=readGraph('triangle\nA given P\nB given P\nC given P\nu line L 0 1\nv line L 2 0\n'+
   'x perpendicular_line L 1 4\ny perpendicular_line L 2 3\nh foot P 0 5\nk foot P 0 6')
 const sym=autoLabels(pair,{deps:pair.objects.map(o=>o.id)},'B,C',{0:'P'})
-assert.deepEqual([sym[7],sym[8]],['R','S'])
+assert.deepEqual([sym[7],sym[8]],['X','Y'])
+
+// Compare axes and arc anchors even when more than one pair is swapped.
+function namesFor(rows,manual={}) {
+  const g=readGraph(['triangle','A given P','B given P','C given P','P point P',...rows].join('\n'))
+  return autoLabels(g,{deps:g.objects.map(o=>o.id)},'',manual)
+}
+const axes=['u line L 0 1','v line L 2 0','x reflect_line P 3 4','y reflect_line P 3 5']
+for (const pairs of [[],['@pair 1 2','@pair 6 7']]) {
+  const n=namesFor([...pairs,...axes,'t parallel_line L 6 5'])
+  assert.deepEqual([n[6],n[7],n[8]],['P_B','P_C','l_{P_B}'])
+}
+assert.equal(namesFor(axes.slice(0,3))[6],"P'")
+const nested=namesFor(axes,{1:'X_1',2:'X_2'})
+assert.deepEqual([nested[6],nested[7]],['P_{X_1}','P_{X_2}'])
+assert.equal(namesFor(axes,{3:'P_A'})[6],'P_{A,B}')
+const ambiguous=namesFor(['u line L 0 1','v perpendicular_bisector L 0 1',
+  'x reflect_line P 3 4','y reflect_line P 3 5'])
+assert.deepEqual([ambiguous[6],ambiguous[7]],['P_1','P_2'])
+const multi=namesFor(['@pair 1 2','@pair 4 5','@pair 8 9','@pair 10 11','@pair 12 13',
+  'E point P','F point P','u line L 1 4','v line L 5 2',
+  'x reflect_line P 3 6','y reflect_line P 3 7',
+  'm arc_midpoint P 1 0 4','n arc_midpoint P 5 0 2',
+  'r opposite_arc_midpoint P 0 1 2','s opposite_arc_midpoint P 0 2 1'])
+assert.deepEqual(Object.values(multi).slice(8),['P_B','P_C','M_B','M_C','N_B','N_C'])
+assert.deepEqual(labelParts('l_{P_{X_1}}Q_C'),['l',['P',['X',['1']]],'Q',['C']])
+assert.deepEqual(labelParts('P_{X_B'),['P_{X_B'])
+assert.deepEqual(labelParts('_123'),['_123'])

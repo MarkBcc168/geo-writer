@@ -104,9 +104,53 @@ export function readGraph(text) {
   return {header,roots,objects,ids,groups,variables,pairs}
 }
 
+// A nested array represents a subscript. Parse braces once and keep
+// unfinished edits literal. The depth limit bounds work on imported labels.
 export function labelParts(name) {
-  const m = /^(.+?)_(?:\{([^{}]+)\}|([^{}]+))$/.exec(name)
-  return m ? [m[1],m[2]||m[3]] : [name]
+  const parts=[], stack=[parts]
+  let start=0
+  for (let i=1;i<name.length;i++) {
+    const row=stack.at(-1)
+    if (name[i]==='}' && stack.length>1) {
+      if (start<i) row.push(name.slice(start,i))
+      stack.pop()
+      start=i+1
+    } else if (name[i]==='_' && /[\p{L}\d'*’}]/u.test(name[i-1])) {
+      if (name[i+1]==='{') {
+        if (stack.length>=16) return [name]
+        if (start<i) row.push(name.slice(start,i))
+        row.push([])
+        stack.push(row.at(-1))
+        start=i+2
+        i++
+      } else {
+        const index=/^(\d+|\p{L})/u.exec(name.slice(i+1))?.[0]
+        if (!index) continue
+        row.push(name.slice(start,i),[index])
+        i+=index.length
+        start=i+1
+      }
+    }
+  }
+  if (stack.length!==1) return [name]
+  if (start<name.length) parts.push(name.slice(start))
+  return parts
+}
+
+export function appendLabel(node,name,svg=false) {
+  function append(parent,parts) {
+    for (const part of parts) {
+      if (typeof part==='string') { parent.append(part); continue }
+      const sub=svg ? document.createElementNS(node.namespaceURI,'tspan') : document.createElement('sub')
+      if (svg) {
+        sub.setAttribute('baseline-shift','sub')
+        sub.setAttribute('font-size','75%')
+      }
+      append(sub,part)
+      parent.append(sub)
+    }
+  }
+  append(node,labelParts(name))
 }
 
 // Keep literal text and numeric object IDs separate until the final render.
@@ -152,15 +196,7 @@ export function appendParts(node,parts,label) {
   node.replaceChildren()
   for (const part of parts) {
     if (typeof part==='string') { node.append(part); continue }
-    const name=label(part)
-    let offset=0
-    for (const m of name.matchAll(/(?<=[\p{L}\d'*’}])_(?:\{([^{}]+)\}|(\d+|\p{L}))/gu)) {
-      const sub=document.createElement('sub')
-      sub.textContent=m[1]||m[2]
-      node.append(name.slice(offset,m.index),sub)
-      offset=m.index+m[0].length
-    }
-    node.append(name.slice(offset))
+    appendLabel(node,label(part))
   }
 }
 
