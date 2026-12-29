@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>GeoWriter</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=info,feedback,upload,download,build,settings,construction,shapes,polyline,help,arrow_left_alt,arrow_right_alt,open_in_new,new_window,filter_alt,edit,content_copy,lightbulb,edit_square,sticky_note_2,undo" />
     <script id="MathJax-script" async="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
@@ -302,7 +303,7 @@ M = midpoint(B, C)</textarea>
       A typical run of the program consists of the following.
       <ul>
       <li> The user specifies an initial geometric configuration to be searched. </li>
-      <li> The system randomly generates a specified number of additional points, and then look for coincidences (such as collinear and concyclic points). </li>
+      <li> The system randomly generates a specified number of additional points, and then look for coincidences (such as collinear and concyclic points) . </li>
       <li> To filter out trivial or routine problems, the system uses a prover optimized for speed to search for a routine proof of each problem. If a problem can be proved by a prover, it is deemed too simple and is filtered out. </li>
       <li> Problems that survived the prover undergo some postprocessing, including grouping theorems by equivalence (known to a prover) and searching for simpler definition of each point using a hand-written set of <a href="https://github.com/MarkBcc168/geo-writer/tree/main/simplifications">simplification rules</a>. </li>
       <li> The output is an interactive report of problems that a human solver can solve, evaluate, and possibly develop into a usable contest problem. The report includes the number of points and the "bash score", which attempts to estimate the bash complexity of a problem. </li>

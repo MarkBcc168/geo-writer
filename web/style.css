@@ -105,7 +105,7 @@ button.plain {
   padding: 0 7px 0 0;
 }
 button.brand {
-  font-family: Noto Sans;
+  font-family: "Noto Sans";
   display: flex;
   align-items: center;
   gap: 9px;
@@ -161,25 +161,25 @@ code{
 }
 .eyebrow {
   color: var(--teal);
-  font-family: Noto Sans;
+  font-family: "Noto Sans";
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 2px;
 }
 h1 {
-  font-family: Noto Sans;
+  font-family: "Noto Sans";
   font-size: 27px;
   line-height: 1.2;
   margin: 12px 0;
 }
 h2 {
-  font-family: Noto Sans;
+  font-family: "Noto Sans";
   font-size: 20px;
   margin-top: 12px;
   margin-bottom: 18px;
 }
 h3 {
-  font-family: Noto Sans;
+  font-family: "Noto Sans";
   font-size: 16px;
   margin-bottom: 10px;
 }
@@ -418,7 +418,7 @@ progress {
   display: block;
   margin-bottom: 4px;
   text-transform: uppercase;
-  font-family: Noto Sans;
+  font-family: "Noto Sans";
   font-size: 12px;
   font-weight: 600;
 }
