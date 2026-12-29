@@ -23,6 +23,17 @@ with sync_playwright() as p:
     page.click("#rename summary")
     page.locator("#names input").first.fill("X_{BC}")
     page.wait_for_selector("#diagram tspan")
+    page.context.grant_permissions(["clipboard-read","clipboard-write"])
+    original = page.locator("#definitions").inner_text()
+    page.click("#autoRename")
+    assert page.locator("#names input").first.input_value() == "X_{BC}"
+    page.click("#copyConstruction")
+    page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert "X_{BC}" in copied and "\nGoal: " in copied
+    page.click("#undoRename")
+    assert page.locator("#definitions").inner_text() == original
+    page.click("#autoRename")
     h = page.locator("#diagram .handle").first
     h.scroll_into_view_if_needed()
     box = h.bounding_box()
@@ -43,6 +54,8 @@ with sync_playwright() as p:
     page.set_input_files("#file",path)
     page.wait_for_selector("#diagram tspan")
     assert "XBC" in page.locator("#diagram").text_content()
+    page.click("#undoRename")
+    assert page.locator("#definitions").inner_text() == original
     page.select_option("#sort","bash")
     page.set_viewport_size({"width":390,"height":840})
     page.screenshot(path="mobile.png")
@@ -72,6 +85,15 @@ with sync_playwright() as p:
     page.click("#generalizations summary")
     assert "Type A" in page.inner_text("#replacements")
     assert "M = point(line(B, C))" in page.inner_text("#replacements")
+    page.click("#autoRename")
+    page.click("#rename summary")
+    page.locator("#names input").last.fill("X_B")
+    assert page.locator("#replacements sub").first.text_content() == "B"
+    page.click("#copyConstruction")
+    page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert "X_B = midpoint(B, C)" in copied and "Goal: collinear(B, C, X_B)" in copied
+    assert "point(line(" not in copied
     page.click("#clearFilters")
     assert page.locator("#noMarkers").is_checked()==False
     assert page.input_value("#sort")=="bash"

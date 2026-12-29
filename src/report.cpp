@@ -375,6 +375,7 @@ Ids Report::registerObjects(const Scene& g) {
         catalog.obj.assign(g.obj.begin(),g.obj.begin()+g.roots);
         for (int i=0;i<g.initial;i++) catalog.names.emplace(g.obj[i].name,i);
     }
+    int firstNew=first?0:int(catalog.obj.size());
     Ids ids(g.obj.size());
     iota(ids.begin(),ids.end(),0);
     // Helpers introduced by cleanup can change the prefix length and order.
@@ -394,6 +395,12 @@ Ids Report::registerObjects(const Scene& g) {
             catalog.names[o.name]=ids[i];
             catalog.obj.push_back(move(o));
         }
+    }
+    // A partner may be registered later in this trial. Translate both
+    // endpoints only after every local object has its catalog ID.
+    for (int i=firstNew;i<int(catalog.obj.size());i++) {
+        int& partner=catalog.obj[i].twin;
+        if (partner>=0) partner=ids.at(partner);
     }
     return ids;
 }

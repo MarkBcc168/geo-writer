@@ -1,3 +1,4 @@
+import './labels.mjs'
 import {readGraph} from "../web/report.js"
 import assert from 'node:assert/strict'
 import create from '../web/engine.mjs'
@@ -72,6 +73,9 @@ assert.ok(matches(g,limits,[],['parallelogram','two right angles']))
 for (const kind of ['quadrilateral','cyclic_quadrilateral']) {
   const text=call(0,'points=0\nshow_easy=true\nsymmetry=A,B,C,D\n'+kind+'(A,B,C,D)\nX=reflect_point(A,C)')
   assert.match(text,/reflect_point P 1 3/)
+  const graph=readGraph(text)
+  assert.equal(graph.pairs.get(0),1)
+  assert.equal(graph.pairs.get(graph.ids.get('X')),5)
 }
 const ortho = 'triangle(A,B,C)\nH=orthocenter(A,B,C)\nE=point(line(A,C))\nF=intersect(line(A,B),perpendicular_line(H,line(H,E)))'
 assert.match(call(3,Array.from({length:10},(_,i)=>'P'+i+'=point()').join('\n')),/truncated:/)
