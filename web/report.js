@@ -8,10 +8,16 @@ export function readGraph(text) {
   const [header,...lines] = text.trimEnd().split('\n')
   const roots = {general:1,triangle:3,triangle_side:4,quadrilateral:4,cyclic_quadrilateral:4}[header]
   if (!Number.isInteger(roots)) throw Error('Invalid base configuration')
-  const objects = [], ids = new Map(), groups = []
+  const pairs = new Map(), objects = [], ids = new Map(), groups = []
   const end = lines.indexOf('')
   // Empty reports have no separator after trimming the final newline.
   for (const line of lines.slice(0,end<0 ? lines.length : end)) {
+    if (/^@pair \d+ \d+$/.test(line)) {
+      const [,i,j]=line.split(' ').map(Number)
+      if (i>=j || pairs.has(i) || pairs.has(j)) throw Error('Invalid symmetry pair')
+      pairs.set(i,j).set(j,i)
+      continue
+    }
     const [name,op,type,...parents] = line.split(' ')
     const args = parents.map(Number), id = objects.length
     if (!name || !op || !/^[PLC]$/.test(type) || ids.has(name) ||
@@ -23,6 +29,7 @@ export function readGraph(text) {
     ids.set(name,id)
   }
   if (objects.length<roots) throw Error('Missing base points')
+  for (const i of pairs.keys()) if (objects[i]?.type!=='P') throw Error('Invalid symmetry point')
   function statement(value) {
     if (value.startsWith('tangent_')) {
       const match=/^(tangent_line|tangent_circle)\(([^(), ]+), ([^(), ]+)\)$/.exec(value)
@@ -75,7 +82,7 @@ export function readGraph(text) {
   }
   const variables=objects.filter(o=>o.op==='given'||o.op==='point')
   variables.forEach((o,slot)=>o.slot=slot)
-  return {header,roots,objects,ids,groups,variables}
+  return {header,roots,objects,ids,groups,variables,pairs}
 }
 
 export function labelParts(name) {
@@ -83,28 +90,58 @@ export function labelParts(name) {
   return m ? [m[1],m[2]||m[3]] : [name]
 }
 
-export function formatFormula(value,graph,label){
-  let result = ""
-  let offset = 0
+// Keep literal text and numeric object IDs separate until the final render.
+// This also avoids parsing commas and parentheses in a renamed circle twice.
+function formulaParts(value,graph) {
+  const parts=[]
+  let offset=0
   for (const match of value.matchAll(/(?<=[(,])\s*([^(),\s]+)(?=[,)])/g)) {
-    const id = graph.ids.get(match[1])
+    const id=graph.ids.get(match[1])
     if (id===undefined) continue
-    const start = match.index + match[0].length-match[1].length
-    const [base,index] = labelParts(label(id))
-    result += value.slice(offset,start) + base
-    if (index) {
-      const sub = document.createElement('sub')
-      sub.textContent = index
-      result += "<sub>" + index + "</sub>"
-    }
-    offset = start+match[1].length
+    const start=match.index+match[0].length-match[1].length
+    parts.push(value.slice(offset,start),id)
+    offset=start+match[1].length
   }
-  return result + value.slice(offset)
+  return [...parts,value.slice(offset)]
+}
+
+export function constructionRows(graph,statement) {
+  const rows=[], general=graph.header==='general'
+  const given=statement.deps.filter(i=>i<graph.roots)
+  const call=(op,args)=>[op+'(', ...args.flatMap((i,k)=>k?[', ',i]:[i]), ')']
+  if (!general && given.length)
+    rows.push(call(given.length===graph.roots?graph.header:'given',given))
+  for (const i of statement.deps) {
+    const {op,args}=graph.objects[i]
+    if (op==='given' && !general) continue
+    rows.push([i,' = ',...call(op==='given'?'point':op,args)])
+  }
+  rows.push(['Goal: ',...formulaParts(statement.value,graph)])
+  return rows
+}
+
+export function constructionText(rows,label) {
+  return rows.map(row=>row.map(p=>typeof p==='number'?label(p):p).join('')).join('\n')
+}
+
+export function appendParts(node,parts,label) {
+  node.replaceChildren()
+  for (const part of parts) {
+    if (typeof part==='string') { node.append(part); continue }
+    const name=label(part)
+    let offset=0
+    for (const m of name.matchAll(/(?<=[\p{L}\d'*’}])_(?:\{([^{}]+)\}|(\d+|\p{L}))/gu)) {
+      const sub=document.createElement('sub')
+      sub.textContent=m[1]||m[2]
+      node.append(name.slice(offset,m.index),sub)
+      offset=m.index+m[0].length
+    }
+    node.append(name.slice(offset))
+  }
 }
 
 export function appendFormula(node,value,graph,label) {
-  node.replaceChildren()
-  node.innerHTML += formatFormula(value, graph, label)
+  appendParts(node,formulaParts(value,graph),label)
 }
 
 export function matches(group,f,types,special) {

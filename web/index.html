@@ -250,7 +250,12 @@ M = midpoint(B, C)</textarea>
               <div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div>
             </div>
             <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label><label class="check"><input id="contacts" type="checkbox" checked> Contact points</label></p>
-            <h3>Construction</h3>
+            <div class="construction-head">
+              <h3>Construction</h3>
+              <button id="copyConstruction" aria-live="polite" title="Copy definitions and goal as plain text">Copy</button>
+              <button id="autoRename" title="Suggest Olympiad labels and keep manual names">Auto-rename</button>
+              <button id="undoRename" hidden>Undo</button>
+            </div>
             <div id="definitions"></div>
             <div id="goal"></div>
             <details id="rename">

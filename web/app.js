@@ -1,4 +1,5 @@
-import {readGraph,kinds,display_kinds,markers,matches,appendFormula,labelParts} from './report.js'
+import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,constructionRows,constructionText} from './report.js'
+import {autoLabels} from './labels.js'
 import {diagram} from './diagram.js'
 
 const $ = id=>document.getElementById(id)
@@ -252,7 +253,8 @@ $('save').onclick=()=>{
 function openReport(data) {
   if (data.version!==1 || typeof data.options?.seed!=='string') throw Error('Unsupported report format')
   const parsed=readGraph(data.text)
-  for (const set of Object.values(data.labels))
+  data.manual ??= {}
+  for (const set of [...Object.values(data.labels),...Object.values(data.manual)])
     if (!set || Object.values(set).some(x=>typeof x!=='string')) throw Error('Invalid labels')
   for (const points of Object.values(data.positions))
     if (!Array.isArray(points)||points.length!==parsed.variables.length||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))
@@ -340,7 +342,61 @@ function select(group) {
   $('rename').open=false
   show(group)
 }
+// A manual map exists while automatic naming is enabled for this group.
+// Keep edits in it so Undo removes only our suggestions, even after import.
+function suggest() {
+  const manual=report.manual[current.index]
+  const primary=autoLabels(graph,active,report.options.symmetry,manual)
+  const deps=[...new Set([current,...current.alts].flatMap(s=>s.deps))].sort((a,b)=>a-b)
+  labels=report.labels[current.index]=current.alts.length
+    ? autoLabels(graph,{deps},report.options.symmetry,primary) : primary
+}
+function refreshNames() {
+  $('undoRename').hidden=!report.manual[current.index]
+  $('names').querySelectorAll('input').forEach((input,k)=>{
+    if (input!==document.activeElement) input.value=label(active.deps[k])
+  })
+  render()
+  board.redraw()
+}
+$('autoRename').onclick=()=>{
+  report.manual[current.index]??={...labels}
+  suggest()
+  refreshNames()
+}
+$('undoRename').onclick=()=>{
+  labels=report.labels[current.index]=report.manual[current.index]
+  delete report.manual[current.index]
+  refreshNames()
+}
+
+let copyTimer
+$('copyConstruction').onclick=async()=>{
+  const button=$('copyConstruction')
+  const text=constructionText(constructionRows(graph,active),label)
+  let copied=false
+  try {
+    await navigator.clipboard.writeText(text)
+    copied=true
+  } catch {
+    // Non-secure hosts may still support copying a selected text area.
+    const field=el('textarea')
+    field.value=text
+    field.style.position='fixed'
+    field.style.top='0'
+    document.body.append(field)
+    field.select()
+    try { copied=document.execCommand('copy') } catch {}
+    field.remove()
+    button.focus()
+  }
+  button.textContent=copied?'Copied!':'Copy failed'
+  clearTimeout(copyTimer)
+  copyTimer=setTimeout(()=>button.textContent='Copy',1800)
+}
+
 function show(statement) {
+  $('undoRename').hidden=!report.manual[current.index]
   active=statement
   $('names').replaceChildren()
   for (const i of active.deps) {
@@ -350,9 +406,12 @@ function show(statement) {
     input.value=label(i)
     input.maxLength=40
     input.oninput=()=>{
-      labels[i]=input.value.trim()
-      render()
-      board.redraw()
+      const manual=report.manual[current.index]
+      const edits=manual||labels
+      if (input.value.trim()) edits[i]=input.value.trim()
+      else delete edits[i]
+      if (manual) suggest()
+      refreshNames()
     }
     row.append(input)
     $('names').append(row)
@@ -364,23 +423,13 @@ function render() {
   const formula=(node,str)=>appendFormula(node,str,graph,label)
   formula($('claim'),active.value)
   formula($('list').children[visible.indexOf(current)].children[1],current.value)
-  $('definitions').replaceChildren()
-  const given=active.deps.filter(i=>i<graph.roots)
-  const base=el('div')
-  formula(base,(given.length===graph.roots?graph.header:'given')+'('+given.map(i=>graph.objects[i].name).join(', ')+')')
-  if (graph.header!=='general' && given.length) $('definitions').append(base)
-  for (const i of active.deps) {
-    const o=graph.objects[i]
-    if (o.op==='given' && graph.header!=='general') continue
-    const row=el('div'),rhs=el('span')
-    const [name,index]=labelParts(label(i))
-    row.append(name)
-    if (index) row.append(el('sub',index))
-    formula(rhs,(o.op==='given'?'point':o.op)+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')')
-    row.append(' = ',rhs)
-    $('definitions').append(row)
-  }
-  formula($('goal'),"Goal: " + active.value)
+  const rows=constructionRows(graph,active)
+  appendParts($('goal'),rows.pop(),label)
+  $('definitions').replaceChildren(...rows.map(parts=>{
+    const row=el('div')
+    appendParts(row,parts,label)
+    return row
+  }))
   $('equivs').replaceChildren()
   for (const alt of [current,...current.alts]) {
     const b=el('button')
