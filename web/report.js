@@ -3,15 +3,24 @@ export const kinds = ['collinear','cyclic','parallel','perpendicular','equal','a
 export const display_kinds = ['collinear points', 'cyclic quadrilaterals', 'parallel lines', 'perpendicular lines', 'equal lengths', 'equal angles', 'line–circle tangencies', 'circle–circle tangencies']
 export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two right angles']
 
+// Object names can be nested inside a proposed point definition.
+const operands = value=>value.matchAll(/(?:^|(?<=[(,])\s*)([^(),\s]+)(?=[,)]| = point\()/g)
+
 export function readGraph(text) {
   if (typeof text !== 'string') throw Error('Expected a Geo Writer report')
   const [header,...lines] = text.trimEnd().split('\n')
   const roots = {general:1,triangle:3,triangle_side:4,quadrilateral:4,cyclic_quadrilateral:4}[header]
   if (!Number.isInteger(roots)) throw Error('Invalid base configuration')
-  const objects = [], ids = new Map(), groups = []
+  const pairs = new Map(), objects = [], ids = new Map(), groups = []
   const end = lines.indexOf('')
   // Empty reports have no separator after trimming the final newline.
   for (const line of lines.slice(0,end<0 ? lines.length : end)) {
+    if (/^@pair \d+ \d+$/.test(line)) {
+      const [,i,j]=line.split(' ').map(Number)
+      if (i>=j || pairs.has(i) || pairs.has(j)) throw Error('Invalid symmetry pair')
+      pairs.set(i,j).set(j,i)
+      continue
+    }
     const [name,op,type,...parents] = line.split(' ')
     const args = parents.map(Number), id = objects.length
     if (!name || !op || !/^[PLC]$/.test(type) || ids.has(name) ||
@@ -23,6 +32,7 @@ export function readGraph(text) {
     ids.set(name,id)
   }
   if (objects.length<roots) throw Error('Missing base points')
+  for (const i of pairs.keys()) if (objects[i]?.type!=='P') throw Error('Invalid symmetry point')
   function statement(value) {
     if (value.startsWith('tangent_')) {
       const match=/^(tangent_line|tangent_circle)\(([^(), ]+), ([^(), ]+)\)$/.exec(value)
@@ -41,10 +51,13 @@ export function readGraph(text) {
     if (!terms.length) throw Error('Invalid theorem')
     return statementTerms(value,terms)
   }
-  function statementTerms(value,terms) {
-    const deps = new Set(terms.flatMap(t=>t.args))
+  function dependencies(args) {
+    const deps = new Set(args)
     for (const i of deps) for (const j of objects[i].args) deps.add(j)
-    return {value,terms,deps:[...deps].sort((a,b)=>a-b)}
+    return [...deps].sort((a,b)=>a-b)
+  }
+  function statementTerms(value,terms) {
+    return {value,terms,deps:dependencies(terms.flatMap(t=>t.args))}
   }
   for (const line of lines.slice(end<0 ? lines.length : end+1)) {
     if (line.startsWith('  equivalent: ')) {
@@ -54,13 +67,26 @@ export function readGraph(text) {
     const [claim] = line.split(' [')
     const kind = claim.startsWith('(') ? (claim.includes(' perp ')?'perpendicular':'parallel')
       : claim.startsWith('length')?'equal':claim.split('(')[0]
-    const tags = [...line.matchAll(/\[([^\]]+)\]/g)].map(m=>m[1])
+    const tags = [], generalizations = []
+    for (const [,tag] of line.matchAll(/\[([^\]]+)\]/g)) {
+      const match=/^generalization ([AB]): (.+)$/.exec(tag)
+      if (match) generalizations.push({type:match[1],replacement:match[2]})
+      else tags.push(tag)
+    }
     const unused = line.match(/ unused\((.*?)\)/)?.[1].split(', ') || []
     if (unused.length) tags.push('unused')
     const points = Number(line.match(/num_points\((\d+)\)/)?.[1])
     const bash = Number(line.match(/ bash\((\d+)\)/)?.[1])
     if (!kinds.includes(kind) || !points || !Number.isFinite(bash)) throw Error('Invalid report metrics')
-    groups.push({...statement(claim),kind,tags,unused,points,bash,alts:[],index:groups.length})
+    const primary=statement(claim)
+    // A later independent anchor may be outside the original construction.
+    // Show its definition with the suggestion, preserving the original diagram.
+    for (const item of generalizations) {
+      const idsUsed=[...operands(item.replacement)].map(m=>ids.get(m[1])).filter(i=>i!==undefined)
+      const extra=dependencies(idsUsed).filter(i=>!primary.deps.includes(i))
+      if (extra.length) item.extra=extra
+    }
+    groups.push({...primary,kind,tags,generalizations,unused,points,bash,alts:[],index:groups.length})
   }
   // Keep separate proof scopes for the circles sharing a tangent.
   const byLine=new Map()
@@ -75,36 +101,107 @@ export function readGraph(text) {
   }
   const variables=objects.filter(o=>o.op==='given'||o.op==='point')
   variables.forEach((o,slot)=>o.slot=slot)
-  return {header,roots,objects,ids,groups,variables}
+  return {header,roots,objects,ids,groups,variables,pairs}
 }
 
+// A nested array represents a subscript. Parse braces once and keep
+// unfinished edits literal. The depth limit bounds work on imported labels.
 export function labelParts(name) {
-  const m = /^(.+?)_(?:\{([^{}]+)\}|([^{}]+))$/.exec(name)
-  return m ? [m[1],m[2]||m[3]] : [name]
+  const parts=[], stack=[parts]
+  let start=0
+  for (let i=1;i<name.length;i++) {
+    const row=stack.at(-1)
+    if (name[i]==='}' && stack.length>1) {
+      if (start<i) row.push(name.slice(start,i))
+      stack.pop()
+      start=i+1
+    } else if (name[i]==='_' && /[\p{L}\d'*’}]/u.test(name[i-1])) {
+      if (name[i+1]==='{') {
+        if (stack.length>=16) return [name]
+        if (start<i) row.push(name.slice(start,i))
+        row.push([])
+        stack.push(row.at(-1))
+        start=i+2
+        i++
+      } else {
+        const index=/^(\d+|\p{L})/u.exec(name.slice(i+1))?.[0]
+        if (!index) continue
+        row.push(name.slice(start,i),[index])
+        i+=index.length
+        start=i+1
+      }
+    }
+  }
+  if (stack.length!==1) return [name]
+  if (start<name.length) parts.push(name.slice(start))
+  return parts
 }
 
-export function formatFormula(value,graph,label){
-  let result = ""
-  let offset = 0
-  for (const match of value.matchAll(/(?<=[(,])\s*([^(),\s]+)(?=[,)])/g)) {
-    const id = graph.ids.get(match[1])
-    if (id===undefined) continue
-    const start = match.index + match[0].length-match[1].length
-    const [base,index] = labelParts(label(id))
-    result += value.slice(offset,start) + base
-    if (index) {
-      const sub = document.createElement('sub')
-      sub.textContent = index
-      result += "<sub>" + index + "</sub>"
+export function appendLabel(node,name,svg=false) {
+  function append(parent,parts) {
+    for (const part of parts) {
+      if (typeof part==='string') { parent.append(part); continue }
+      const sub=svg ? document.createElementNS(node.namespaceURI,'tspan') : document.createElement('sub')
+      if (svg) {
+        sub.setAttribute('baseline-shift','sub')
+        sub.setAttribute('font-size','75%')
+      }
+      append(sub,part)
+      parent.append(sub)
     }
-    offset = start+match[1].length
   }
-  return result + value.slice(offset)
+  append(node,labelParts(name))
+}
+
+// Keep literal text and numeric object IDs separate until the final render.
+// This also avoids parsing commas and parentheses in a renamed circle twice.
+function formulaParts(value,graph) {
+  const parts=[]
+  let offset=0
+  for (const match of operands(value)) {
+    const id=graph.ids.get(match[1])
+    if (id===undefined) continue
+    const start=match.index+match[0].length-match[1].length
+    parts.push(value.slice(offset,start),id)
+    offset=start+match[1].length
+  }
+  return [...parts,value.slice(offset)]
+}
+
+const call=(op,args)=>[op+'(', ...args.flatMap((i,k)=>k?[', ',i]:[i]), ')']
+
+export function definitionParts({id,op,args}) {
+  return [id,' = ',...call(op==='given'?'point':op,args)]
+}
+
+export function constructionRows(graph,statement) {
+  const rows=[], general=graph.header==='general'
+  const given=statement.deps.filter(i=>i<graph.roots)
+  if (!general && given.length)
+    rows.push(call(given.length===graph.roots?graph.header:'given',given))
+  for (const i of statement.deps) {
+    const {op}=graph.objects[i]
+    if (op==='given' && !general) continue
+    rows.push(definitionParts(graph.objects[i]))
+  }
+  rows.push(['Goal: ',...formulaParts(statement.value,graph)])
+  return rows
+}
+
+export function constructionText(rows,label) {
+  return rows.map(row=>row.map(p=>typeof p==='number'?label(p):p).join('')).join('\n')
+}
+
+export function appendParts(node,parts,label) {
+  node.replaceChildren()
+  for (const part of parts) {
+    if (typeof part==='string') { node.append(part); continue }
+    appendLabel(node,label(part))
+  }
 }
 
 export function appendFormula(node,value,graph,label) {
-  node.replaceChildren()
-  node.innerHTML += formatFormula(value, graph, label)
+  appendParts(node,formulaParts(value,graph),label)
 }
 
 export function matches(group,f,types,special) {

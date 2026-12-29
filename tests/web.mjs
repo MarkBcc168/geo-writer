@@ -1,3 +1,4 @@
+import './labels.mjs'
 import {readGraph} from "../web/report.js"
 import assert from 'node:assert/strict'
 import create from '../web/engine.mjs'
@@ -36,6 +37,21 @@ const report = call(0,'points=3\ntrials=2\nshow_easy=true\ntriangle(A,B,C)\nM=mi
 assert.match(report,/M midpoint P 1 2/)
 assert.match(report,/collinear\(B, C, M/)
 assert.deepEqual(progress,[1,2])
+const lineGroup=readGraph(report).groups.find(g=>g.value==='collinear(B, C, M)')
+const more=report.replace('[generalization A: M = point(line(B, C))]',
+  '[generalization A: M = point(perpendicular_line(A, line(B, C)))]')
+const augmented=readGraph(more).groups.find(g=>g.value===lineGroup.value)
+assert.deepEqual(augmented.generalizations[0].extra,[0])
+assert.deepEqual(augmented.deps,lineGroup.deps)
+assert.deepEqual(lineGroup.generalizations,[{type:'A',replacement:'M = point(line(B, C))'}])
+assert.deepEqual(readGraph(report.replace(/ \[generalization [AB]: [^\]]+\]/g,''))
+  .groups.flatMap(g=>g.generalizations),[])
+const mixed='points=1\nonly=midpoint\nshow_easy=true\ntriangle(A,B,C)\nM=midpoint(A,B)'
+for (const [setting,remaining] of [['a','B'],['b','A']]) {
+  const text=call(0,'filter_generalizations_'+setting+'=true\n'+mixed)
+  const types=readGraph(text).groups.flatMap(g=>g.generalizations.map(item=>item.type))
+  assert.deepEqual([...new Set(types)],[remaining])
+}
 assert.match(call(1,'0 given 0 0\n1 given 4 6\n2 midpoint 0 1'),/2 2 3 0 0 0/)
 assert.match(call(1,'0 line 1 2'),/^!/)
 assert.match(call(0,'triangle(A,B)'),/^!/)
@@ -57,6 +73,9 @@ assert.ok(matches(g,limits,[],['parallelogram','two right angles']))
 for (const kind of ['quadrilateral','cyclic_quadrilateral']) {
   const text=call(0,'points=0\nshow_easy=true\nsymmetry=A,B,C,D\n'+kind+'(A,B,C,D)\nX=reflect_point(A,C)')
   assert.match(text,/reflect_point P 1 3/)
+  const graph=readGraph(text)
+  assert.equal(graph.pairs.get(0),1)
+  assert.equal(graph.pairs.get(graph.ids.get('X')),5)
 }
 const ortho = 'triangle(A,B,C)\nH=orthocenter(A,B,C)\nE=point(line(A,C))\nF=intersect(line(A,B),perpendicular_line(H,line(H,E)))'
 assert.match(call(3,Array.from({length:10},(_,i)=>'P'+i+'=point()').join('\n')),/truncated:/)

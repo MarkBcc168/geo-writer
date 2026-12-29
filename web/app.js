@@ -1,10 +1,12 @@
-import {readGraph,kinds,display_kinds,markers,matches,appendFormula,labelParts} from './report.js'
-import {diagram} from './diagram.js'
+import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=4'
+import {autoLabels} from './labels.js?v=4'
+import {diagram} from './diagram.js?v=4'
 
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
-const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','contacts','tangencies','mixedCircles',...fields]
+const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy',
+                  'filterA','filterB','symmetric','sort','helpers','contacts','tangencies','mixedCircles',...fields]
 const key = 'geo-writer-settings-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
@@ -13,6 +15,16 @@ const pending = new Map()
 const label = i=>labels[i] || graph.objects[i].name
 const board = diagram($,query)
 const initial = $('source').value
+
+function renderMath() {
+  if (window.MathJax && MathJax.typesetPromise) {
+    MathJax.typesetPromise().catch((err) => console.error(err))
+  } else {
+    window.addEventListener('load', () => {
+      MathJax.typesetPromise()
+    }, { once: true })
+  }
+}
 
 function error(message='') {
   $('error').hidden = !message
@@ -36,7 +48,7 @@ function query(action,input,files) {
 }
 function boot() {
   $('generate').disabled=true
-  worker = new Worker('./worker.js',{type:'module'})
+  worker = new Worker('./worker.js'+new URL(import.meta.url).search,{type:'module'})
   worker.onerror=()=>{
     for (const item of pending.values()) item.reject(Error('The geometry worker stopped. Reload or reduce the number of points.'))
     pending.clear()
@@ -50,7 +62,7 @@ function boot() {
         $('ref').innerHTML += `<tr><td><code>${rows[i]+'('+rows[i+1]+')'}</code></td> <td>${rows[i+2]}</td></tr>`
         tools.push(rows[i])
       }
-      MathJax.typesetPromise()
+      renderMath()
       choices('tools',tools,tools,'toolCount')
       symmetry(saved.symmetry??'B,C')
     } else if (data.trial) {
@@ -217,6 +229,8 @@ $('config').onsubmit=async e=>{
     tangencies:$('tangencies').value,mixed_circles:$('mixedCircles').value,
     disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
   }
+  if ($('filterA').checked) options.filter_generalizations_a=true
+  if ($('filterB').checked) options.filter_generalizations_b=true
   if ($('symmetry').value==='custom' && !options.symmetry) return error('Enter a symmetry pair.')
   const header=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'
   const source=$('source').value
@@ -252,7 +266,8 @@ $('save').onclick=()=>{
 function openReport(data) {
   if (data.version!==1 || typeof data.options?.seed!=='string') throw Error('Unsupported report format')
   const parsed=readGraph(data.text)
-  for (const set of Object.values(data.labels))
+  data.manual ??= {}
+  for (const set of [...Object.values(data.labels),...Object.values(data.manual)])
     if (!set || Object.values(set).some(x=>typeof x!=='string')) throw Error('Invalid labels')
   for (const points of Object.values(data.positions))
     if (!Array.isArray(points)||points.length!==parsed.variables.length||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))
@@ -296,6 +311,12 @@ function filter(preferred) {
     if(g.unused.length>0){
       b.append(el('small','unused: '+g.unused.join(', ')))
     }
+    if (g.generalizations.length == 1) {
+      b.append(el('small','1 Generalization'))
+    }
+    if (g.generalizations.length > 1) {
+      b.append(el('small',g.generalizations.length + ' Generalizations'))
+    }
     $('list').append(b);
   }
   select(visible.find(g=>g.index===preferred)||visible[0])
@@ -337,10 +358,67 @@ function select(group) {
   $('alternatives').open=false
   $('alternatives').hidden=!group.alts.length
   $('altCount').textContent='Equivalent statements ('+group.alts.length+')'
+  $('generalizations').open=false
+  $('generalizationCount').textContent='Generalizations ('+group.generalizations.length+')'
   $('rename').open=false
   show(group)
 }
+// A manual map exists while automatic naming is enabled for this group.
+// Keep edits in it so Undo removes only our suggestions, even after import.
+function suggest() {
+  const manual=report.manual[current.index]
+  const primary=autoLabels(graph,active,report.options.symmetry,manual)
+  const extra=current.generalizations.flatMap(item=>item.extra || [])
+  const deps=[...new Set([...extra,...[current,...current.alts].flatMap(s=>s.deps)])].sort((a,b)=>a-b)
+  labels=report.labels[current.index]=deps.length>active.deps.length
+    ? autoLabels(graph,{deps},report.options.symmetry,primary) : primary
+}
+function refreshNames() {
+  $('undoRename').hidden=!report.manual[current.index]
+  $('names').querySelectorAll('input').forEach((input,k)=>{
+    if (input!==document.activeElement) input.value=label(active.deps[k])
+  })
+  render()
+  board.redraw()
+}
+$('autoRename').onclick=()=>{
+  report.manual[current.index]??={...labels}
+  suggest()
+  refreshNames()
+}
+$('undoRename').onclick=()=>{
+  labels=report.labels[current.index]=report.manual[current.index]
+  delete report.manual[current.index]
+  refreshNames()
+}
+
+let copyTimer
+$('copyConstruction').onclick=async()=>{
+  const button=$('copyConstruction')
+  const text=constructionText(constructionRows(graph,active),label)
+  let copied=false
+  try {
+    await navigator.clipboard.writeText(text)
+    copied=true
+  } catch {
+    // Non-secure hosts may still support copying a selected text area.
+    const field=el('textarea')
+    field.value=text
+    field.style.position='fixed'
+    field.style.top='0'
+    document.body.append(field)
+    field.select()
+    try { copied=document.execCommand('copy') } catch {}
+    field.remove()
+    button.focus()
+  }
+  button.innerHTML=copied?'Copied!':'Copy failed'
+  clearTimeout(copyTimer)
+  copyTimer=setTimeout(()=>button.innerHTML='<span class="material-symbols-outlined">content_copy</span>',1800)
+}
+
 function show(statement) {
+  $('undoRename').hidden=!report.manual[current.index]
   active=statement
   $('names').replaceChildren()
   for (const i of active.deps) {
@@ -350,9 +428,12 @@ function show(statement) {
     input.value=label(i)
     input.maxLength=40
     input.oninput=()=>{
-      labels[i]=input.value.trim()
-      render()
-      board.redraw()
+      const manual=report.manual[current.index]
+      const edits=manual||labels
+      if (input.value.trim()) edits[i]=input.value.trim()
+      else delete edits[i]
+      if (manual) suggest()
+      refreshNames()
     }
     row.append(input)
     $('names').append(row)
@@ -364,23 +445,23 @@ function render() {
   const formula=(node,str)=>appendFormula(node,str,graph,label)
   formula($('claim'),active.value)
   formula($('list').children[visible.indexOf(current)].children[1],current.value)
-  $('definitions').replaceChildren()
-  const given=active.deps.filter(i=>i<graph.roots)
-  const base=el('div')
-  formula(base,(given.length===graph.roots?graph.header:'given')+'('+given.map(i=>graph.objects[i].name).join(', ')+')')
-  if (graph.header!=='general' && given.length) $('definitions').append(base)
-  for (const i of active.deps) {
-    const o=graph.objects[i]
-    if (o.op==='given' && graph.header!=='general') continue
-    const row=el('div'),rhs=el('span')
-    const [name,index]=labelParts(label(i))
-    row.append(name)
-    if (index) row.append(el('sub',index))
-    formula(rhs,(o.op==='given'?'point':o.op)+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')')
-    row.append(' = ',rhs)
-    $('definitions').append(row)
+  function definition(parts) {
+    const row=el('div')
+    appendParts(row,parts,label)
+    return row
   }
-  formula($('goal'),"Goal: " + active.value)
+  const rows=constructionRows(graph,active)
+  appendParts($('goal'),rows.pop(),label)
+  $('definitions').replaceChildren(...rows.map(definition))
+  $('generalizations').hidden=active!==current || !current.generalizations.length
+  $('replacements').replaceChildren()
+  if (active===current) for (const {type,replacement,extra} of current.generalizations) {
+    const row=el('div'),code=el('code')
+    formula(code,replacement)
+    row.append('Type '+type+' · ',code)
+    if (extra) row.append(...extra.map(i=>definition(definitionParts(graph.objects[i]))))
+    $('replacements').append(row)
+  }
   $('equivs').replaceChildren()
   for (const alt of [current,...current.alts]) {
     const b=el('button')

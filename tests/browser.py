@@ -21,8 +21,22 @@ with sync_playwright() as p:
     page.wait_for_selector("#diagram .handle")
     page.screenshot(path="explore.png")
     page.click("#rename summary")
+    page.locator("#names input").first.fill("X_{P_B}")
+    page.wait_for_selector("#diagram tspan tspan")
+    assert page.locator("#definitions sub sub").first.text_content() == "B"
     page.locator("#names input").first.fill("X_{BC}")
     page.wait_for_selector("#diagram tspan")
+    page.context.grant_permissions(["clipboard-read","clipboard-write"])
+    original = page.locator("#definitions").inner_text()
+    page.click("#autoRename")
+    assert page.locator("#names input").first.input_value() == "X_{BC}"
+    page.click("#copyConstruction")
+    page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert "X_{BC}" in copied and "\nGoal: " in copied
+    page.click("#undoRename")
+    assert page.locator("#definitions").inner_text() == original
+    page.click("#autoRename")
     h = page.locator("#diagram .handle").first
     h.scroll_into_view_if_needed()
     box = h.bounding_box()
@@ -34,13 +48,17 @@ with sync_playwright() as p:
     with page.expect_download() as downloaded:
         page.click("#save")
     path = downloaded.value.path()
-    assert json.loads(path.read_text())["selected"] == 1
+    saved = json.loads(path.read_text())
+    assert saved["selected"] == 1
+    assert "filter_generalizations_" not in saved["input"]
     page.reload()
     page.wait_for_selector("#generate:enabled")
     assert page.input_value("#trials")=="2" and not page.input_value("#seed")
     page.set_input_files("#file",path)
     page.wait_for_selector("#diagram tspan")
     assert "XBC" in page.locator("#diagram").text_content()
+    page.click("#undoRename")
+    assert page.locator("#definitions").inner_text() == original
     page.select_option("#sort","bash")
     page.set_viewport_size({"width":390,"height":840})
     page.screenshot(path="mobile.png")
@@ -67,6 +85,18 @@ with sync_playwright() as p:
     page.locator("#noMarkers").check()
     assert page.locator("#noMarkers").is_checked()==True
     assert page.locator("#list button").count()==1
+    page.click("#generalizations summary")
+    assert "Type A" in page.inner_text("#replacements")
+    assert "M = point(line(B, C))" in page.inner_text("#replacements")
+    page.click("#autoRename")
+    page.click("#rename summary")
+    page.locator("#names input").last.fill("X_{P_B}")
+    assert page.locator("#replacements sub sub").first.text_content() == "B"
+    page.click("#copyConstruction")
+    page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert "X_{P_B} = midpoint(B, C)" in copied and "Goal: collinear(B, C, X_{P_B})" in copied
+    assert "point(line(" not in copied
     page.click("#clearFilters")
     assert page.locator("#noMarkers").is_checked()==False
     assert page.input_value("#sort")=="bash"
@@ -113,5 +143,19 @@ with sync_playwright() as p:
     page.reload()
     page.wait_for_selector("#generate:enabled")
     assert page.input_value("#mixedCircles")=="0"
+    page.fill("#source","triangle(A,B,C)\nM=midpoint(B,C)")
+    page.locator("summary",has_text="Advanced settings").click()
+    assert page.is_visible("#filterA") and page.is_visible("#filterB")
+    page.check("#filterA")
+    page.click("#generate")
+    page.wait_for_selector("#list")
+    assert page.locator("#list button").count()==0
+    page.click("#new")
+    page.uncheck("#filterA")
+    page.check("#filterB")
+    page.click("#generate")
+    page.wait_for_selector("#generalizations summary")
+    page.reload()
+    assert page.is_checked("#filterB") and not page.is_checked("#filterA")
     assert not errors, errors
     browser.close()

@@ -58,6 +58,8 @@ static void setting(Options& opt,set<string>& seen,string key,const string& valu
     else if (key=="sort_by_bash_score") opt.sortBash=choice("false","true");
     else if (key=="minimum_bash_score") opt.minimumBash=number(value,0,numeric_limits<int>::max());
     else if (key=="show_equivalents") opt.showEquivalents=choice("false","true");
+    else if (key=="filter_generalizations_a") opt.filterGeneralizationsA=choice("false","true");
+    else if (key=="filter_generalizations_b") opt.filterGeneralizationsB=choice("false","true");
     else if (key=="disable" || key=="only" || key=="disable_coincidences") {
         if (key=="only" && first)
             for (auto& [op,_]:tools) opt.disabled.insert(op);

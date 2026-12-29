@@ -149,7 +149,9 @@ for where in before after absent; do
     grep -Eq '^D = antipode\((k|circumcircle\(A, B, C\)), A\)$' "$tmp/clean"
     if [ "$where" != absent ]; then grep -Fxq 'D = antipode(k, A)' "$tmp/clean"; fi
     grep -Eq '^cyclic\(A, B, C, D\).*unused\(M\)  [|]  num_points\(4\)' "$tmp/clean"
-    if grep -Eq 'perpendicular_line|unused\(\)' "$tmp/clean"; then exit 1; fi
+    # A generalized D can still move on one perpendicular. Cleanup must
+    # remove the helpers from the actual construction definitions.
+    if grep -Eq '^[^ ]+ = .*perpendicular_line|unused\(\)' "$tmp/clean"; then exit 1; fi
 done
 { echo sort_by_bash_score=false; cat "$tmp/bash"; } | ./geo-writer >"$tmp/unsorted"
 cmp "$tmp/default" "$tmp/sorted"

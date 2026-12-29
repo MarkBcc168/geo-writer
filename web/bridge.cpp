@@ -22,6 +22,12 @@ pair<Options,string> readInput(istream&);
 // are presentation text and cannot reliably reconstruct the original graph.
 void Report::writeGraph(ostream& out) const {
     out<<catalog.start<<'\n';
+    // Optional metadata preserves geometric pairs after definition cleanup.
+    for (int i=0;i<int(catalog.obj.size());i++) {
+        int j=catalog.obj[i].twin;
+        if (j>i && catalog.obj[j].twin==i && catalog.obj[i].type=='P')
+            out<<"@pair "<<i<<' '<<j<<'\n';
+    }
     for (auto& o:catalog.obj) {
         out<<o.name<<' '<<o.op<<' '<<o.type;
         for (int i:o.args) out<<' '<<i;

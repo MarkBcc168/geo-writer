@@ -83,15 +83,19 @@ Shape evaluate(const string& op,Shape a,Shape b,Shape c) {
     throw logic_error("no evaluator for "+op);
 }
 
+bool valid(char type,const Shape& v) {
+    return abs(v.p)<1e4 && abs(v.d)<=1.001 && v.r<1e4 && (type!='C' || v.r>=1e-6);
+}
+bool incident(Point p,char type,const Shape& curve) {
+    Point delta=p-curve.p;
+    return type=='C'?close(abs(delta),curve.r):close(cross(delta,curve.d));
+}
 bool Scene::on(int i,int j) const {
-    for (int s=0;s<samples;s++) {
-        auto b=obj[j].value[s];
-        Point delta=p(i,s)-b.p;
-        if (obj[j].type=='C' ? !close(abs(delta),b.r) : !close(cross(delta,b.d))) return false;
-    }
+    for (int s=0;s<samples;s++)
+        if (!incident(p(i,s),obj[j].type,obj[j].value[s])) return false;
     return true;
 }
-static bool same(char type,Shape a,Shape b) {
+bool same(char type,Shape a,Shape b) {
     if (type=='L') return close(cross(a.d,b.d)) && close(cross(a.p-b.p,b.d));
     return close(abs(a.p-b.p)) && close(a.r,b.r);
 }
@@ -125,8 +129,7 @@ int Scene::add(string op,Ids a,string name) {
     for (int s=0;s<samples;s++) {
         auto get=[&](int i){return obj[a[i]].value[s];};
         auto v=evaluate(op,get(0),get(1),a.size()==3?get(2):Shape{});
-        if (!(abs(v.p)<1e4 && abs(v.d)<=1.001 && v.r<1e4) || (o.type=='C' && v.r<1e-6))
-            throw Invalid{};
+        if (!valid(o.type,v)) throw Invalid{};
         if ((op=="line_circle" || op=="circle_circle" || op=="trapezoid") &&
             close(abs(v.p-get(2).p))) throw Invalid{};
         o.value[s]=v;

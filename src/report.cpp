@@ -1,6 +1,7 @@
 #include "report.hpp"
 #include "rewrite.hpp"
 #include "bash.hpp"
+#include "generalize.hpp"
 #include <limits>
 #include "equivalence.hpp"
 #include <iterator>
@@ -374,6 +375,7 @@ Ids Report::registerObjects(const Scene& g) {
         catalog.obj.assign(g.obj.begin(),g.obj.begin()+g.roots);
         for (int i=0;i<g.initial;i++) catalog.names.emplace(g.obj[i].name,i);
     }
+    int firstNew=first?0:int(catalog.obj.size());
     Ids ids(g.obj.size());
     iota(ids.begin(),ids.end(),0);
     // Helpers introduced by cleanup can change the prefix length and order.
@@ -393,6 +395,12 @@ Ids Report::registerObjects(const Scene& g) {
             catalog.names[o.name]=ids[i];
             catalog.obj.push_back(move(o));
         }
+    }
+    // A partner may be registered later in this trial. Translate both
+    // endpoints only after every local object has its catalog ID.
+    for (int i=firstNew;i<int(catalog.obj.size());i++) {
+        int& partner=catalog.obj[i].twin;
+        if (partner>=0) partner=ids.at(partner);
     }
     return ids;
 }
@@ -431,6 +439,7 @@ void Report::collect(Scene& g,const Rules& rules) {
     auto display=selectGroups(groups,g.opt.disabledCoincidences);
     LineIndex index(groups,global);
     BashIndex bash(g);
+    Generalizations generalizations(g,groups);
     map<Ids,vector<int>> batches;
     for (int i=0;i<int(display.size());i++) {
         index.prepare(display[i],g);
@@ -487,7 +496,11 @@ void Report::collect(Scene& g,const Rules& rules) {
                 return group;
             };
             auto primary=named(best->group);
-            if (!seen.emplace(primary.kind,signature(primary)).second) continue;
+            auto key=pair{primary.kind,signature(primary)};
+            if (seen.contains(key)) continue;
+            vector<Generalization> replacements;
+            if (!generalizations.keep(best->group,best->deps,replacements)) continue;
+            seen.insert(move(key));
             auto render=[&](const Formulation& f) {
                 for (int j:f.deps) used.insert(global[j]);
                 Ids all(f.group.terms.size());
@@ -501,6 +514,11 @@ void Report::collect(Scene& g,const Rules& rules) {
             auto count=ranges::count_if(best->deps,[&](int i){return g.obj[i].type=='P';});
             text+="  |  num_points("+to_string(count)+")";
             if (id<0) text+=" [proved]";
+            for (auto& replacement:replacements) {
+                for (int j:g.closure(replacement.args)) used.insert(global[j]);
+                text+=replacement.point<g.initial?" [generalization A: ":" [generalization B: ";
+                text+=replacement.describe(catalog,global)+"]";
+            }
             if (g.opt.showBash) text+="  bash("+to_string(score)+")";
             if (g.opt.showEquivalents && family.size()>1) {
                 set<pair<Kind,Blocks>> printed{{primary.kind,signature(primary)}};

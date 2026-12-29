@@ -1,4 +1,4 @@
-import {labelParts} from './report.js'
+import {appendLabel} from './report.js?v=4'
 
 const width=760, height=440
 const add=([x,y],[a,b])=>[x+a,y+b]
@@ -129,16 +129,8 @@ export function diagram($,query) {
         if (taken.every(q=>distance(sub(q,pos))>17)) break
       }
       taken.push(pos)
-      const [name,index]=labelParts(label(i))
       const text=put('text',{x:pos[0],y:pos[1]+5,'text-anchor':'middle'})
-      text.textContent=name
-      if (index) {
-        const span=document.createElementNS(svg.namespaceURI,'tspan')
-        span.setAttribute('dy',5)
-        span.setAttribute('font-size',13)
-        span.textContent=index
-        text.append(span)
-      }
+      appendLabel(text,label(i),true)
     }
     for (const i of handles) {
       const [cx,cy]=screen(point(i))

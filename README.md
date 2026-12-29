@@ -53,8 +53,11 @@ Open [localhost:8000](http://localhost:8000). The build generates `web/engine.mj
 1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The browser and CLI accept the same point and trial counts. Large searches can exhaust memory or take a long time. Use **Cancel** to stop a run. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
 2. Generate, then browse with the list or arrows. Open **Filters** to combine inclusive minimum and maximum bash scores and point counts, unused points, symmetry, proof status, special markers and coincidence types. The categories intersect. Within each checklist any checked item matches, and an empty checklist imposes no restriction. **None** matches statements without special markers, regardless of proof or symmetry. Clearing filters preserves the sort order. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
 3. Drag green vertices to move the construction. In a cyclic quadrilateral they stay on the unit circle. For a triangle with a point on BC, dragging that point slides it along BC. Drag the background to pan and use the zoom controls for crowded diagrams. Reset the view if a construction becomes degenerate.
-4. Rename points within each theorem, for example `X_B`, `X_{BC}`, `A’` or `A*`. A label can be reused in another theorem.
-5. **Save report** downloads JSON with the construction graph, theorem groups, settings, actual seed, point labels and diagram positions. **Import report** restores it without another search. Plain CLI text lacks the graph and cannot be imported.
+4. Choose **Auto-rename** beside **Construction** to label the current theorem and its equivalents. The displayed statement gets first choice of names. **Rename objects** lets you override any suggestion. Manual edits survive **Undo** and are local to the theorem.
+5. **Copy** copies the displayed definitions and goal as plain text. Subscripts keep their source spelling, such as `X_B` or `X_{BC}`. This text is for sharing. Mathematical labels like `(ABC)` and the goal line are outside the generator input syntax.
+6. **Save report** downloads JSON with the construction graph, theorem groups, settings, actual seed, point labels and diagram positions. **Import report** restores it without another search. Plain CLI text lacks the graph and cannot be imported.
+
+Auto-renaming keeps base vertices and free points. It favors `D,E,F` on the sides opposite `A,B,C`, uses `I,H,O` for centers and `M,N` for midpoints, and uses indices such as `O_B,O_C` or numbers to distinguish related points. A single reflection gets a prime. Reflections of P across AB and AC get `P_B` and `P_C`. For paired reflections and arc midpoints, a unique changed base vertex takes priority when several pairs swap. If the construction gives no distinguishing point, names start at `P_1` and `P_2`. Nested indices such as `l_{P_B}` retain their grouping when copied. A second index on the same base uses a comma, as in `P_{A,B}`. Other symmetric pairs get names like `P,Q` or `X,Y`. Lines and circles follow their defining points, for example `PQ`, `l_P`, `(PQR)`, `(P,Q)` and `(PQ)`. These are heuristics informed by the [2006](https://www.imo-official.org/assets/documents/problems/2006/IMO2006SL.pdf) and [2012](https://www.imo-official.org/assets/documents/problems/2012/IMO2012SL.pdf) IMO Shortlists. Older reports lack explicit symmetry pairs, so some pairs may go unrecognized.
 
 Preferences, including selected rule file contents, are stored in this browser when local storage is available. The seed is never saved as a preference. The generator is heuristic, and a draggable diagram is a way to investigate a claim, not a proof.
 
@@ -180,6 +183,8 @@ Run settings are read from the file or standard input. The informational command
 | `disable = incircle, excenter` | Exclude tools from random generation |
 | `symmetry = B, C` | Complete the construction under this exchange. Select any valid involution, including exchanges within the collinear triple of a side configuration. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
+| `filter_generalizations_a = false` | Set to true to exclude claims that still hold when an initial point moves more freely |
+| `filter_generalizations_b = false` | Set to true to exclude claims that still hold when an added point moves more freely |
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |
 | `minimum_bash_score = 0` | Keep groups scoring at least this nonnegative integer |
@@ -208,6 +213,16 @@ cyclic(A, B, C, D) [two right angles] [symmetric] unused(M)  |  num_points(4) [p
 - `num_points(4)` counts the distinct points in the primary statement and all their construction ancestors. Lines and circles contribute their defining points. Shared points count once. The semantic unused-point heuristic can flag a vertex still present in these definitions.
 - `[proved]` identifies a group the prover resolved completely. By default these groups are hidden.
 - `bash(1)` estimates resistance to routine coordinate calculations.
+
+### Generalizations
+
+Open **Advanced settings** to exclude either type of generalization independently. With both boxes clear, the report shows the successful replacements for the primary statement. **Type A** means a point from the input diagram, including nested constructions. **Type B** means an auxiliary point added during the search. A group with both types is excluded by either filter.
+
+For example, if `P = intersect(a,b)`, a claim might need only `[generalization A: P = point(a)]`. Another claim could require only `P = point(b)`. The search also considers implicit curves. A reflection of A about the circumcenter of ABC can sometimes be replaced by `P = point(circumcircle(A, B, C))`. The notation `P = point()` means the claim survived even with P free in the plane.
+
+Try each replacement separately. The search rebuilds dependent constructions and checks the full displayed claim on five sampled diagrams. A suggestion is numerical evidence. The search can miss other generalizations, especially when a diagram becomes degenerate or a construction changes branches.
+
+### Selection and ordering
 
 Generation tries [simpler definitions](DEVELOPING.md#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
 
