@@ -16,6 +16,16 @@ const label = i=>labels[i] || graph.objects[i].name
 const board = diagram($,query)
 const initial = $('source').value
 
+function renderMath() {
+  if (window.MathJax && MathJax.typesetPromise) {
+    MathJax.typesetPromise().catch((err) => console.error(err))
+  } else {
+    window.addEventListener('load', () => {
+      MathJax.typesetPromise()
+    }, { once: true })
+  }
+}
+
 function error(message='') {
   $('error').hidden = !message
   $('error').textContent = message
@@ -52,7 +62,7 @@ function boot() {
         $('ref').innerHTML += `<tr><td><code>${rows[i]+'('+rows[i+1]+')'}</code></td> <td>${rows[i+2]}</td></tr>`
         tools.push(rows[i])
       }
-      MathJax.typesetPromise()
+      renderMath()
       choices('tools',tools,tools,'toolCount')
       symmetry(saved.symmetry??'B,C')
     } else if (data.trial) {
@@ -301,9 +311,11 @@ function filter(preferred) {
     if(g.unused.length>0){
       b.append(el('small','unused: '+g.unused.join(', ')))
     }
-    if (g.generalizations.length) {
-      const types=new Set(g.generalizations.map(item=>item.type))
-      b.append(el('small','Generalization '+[...types].join(' · ')))
+    if (g.generalizations.length == 1) {
+      b.append(el('small','1 Generalization'))
+    }
+    if (g.generalizations.length > 1) {
+      b.append(el('small',g.generalizations.length + ' Generalizations'))
     }
     $('list').append(b);
   }
@@ -400,9 +412,9 @@ $('copyConstruction').onclick=async()=>{
     field.remove()
     button.focus()
   }
-  button.textContent=copied?'Copied!':'Copy failed'
+  button.innerHTML=copied?'Copied!':'Copy failed'
   clearTimeout(copyTimer)
-  copyTimer=setTimeout(()=>button.textContent='Copy',1800)
+  copyTimer=setTimeout(()=>button.innerHTML='<span class="material-symbols-outlined">content_copy</span>',1800)
 }
 
 function show(statement) {

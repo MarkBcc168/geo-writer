@@ -32,13 +32,13 @@ function partners(graph, deps, symmetry) {
 }
 
 const special=new Map(Object.entries({
-  circumcenter:'O', orthocenter:'H', incenter:'I', excenter:'J',
-  midpoint:'M', arc_midpoint:'M', opposite_arc_midpoint:'M'
+  circumcenter:'O', orthocenter:'H', incenter:'I', excenter:'I',
+  midpoint:'M', arc_midpoint:'M', opposite_arc_midpoint:'N'
 }))
 const reflected=new Map(Object.entries({
   reflect_point:0, reflect_line:0, parallelogram:1, trapezoid:2, antipode:1
 }))
-const pairNames=['PQ','RS','UV','XY','KL','YZ']
+const pairNames=['PQ','XY','KL','RS','UV']
 const indexed=(base,index)=>base+'_'+(String(index).length===1?index:'{'+index+'}')
 const plain=s=>s.replace(/[_{}]/g,'')
 const prime=s=>s.replace(/^([^_]+)/,"$1'")

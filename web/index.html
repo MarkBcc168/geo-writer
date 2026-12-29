@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>GeoWriter</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=info,feedback,upload,download,build,settings,construction,shapes,polyline,help,arrow_left_alt,arrow_right_alt,open_in_new,new_window,filter_alt,edit" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=info,feedback,upload,download,build,settings,construction,shapes,polyline,help,arrow_left_alt,arrow_right_alt,open_in_new,new_window,filter_alt,edit,content_copy,lightbulb,edit_square,sticky_note_2,undo" />
     <script id="MathJax-script" async="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   </head>
   <body>
@@ -154,8 +154,8 @@ M = midpoint(B, C)</textarea>
                       <option value="used">Used points</option>
                     </select></label><label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label><label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label></div><label class="check"><input type="checkbox" id="easy"> Include proved theorems.</label>
                 <p>GeoWriter tests whether a point can move more freely while the claim still holds. Choose which theorems to exclude.</p>
-                <label class="check"><input type="checkbox" id="filterA"> Exclude type A generalizations (initial points)</label>
-                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (auxiliary points)</label>
+                <label class="check"><input type="checkbox" id="filterA"> Exclude type A generalizations (moving initial points)</label>
+                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (moving auxiliary points)</label>
                 <p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p><label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label><label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
               </details><button type="submit" id="generate" class="primary wide" disabled>
                 <div class="icon-wrapper">
@@ -252,27 +252,31 @@ M = midpoint(B, C)</textarea>
             <div class="drawing"><svg id="diagram" viewBox="0 0 760 440" aria-label="Interactive construction"></svg>
               <div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div>
             </div>
-            <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check"><input id="helpers" type="checkbox" checked> Show helpers</label><label class="check"><input id="contacts" type="checkbox" checked> Contact points</label></p>
+            <p class="row caption"><span id="hint">Drag the green vertices to explore.</span><label class="check push-right"><input id="helpers" type="checkbox" checked> Show helpers</label><label class="check"><input id="contacts" type="checkbox" checked> Show tangency points</label></p>
             <div class="construction-head">
-              <h3>Construction</h3>
-              <button id="copyConstruction" aria-live="polite" title="Copy definitions and goal as plain text">Copy</button>
-              <button id="autoRename" title="Suggest Olympiad labels and keep manual names">Auto-rename</button>
-              <button id="undoRename" hidden>Undo</button>
+              <div class="icon-wrapper"><h3>Construction</h3>&nbsp;<span class="material-symbols-outlined">sticky_note_2</span></div>
+              <button id="copyConstruction" class="push-right" aria-live="polite" title="Copy definitions and goal as plain text">
+                <span class="material-symbols-outlined">content_copy</span></button>
+              <button id="autoRename" title="Suggest Olympiad labels and keep manual names">
+                <div class=icon-wrapper>Auto-rename&nbsp;<span class="material-symbols-outlined">edit</span></div></button>
+              <button id="undoRename" hidden>
+                <span class="material-symbols-outlined">undo</span>
+              </button>
             </div>
             <div id="definitions"></div>
             <div id="goal"></div>
+            <details id="rename">
+              <summary>
+                <div class="icon-wrapper">
+                  Rename objects &nbsp; <span class="material-symbols-outlined">edit_square</span>
+                </div></summary>
+              <p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p>
+              <div id="names" class="grid"></div>
+            </details>
             <details id="generalizations">
               <summary id="generalizationCount"></summary>
               <p>The claim held in numerical samples with each replacement tried separately. Type A applies to initial points and type B to added points.</p>
               <div id="replacements"></div>
-            </details>
-            <details id="rename">
-              <summary>
-                <div class="icon-wrapper">
-                  Rename objects &nbsp; <span class="material-symbols-outlined">edit</span>
-                </div></summary>
-              <p>Labels are local to this theorem. Try X_B, X_{BC}, A’ or A*.</p>
-              <div id="names" class="grid"></div>
             </details>
             <details id="alternatives">
               <summary id="altCount"></summary>
