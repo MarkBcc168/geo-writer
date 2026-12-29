@@ -205,9 +205,10 @@ export function appendFormula(node,value,graph,label) {
 }
 
 export function matches(group,f,types,special) {
-  const {tags,unused,kind,bash,points}=group
+  const {tags,unused,kind,bash,points,generalizations}=group
   if (types.length && !types.includes(kind)) return false
   if (f.symFilter && !tags.includes(f.symFilter)) return false
+  if (f.genFilter && (f.genFilter==='yes')!==(generalizations.length>0)) return false
   if (f.unusedFilter && (f.unusedFilter==='yes')!==Boolean(unused.length)) return false
   if (f.proofFilter && (f.proofFilter==='yes')!==tags.includes('proved')) return false
   if ((f.bashMin && bash<Number(f.bashMin)) || (f.bashMax && bash>Number(f.bashMax)) ||

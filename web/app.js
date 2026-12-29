@@ -4,7 +4,7 @@ import {diagram} from './diagram.js?v=4'
 
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
-const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
+const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter', 'genFilter']
 const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy',
                   'filterA','filterB','symmetric','sort','helpers','contacts','tangencies','mixedCircles',...fields]
 const key = 'geo-writer-settings-v1'
@@ -348,6 +348,12 @@ function select(group) {
   b.classList.add('active')
   $('list').scrollTop=b.offsetTop-$('list').clientHeight/3
   $('tags').replaceChildren(...[group.points+' points','Bash score: '+group.bash,...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
+  if(group.generalizations.length > 1){
+    $('tags').appendChild(el('small', group.generalizations.length + ' generalizations'))
+  }
+  if(group.generalizations.length == 1){
+     $('tags').appendChild(el('small', '1 generalization'))
+  }
   if (group.unused.length) $('tags').append(el('small','Unused: '+group.unused.join(', ')))
   const related=group.common?.filter(j=>j!==group.index && visible.includes(graph.groups[j]))
   for (const j of related || []) {

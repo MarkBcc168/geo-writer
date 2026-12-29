@@ -146,7 +146,7 @@ string special(const Scene& g,const Group& group) {
             if (abs(x.p-y.p)>max(x.r,y.r)) external=true;
             else internal=true;
         }
-        return internal && external?" [variable contact]":internal?" [internal]":" [external]";
+        return internal && external?" [variable contact]":internal?" [internally tangent]":" [externally tangent]";
     }
     if (group.right) return " [90 degrees]";
     if (group.kind==Angle) {
