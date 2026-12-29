@@ -34,7 +34,9 @@ with sync_playwright() as p:
     with page.expect_download() as downloaded:
         page.click("#save")
     path = downloaded.value.path()
-    assert json.loads(path.read_text())["selected"] == 1
+    saved = json.loads(path.read_text())
+    assert saved["selected"] == 1
+    assert "filter_generalizations_" not in saved["input"]
     page.reload()
     page.wait_for_selector("#generate:enabled")
     assert page.input_value("#trials")=="2" and not page.input_value("#seed")
@@ -67,6 +69,9 @@ with sync_playwright() as p:
     page.locator("#noMarkers").check()
     assert page.locator("#noMarkers").is_checked()==True
     assert page.locator("#list button").count()==1
+    page.click("#generalizations summary")
+    assert "Type A" in page.inner_text("#replacements")
+    assert "M = point(line(B, C))" in page.inner_text("#replacements")
     page.click("#clearFilters")
     assert page.locator("#noMarkers").is_checked()==False
     assert page.input_value("#sort")=="bash"
@@ -113,5 +118,19 @@ with sync_playwright() as p:
     page.reload()
     page.wait_for_selector("#generate:enabled")
     assert page.input_value("#mixedCircles")=="0"
+    page.fill("#source","triangle(A,B,C)\nM=midpoint(B,C)")
+    page.locator("summary",has_text="Advanced settings").click()
+    assert page.is_visible("#filterA") and page.is_visible("#filterB")
+    page.check("#filterA")
+    page.click("#generate")
+    page.wait_for_selector("#list")
+    assert page.locator("#list button").count()==0
+    page.click("#new")
+    page.uncheck("#filterA")
+    page.check("#filterB")
+    page.click("#generate")
+    page.wait_for_selector("#generalizations summary")
+    page.reload()
+    assert page.is_checked("#filterB") and not page.is_checked("#filterA")
     assert not errors, errors
     browser.close()

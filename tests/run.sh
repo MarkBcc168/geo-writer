@@ -27,7 +27,7 @@ reject() {
     grep -q 'error:' "$tmp/out"
 }
 
-for suite in proof recovery antipode arc_midpoint configurations generation report rewrites parameters tangency; do
+for suite in proof recovery antipode arc_midpoint configurations generation report generalizations rewrites parameters tangency; do
     echo "Testing $suite"
     ( set -x; . "tests/$suite.sh" ) 2>"$tmp/log"
 done

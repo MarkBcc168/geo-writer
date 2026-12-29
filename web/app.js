@@ -4,7 +4,8 @@ import {diagram} from './diagram.js'
 const $ = id=>document.getElementById(id)
 const el = (tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const fields=['bashMin','bashMax','pointsMin','pointsMax','unusedFilter','symFilter','proofFilter']
-const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy','symmetric','sort','helpers','contacts','tangencies','mixedCircles',...fields]
+const settings = ['source','customPair','trials','points','depth','scope','bound','minimum','easy',
+                  'filterA','filterB','symmetric','sort','helpers','contacts','tangencies','mixedCircles',...fields]
 const key = 'geo-writer-settings-v1'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
@@ -36,7 +37,7 @@ function query(action,input,files) {
 }
 function boot() {
   $('generate').disabled=true
-  worker = new Worker('./worker.js',{type:'module'})
+  worker = new Worker('./worker.js'+new URL(import.meta.url).search,{type:'module'})
   worker.onerror=()=>{
     for (const item of pending.values()) item.reject(Error('The geometry worker stopped. Reload or reduce the number of points.'))
     pending.clear()
@@ -217,6 +218,8 @@ $('config').onsubmit=async e=>{
     tangencies:$('tangencies').value,mixed_circles:$('mixedCircles').value,
     disable:selected('tools',false).join(','),disable_coincidences:selected('kinds',false).join(',')
   }
+  if ($('filterA').checked) options.filter_generalizations_a=true
+  if ($('filterB').checked) options.filter_generalizations_b=true
   if ($('symmetry').value==='custom' && !options.symmetry) return error('Enter a symmetry pair.')
   const header=Object.entries(options).filter(([,v])=>v!=='').map(([k,v])=>k+'='+v).join('\n')+'\n'
   const source=$('source').value
@@ -296,6 +299,10 @@ function filter(preferred) {
     if(g.unused.length>0){
       b.append(el('small','unused: '+g.unused.join(', ')))
     }
+    if (g.generalizations.length) {
+      const types=new Set(g.generalizations.map(item=>item.type))
+      b.append(el('small','Generalization '+[...types].join(' · ')))
+    }
     $('list').append(b);
   }
   select(visible.find(g=>g.index===preferred)||visible[0])
@@ -337,6 +344,8 @@ function select(group) {
   $('alternatives').open=false
   $('alternatives').hidden=!group.alts.length
   $('altCount').textContent='Equivalent statements ('+group.alts.length+')'
+  $('generalizations').open=false
+  $('generalizationCount').textContent='Generalizations ('+group.generalizations.length+')'
   $('rename').open=false
   show(group)
 }
@@ -369,18 +378,30 @@ function render() {
   const base=el('div')
   formula(base,(given.length===graph.roots?graph.header:'given')+'('+given.map(i=>graph.objects[i].name).join(', ')+')')
   if (graph.header!=='general' && given.length) $('definitions').append(base)
-  for (const i of active.deps) {
+  function definition(i) {
     const o=graph.objects[i]
-    if (o.op==='given' && graph.header!=='general') continue
     const row=el('div'),rhs=el('span')
     const [name,index]=labelParts(label(i))
     row.append(name)
     if (index) row.append(el('sub',index))
     formula(rhs,(o.op==='given'?'point':o.op)+'('+o.args.map(j=>graph.objects[j].name).join(', ')+')')
     row.append(' = ',rhs)
-    $('definitions').append(row)
+    return row
+  }
+  for (const i of active.deps) {
+    if (graph.objects[i].op==='given' && graph.header!=='general') continue
+    $('definitions').append(definition(i))
   }
   formula($('goal'),"Goal: " + active.value)
+  $('generalizations').hidden=active!==current || !current.generalizations.length
+  $('replacements').replaceChildren()
+  if (active===current) for (const {type,replacement,extra} of current.generalizations) {
+    const row=el('div'),code=el('code')
+    formula(code,replacement)
+    row.append('Type '+type+' · ',code)
+    if (extra) row.append(...extra.map(definition))
+    $('replacements').append(row)
+  }
   $('equivs').replaceChildren()
   for (const alt of [current,...current.alts]) {
     const b=el('button')

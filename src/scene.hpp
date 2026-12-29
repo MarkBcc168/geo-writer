@@ -41,6 +41,9 @@ inline int depthOf(const vector<Object>& objects,char type,const Ids& args) {
     return depth+(type=='P');
 }
 Shape evaluate(const string&,Shape,Shape,Shape);
+bool valid(char type,const Shape& value);
+bool incident(Point p,char type,const Shape& curve);
+bool same(char type,Shape a,Shape b);
 struct Options {
     uint64_t seed = 1;
     int trials = 1, points = 50, bound = 10000;
@@ -49,6 +52,7 @@ struct Options {
     double depthPenalty=3;
     int minimumBash=0;
     bool showEquivalents = false;
+    bool filterGeneralizationsA=false, filterGeneralizationsB=false;
     int mixedCircles=64;
     string tangencies="mixed";
     string swap, rules = "rules", simplifications = "simplifications";
@@ -74,6 +78,7 @@ struct Scene {
     bool on(int i,int j) const;
     int add(string op,Ids a,string name = {});
     void parse(istream&);
+    void variable(string name,Ids args);
     bool general=false;
     bool independent(int i) const { return i<roots || obj[i].op=="point"; }
     string symmetries() const;
@@ -90,7 +95,6 @@ private:
     void parseOnce(istream& input,int& number);
     void base(string kind,vector<string> labels);
     void applySymmetry();
-    void variable(string name,Ids args);
     set<int> excluded;
     int pick(const Ids&);
     int construct(const string&);

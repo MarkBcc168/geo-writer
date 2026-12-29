@@ -1,9 +1,14 @@
-import create from './engine.mjs'
-
-const engine = await create()
+// Use the page's revision for both parts of the Emscripten build.
+const revision = new URL(import.meta.url).search
+const {default:create} = await import('./engine.mjs'+revision)
+const engine = await create({locateFile:name=>new URL(name+revision,import.meta.url).href})
 function call(action, input) {
   const text = engine.ccall('geometry', 'string', ['number','string'], [action,input])
-  if (text.startsWith('!')) throw Error(text.slice(1))
+  if (text.startsWith('!')) {
+    if (/unknown setting filter_generalizations_[ab]$/.test(text))
+      throw Error('The geometry engine needs an update for generalization filters. Reload the page. For a local site, run make web before reloading.')
+    throw Error(text.slice(1))
+  }
   return text.trimEnd()
 }
 self.postMessage({tools:call(2,'')})

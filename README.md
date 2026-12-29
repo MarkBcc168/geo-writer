@@ -180,6 +180,8 @@ Run settings are read from the file or standard input. The informational command
 | `disable = incircle, excenter` | Exclude tools from random generation |
 | `symmetry = B, C` | Complete the construction under this exchange. Select any valid involution, including exchanges within the collinear triple of a side configuration. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
+| `filter_generalizations_a = false` | Set to true to exclude claims that still hold when an initial point moves more freely |
+| `filter_generalizations_b = false` | Set to true to exclude claims that still hold when an added point moves more freely |
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |
 | `minimum_bash_score = 0` | Keep groups scoring at least this nonnegative integer |
@@ -208,6 +210,16 @@ cyclic(A, B, C, D) [two right angles] [symmetric] unused(M)  |  num_points(4) [p
 - `num_points(4)` counts the distinct points in the primary statement and all their construction ancestors. Lines and circles contribute their defining points. Shared points count once. The semantic unused-point heuristic can flag a vertex still present in these definitions.
 - `[proved]` identifies a group the prover resolved completely. By default these groups are hidden.
 - `bash(1)` estimates resistance to routine coordinate calculations.
+
+### Generalizations
+
+Open **Advanced settings** to exclude either type of generalization independently. With both boxes clear, the report shows the successful replacements for the primary statement. **Type A** means a point from the input diagram, including nested constructions. **Type B** means an auxiliary point added during the search. A group with both types is excluded by either filter.
+
+For example, if `P = intersect(a,b)`, a claim might need only `[generalization A: P = point(a)]`. Another claim could require only `P = point(b)`. The search also considers implicit curves. A reflection of A about the circumcenter of ABC can sometimes be replaced by `P = point(circumcircle(A, B, C))`. The notation `P = point()` means the claim survived even with P free in the plane.
+
+Try each replacement separately. The search rebuilds dependent constructions and checks the full displayed claim on five sampled diagrams. A suggestion is numerical evidence. The search can miss other generalizations, especially when a diagram becomes degenerate or a construction changes branches.
+
+### Selection and ordering
 
 Generation tries [simpler definitions](DEVELOPING.md#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
 

@@ -153,6 +153,9 @@ M = midpoint(B, C)</textarea>
                       <option value="all">All points</option>
                       <option value="used">Used points</option>
                     </select></label><label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label><label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label></div><label class="check"><input type="checkbox" id="easy"> Include proved theorems.</label>
+                <p>GeoWriter tests whether a point can move more freely while the claim still holds. Choose which theorems to exclude.</p>
+                <label class="check"><input type="checkbox" id="filterA"> Exclude type A generalizations (initial points)</label>
+                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (auxiliary points)</label>
                 <p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p><label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label><label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
               </details><button type="submit" id="generate" class="primary wide" disabled>
                 <div class="icon-wrapper">
@@ -253,6 +256,11 @@ M = midpoint(B, C)</textarea>
             <h3>Construction</h3>
             <div id="definitions"></div>
             <div id="goal"></div>
+            <details id="generalizations">
+              <summary id="generalizationCount"></summary>
+              <p>The claim held in numerical samples with each replacement tried separately. Type A applies to initial points and type B to added points.</p>
+              <div id="replacements"></div>
+            </details>
             <details id="rename">
               <summary>
                 <div class="icon-wrapper">
@@ -352,6 +360,6 @@ M = midpoint(B, C)</textarea>
         <a href="https://forms.gle/EtexGPbM7Wy2pxdcA">Report bug and share feedback</a>
     </div>
     </main>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=2"></script>
   </body>
 </html>
