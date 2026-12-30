@@ -1,5 +1,5 @@
-import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=4'
-import {autoLabels} from './labels.js?v=4'
+import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=5'
+import {autoLabels} from './labels.js?v=5'
 import {diagram} from './diagram.js?v=4'
 
 const $ = id=>document.getElementById(id)

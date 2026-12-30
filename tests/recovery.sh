@@ -272,3 +272,28 @@ O=circumcenter(A,B,C)
 prove parallel(A,B,C,D)
 GEO
 grep -q 'NUMERICAL MISMATCH' "$tmp/out"
+
+# Generic triangle, seeds 8 and 21 with eight additional points.
+cat >"$tmp/symmedian" <<'GEO'
+mode=proof
+triangle(A,B,C)
+X=reflect_point(B,C)
+T=intersect(tangent(circumcircle(A,B,C),C),perp_bisector(A,X))
+k=circumcircle(A,C,X)
+prove tangent_line(line(A,T),k)
+prove tangent_line(line(X,T),k)
+prove angle(A,C,B,A,X,T)
+GEO
+check_proofs "$tmp/symmedian"
+cat >"$tmp/altitudes" <<'GEO'
+mode=proof
+triangle(A,B,C)
+F=foot(C,line(A,B))
+H=orthocenter(A,B,C)
+X=reflect_point(F,B)
+M=midpoint(A,F)
+prove perpendicular(C,M,H,X)
+prove perpendicular(C,X,H,M)
+GEO
+check_proofs "$tmp/altitudes"
+check_proofs examples/unproved/orthocenter.geo

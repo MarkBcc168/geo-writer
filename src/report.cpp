@@ -410,7 +410,9 @@ void Report::collect(Scene& g,const Rules& rules) {
         if (!catalog.roots) registerObjects(g);
         return;
     }
-    auto groups=detect(g,g.ofType('P'));
+    auto points=g.ofType('P');
+    auto groups=detect(g,points);
+    int firstImplicit=g.obj.size();
     if (!g.opt.proof) {
         auto tangent=findTangencies(g,groups);
         groups.insert(groups.end(),tangent.begin(),tangent.end());
@@ -434,6 +436,15 @@ void Report::collect(Scene& g,const Rules& rules) {
             } else cout<<(trueGoal(g,goal)?" NOT PROVED\n":" NUMERICAL MISMATCH\n");
         }
         return;
+    }
+    // Discovery appends implicit lines and circles after the simplifier.
+    // They have no descendants. In local mode choose the dependency scope
+    // before proving it, using the same five-sample guard as normal cleanup.
+    for (int i=firstImplicit;i<int(g.obj.size());i++) {
+        Ids members;
+        if (prover) members=prover->provedMembers(i);
+        else for (int p:points) if (g.on(p,i)) members.push_back(p);
+        chooseAnchors(g,i,move(members));
     }
     auto global=registerObjects(g);
     auto display=selectGroups(groups,g.opt.disabledCoincidences);
@@ -516,7 +527,7 @@ void Report::collect(Scene& g,const Rules& rules) {
             if (id<0) text+=" [proved]";
             for (auto& replacement:replacements) {
                 for (int j:g.closure(replacement.args)) used.insert(global[j]);
-                text+=replacement.point<g.initial?" [generalization A: ":" [generalization B: ";
+                text+=replacement.target<g.initial?" [generalization A: ":" [generalization B: ";
                 text+=replacement.describe(catalog,global)+"]";
             }
             if (g.opt.showBash) text+="  bash("+to_string(score)+")";

@@ -45,19 +45,19 @@ for case in A B C D E; do
         case $case in
             A)
                 test "$(grep -c '^tangent_line(l, ' "$tmp/result")" = 3
-                grep -Fq 'tangent_circle(w, v) [internal]' "$tmp/result"
-                grep -Fq 'tangent_circle(w, u) [external]' "$tmp/result"
-                grep -Fq 'tangent_circle(v, u) [external]' "$tmp/result";;
+                grep -Fq 'tangent_circle(w, v) [internally tangent]' "$tmp/result"
+                grep -Fq 'tangent_circle(w, u) [externally tangent]' "$tmp/result"
+                grep -Fq 'tangent_circle(v, u) [externally tangent]' "$tmp/result";;
             B) grep -q '^tangent_line(l, w).*\[proved\]' "$tmp/result";;
-            C) grep -Fq 'tangent_circle(w, v) [external]' "$tmp/result";;
-            D) grep -Fq 'tangent_circle(w, v) [internal]' "$tmp/result";;
+            C) grep -Fq 'tangent_circle(w, v) [externally tangent]' "$tmp/result";;
+            D) grep -Fq 'tangent_circle(w, v) [internally tangent]' "$tmp/result";;
             E)
                 w=$(sed -n 's/^\([^ ]*\) = circumcircle(A, B, C)$/\1/p' "$tmp/result")
                 test -n "$w"
                 grep -Fq "tangent_line(l, $w)" "$tmp/result"
                 grep -Fq "tangent_line(a, $w)" "$tmp/result"
                 grep -Fq 'tangent_line(l, w)' "$tmp/result"
-                grep -Fq "tangent_circle(w, $w) [external]" "$tmp/result";;
+                grep -Fq "tangent_circle(w, $w) [externally tangent]" "$tmp/result";;
         esac
     done
 done
@@ -155,3 +155,54 @@ reject <<'GEO'
 mixed_circles=-1
 triangle(A,B,C)
 GEO
+
+# Separate witnesses for the two secants and parallel chords, both ways.
+cat >"$tmp/chords" <<'GEO'
+mode=proof
+triangle(P,A,C)
+B=point(line(P,A))
+D=intersect(line(P,C),parallel_line(B,line(A,C)))
+w=circumcircle(P,A,C)
+v=circumcircle(D,P,B)
+prove tangent_circle(v,w)
+GEO
+check_proofs "$tmp/chords"
+grep -q 'parallel chords give tangency' "$tmp/out"
+cat >"$tmp/chords" <<'GEO'
+mode=proof
+bound=1
+triangle(P,A,C)
+O=circumcenter(P,A,C)
+U=point(line(P,O))
+w=circumcircle(P,A,C)
+v=circle(U,P)
+B=line_circle(line(P,A),v,P)
+D=line_circle(line(P,C),v,P)
+prove parallel(D,B,C,A)
+prove tangent_circle(w,v)
+GEO
+check_proofs "$tmp/chords"
+grep -q 'tangent circles cut parallel chords' "$tmp/out"
+
+cat >"$tmp/incidences" <<'GEO'
+mode=proof
+triangle(A,B,C)
+M=midpoint(A,B)
+l=perp_bisector(A,B)
+w=diameter(A,M)
+v=diameter(B,M)
+prove tangent_line(l,w)
+prove tangent_line(l,v)
+prove tangent_line(line(A,M),incircle(A,B,C))
+GEO
+check_proofs "$tmp/incidences"
+
+cat >"$tmp/crossing-contact" <<'GEO'
+mode=proof
+scope=used
+triangle(A,B,C)
+D=point(parallel_line(B,line(A,C)))
+P=intersect(line(A,B),line(C,D))
+prove tangent_circle(circumcircle(P,A,C),circumcircle(P,B,D))
+GEO
+check_proofs "$tmp/crossing-contact"

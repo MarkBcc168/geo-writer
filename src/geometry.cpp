@@ -135,8 +135,12 @@ int Scene::add(string op,Ids a,string name) {
         o.value[s]=v;
     }
     for (int i=0;i<id;i++) if (obj[i].type==o.type) {
+        // Only points require rejection on a single coincident sample.
         int count=0;
-        for (int s=0;s<samples;s++) count+=same(o.type,obj[i].value[s],o.value[s]);
+        for (int s=0;s<samples;s++) {
+            if (same(o.type,obj[i].value[s],o.value[s])) count++;
+            else if (o.type!='P') break;
+        }
         if (count==samples) return i;
         if (count && o.type=='P') throw Invalid{}; // never form a zero-length segment
     }

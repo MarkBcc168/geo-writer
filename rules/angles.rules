@@ -29,3 +29,9 @@ similarity.common_side indirect XABCD indirect XAECF -> ang BE DF -XA -XC
 # The spiral carries the midpoint of AB to that of CD. Their chord
 # bisectors meet at O, so P, X and the midpoints lie on diameter PO.
 spiral.midpoint_axes iso OAB iso OCD col PAB col PCD cyclic PXAC cyclic PXBD -> right PXO
+# Converse perpendicular-bisector locus, including a chord midpoint.
+reflection.locus mirror XYL iso PXY -> on PL
+# For an isosceles triangle OBC, O and its orthocenter H are
+# inverse in the circle on diameter BC. Every point F on that circle
+# sees FO,FH as an isogonal pair with respect to FB,FC.
+orthocenter.inverse orth HBCO iso OBC right BFC -> ang FO FH -FB -FC

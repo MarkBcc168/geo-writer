@@ -34,4 +34,8 @@ int main() {
     assert(line.op=="perpendicular_line" && line.depth==0);
     assert(g.obj[line.args[1]].op=="line");
     assert(g.obj[g.names.at("k")].depth==0 && g.obj[g.names.at("n")].depth==1);
+    auto h=sample("M=midpoint(A,B)\nl=line(M,A)\nD=trapezoid(A,B,C)\nk=circumcircle(D,B,C)",{});
+    h.simplify(readRewrites("simplifications"));
+    assert(operands("line",h.obj[h.names.at("l")].args)==Ids({0,1}));
+    assert(operands("circumcircle",h.obj[h.names.at("k")].args)==Ids({0,1,2}));
 }

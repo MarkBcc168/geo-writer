@@ -18,6 +18,8 @@ class Prover {
     vector<Step> steps{{}};
     int nextReason=0;
     vector<Ids> rightCandidates;
+    struct Similarity { int x,a,b,c,d; bool indirect; };
+    vector<Similarity> similarities;
     map<Ids,vector<Ids>> segments;
     struct CircleFacts {
         map<int,int> members;
@@ -32,13 +34,19 @@ class Prover {
     set<Ids> processedFrames;
     set<pair<string,Ids>> known;
     map<int,int> parent,link;
-    map<int,Ids> incidence;
+    Ids incircles;
+    map<int,Ids> incidence,linesThrough;
     map<pair<int,int>,int> onReason;
     struct TangentDirection { Row row; Ids reasons; };
     vector<TangentDirection> tangentDirections(int curve,int p) const;
     struct Contact { int point,reason; };
     map<pair<int,int>,Contact> circleContacts;
+    map<pair<int,int>,int> contacts;
+    vector<pair<int,int>> missingMembers;
+    void recoverIncidences();
     void propagateTangencies();
+    map<pair<int,int>,int> chordParallels;
+    int chordContact(int a,int b,int p,int proof);
     void compareTangents(int a,int b,int p);
     int proveTangency(const Goal&);
     bool changed=true;
@@ -75,6 +83,7 @@ class Prover {
     bool included(const Ids&) const;
 public:
     Prover(const Scene&,const vector<Group>&,const Rules&,Ids scope={});
+    Ids provedMembers(int curve) const;
     int prove(const Goal&);
     void print(int) const;
     vector<Ids> partitions(const Group&) const;

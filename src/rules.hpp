@@ -2,6 +2,7 @@
 #include "scene.hpp"
 #include <functional>
 #include <deque>
+#include <unordered_map>
 
 namespace geo {
 struct Atom { string name, vars; };
@@ -23,8 +24,19 @@ class Matcher {
     size_t cursor=0;
     struct Trigger { int rule; Ids order; };
     map<string,vector<Trigger>> triggers;
-    map<tuple<string,int,int>,Ids> index;
-    map<pair<string,Ids>,size_t> seen;
+    struct ArgsHash {
+        size_t operator()(const Ids& ids) const {
+            size_t h=0;
+            for (int id:ids) h=h*1000003u+id+1;
+            return h;
+        }
+    };
+    struct Index {
+        unordered_map<Ids,size_t,ArgsHash> seen;
+        vector<vector<Ids>> byArgument;
+        Ids all;
+    };
+    map<string,Index> index;
     using Callback=function<void(const Rule&,const Binding&,const Ids&)>;
     void join(const Rule&,const Ids& order,int pos,const Binding&,Ids&,const Callback&) const;
 public:

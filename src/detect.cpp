@@ -198,7 +198,9 @@ vector<Group> detect(const Scene& g,const Ids& pts) {
         Point z=angle(abc,0);
         if (close(abs(z-1.))) continue;
         if (z.imag()<0 && !close(z.imag())) { swap(abc[0],abc[2]); z=conj(z); }
-        angles.insert(key(z),abc,[&](Term t){
+        // The folded directions lie on the upper semicircle. This
+        // monotone key avoids the crowded extrema of a linear projection.
+        angles.insert(z.real()/(1+abs(z.imag())),abc,[&](Term t){
             return every([&](int s){return close(abs(angle(abc,s)-angle(t,s)));});
         });
     }

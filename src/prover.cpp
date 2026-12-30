@@ -118,10 +118,22 @@ int Prover::cyclic(const Ids& v) {
     }
     return 0;
 }
+Ids Prover::provedMembers(int curve) const {
+    if (auto it=incidence.find(curve);it!=incidence.end()) return it->second;
+    Ids result;
+    if (auto it=circles.find(curve);it!=circles.end())
+        for (auto [p,_]:it->second.members) result.push_back(p);
+    return result;
+}
+
 int Prover::prove(const Goal& goal) {
     auto& [kind,v]=goal;
     if (!trueGoal(g,goal)) return 0;
     if (kind=="tangent_line" || kind=="tangent_circle") return proveTangency(goal);
+    if (kind=="parallel") {
+        int x=line(v[0],v[1]),y=line(v[2],v[3]);
+        if (auto it=chordParallels.find(minmax(x,y));it!=chordParallels.end()) return it->second;
+    }
     if (kind=="equal") return equal(line(v[0],v[1]),line(v[2],v[3]));
     if (kind=="cyclic") return cyclic(v);
     return check(kind=="midpoint"?affine:angles,relation(kind,v),g.format(kind,v));

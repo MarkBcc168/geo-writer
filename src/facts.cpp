@@ -36,6 +36,7 @@ void Prover::fact(string k,Ids v,int why) {
         circle.center=a;
         circle.centerReason=why;
     }
+    if (k=="contact") contacts[{a,b}]=why;
     if (k=="touching") circleContacts[{a,b}]={c,why};
     if (k=="tangent") circles[b].tangents.push_back({a,c,why});
     if (k=="diameter") circles[a].diameters.push_back({b,c,why});
@@ -80,6 +81,7 @@ void Prover::fact(string k,Ids v,int why) {
             equation(angles,{{line(x,a),1},{b,-1}},id);
         }
         incidence[b].push_back(a);
+        linesThrough[a].push_back(b);
         onReason[{a,b}]=why;
     } else if (k=="eq") {
         int i=line(a,b),j=line(c,d),x=root(i),y=root(j);
@@ -217,7 +219,7 @@ void Prover::seed(int i) {
             }
         }
         if (circum) return;
-        for (int j=0;j<size;j++) if (active[j] && side(j)) put("contact",{j,i});
+        incircles.push_back(i);
     } else if (k=="diameter") { on(a,i); on(b,i); put("diameter",{i,a,b}); }
     else if (k=="circle") { put("center",{a,i}); on(b,i); }
     else if (k=="tangent") { on(b,a); on(b,i); put("tangent",{i,a,b}); }
