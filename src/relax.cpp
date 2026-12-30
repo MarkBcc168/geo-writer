@@ -1,4 +1,5 @@
 #include "generalize.hpp"
+#include <numbers>
 
 namespace geo {
 namespace {
@@ -35,6 +36,25 @@ bool stillHolds(const Scene& replay,const Group& group,const Ids& local) {
     }
     return true;
 }
+// Sample a pencil or a translate independently on each drawing. Only
+// the retained constraint is shared with the original line.
+void sampleLine(Scene& replay,const Object& original,const string& op,const Ids& args) {
+    Object line=original;
+    auto draw=[&]{return generate_canonical<double,53>(replay.rng);};
+    for (int s=0;s<samples;s++) {
+        const auto& a=replay.obj[args[0]].value[s];
+        auto& v=line.value[s];
+        if (op=="line_through" || op=="through_midpoint") {
+            v.p=op=="line_through"?a.p:(a.p+replay.p(args[1],s))*.5;
+            v.d=polar(1.,std::numbers::pi*draw());
+        } else {
+            v.p={2*draw()-1,2*draw()-1};
+            // Translation keeps the original direction by construction.
+            v.d=original.value[s].d;
+        }
+    }
+    replay.obj.push_back(move(line));
+}
 } // namespace
 
 bool Generalization::holds(const Scene& g,const Group& group,const Ids& deps) const {
@@ -50,7 +70,7 @@ bool Generalization::holds(const Scene& g,const Group& group,const Ids& deps) co
     // A descendant has at least one parent without a frozen value. Ignore
     // unrelated trial objects even if their definitions would become invalid.
     for (int i:deps) {
-        if (i==point || ranges::any_of(g.obj[i].args,[&](int j){return local[j]<0;}))
+        if (i==target || ranges::any_of(g.obj[i].args,[&](int j){return local[j]<0;}))
             changed.push_back(i);
         else keep(i);
     }
@@ -62,15 +82,16 @@ bool Generalization::holds(const Scene& g,const Group& group,const Ids& deps) co
         }
         if (nestedLine())
             curve={curve[0],replay.add("line",{curve[1],curve[2]})};
-        if (!op.empty()) curve={replay.add(op,curve)};
+        if (g.obj[target].type=='P' && !op.empty()) curve={replay.add(op,curve)};
 
         // Retain Scene::add's incidence checks, especially for antipodes,
         // tangents and second intersections whose known point may have moved.
         for (int i:changed) {
             auto& o=g.obj[i];
             local[i]=replay.obj.size();
-            if (i==point) {
-                replay.variable(o.name,curve);
+            if (i==target) {
+                if (o.type=='L') sampleLine(replay,o,op,curve);
+                else replay.variable(o.name,curve);
                 continue;
             }
             Ids parents;

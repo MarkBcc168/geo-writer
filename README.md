@@ -2,6 +2,15 @@
 
 An experimental Olympiad geometry problem generator in C++20. Start with a short construction, add random points, and look for coincidences that survive a routine proof search. See the [developer guide](DEVELOPING.md) for algorithms, rule syntax and tests. This program is inspired by [Patrik Bak's Geogen](https://github.com/PatrikBak/GeoGen).
 
+## How it works
+
+1. Describe a starting figure and optionally select a symmetry. The generator builds the same construction on five sampled drawings.
+2. Each trial adds random points, lines and circles. Cleanup looks for simpler ways to define them.
+3. The detector looks for relations that hold in every drawing. The prover tries directed angles, affine vectors, projections and geometric rules using the available points.
+4. The report groups equivalent claims, hides routine results by default and suggests hypotheses you may be able to weaken. A surviving claim still needs a human proof.
+
+Use the [browser explorer](#browser-explorer) for interactive diagrams or the [command line](#quick-start) for generation and proof traces. See the [construction reference](#construction-language), [settings](#file-settings) and [results guide](#reading-the-results).
+
 ## Quick start
 
 Use a C++20 compiler and GNU Make. Run from the repository root so the executable can find the rule files.
@@ -51,13 +60,13 @@ python3 -m http.server 8000 --directory web
 Open [localhost:8000](http://localhost:8000). The build generates `web/engine.mjs` and `web/engine.wasm` and embeds the two rule directories. Rebuild after changing the C++ code or the bundled rules. For deployment copy the HTML, CSS, JS, MJS and WASM files together. Serve WASM as `application/wasm` and JavaScript modules as `text/javascript`. Opening the HTML directly with a file URL will usually block the worker.
 
 1. Enter the starting construction without CLI settings. The controls default to 10 trials, 50 additional points, B/C symmetry and a random seed. The browser and CLI accept the same point and trial counts. Large searches can exhaust memory or take a long time. Use **Cancel** to stop a run. Advanced settings allow local rule files. A selection replaces the corresponding bundled directory.
-2. Generate, then browse with the list or arrows. Open **Filters** to combine inclusive minimum and maximum bash scores and point counts, unused points, symmetry, proof status, special markers and coincidence types. The categories intersect. Within each checklist any checked item matches, and an empty checklist imposes no restriction. **None** matches statements without special markers, regardless of proof or symmetry. Clearing filters preserves the sort order. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
+2. Generate, then browse with the list or arrows. Open **Filters** to combine inclusive minimum and maximum bash scores and point counts, unused points, symmetry, generalizations, proof status, special markers and coincidence types. The categories intersect. Within each checklist any checked item matches, and an empty checklist imposes no restriction. **None** matches statements without special markers, regardless of proof or symmetry. Clearing filters preserves the sort order. Choose an equivalent statement to see its own dependencies. The score and point count describe the original group representative.
 3. Drag green vertices to move the construction. In a cyclic quadrilateral they stay on the unit circle. For a triangle with a point on BC, dragging that point slides it along BC. Drag the background to pan and use the zoom controls for crowded diagrams. Reset the view if a construction becomes degenerate.
 4. Choose **Auto-rename** beside **Construction** to label the current theorem and its equivalents. The displayed statement gets first choice of names. **Rename objects** lets you override any suggestion. Manual edits survive **Undo** and are local to the theorem.
 5. **Copy** copies the displayed definitions and goal as plain text. Subscripts keep their source spelling, such as `X_B` or `X_{BC}`. This text is for sharing. Mathematical labels like `(ABC)` and the goal line are outside the generator input syntax.
 6. **Save report** downloads JSON with the construction graph, theorem groups, settings, actual seed, point labels and diagram positions. **Import report** restores it without another search. Plain CLI text lacks the graph and cannot be imported.
 
-Auto-renaming keeps base vertices and free points. It favors `D,E,F` on the sides opposite `A,B,C`, uses `I,H,O` for centers and `M,N` for midpoints, and uses indices such as `O_B,O_C` or numbers to distinguish related points. A single reflection gets a prime. Reflections of P across AB and AC get `P_B` and `P_C`. For paired reflections and arc midpoints, a unique changed base vertex takes priority when several pairs swap. If the construction gives no distinguishing point, names start at `P_1` and `P_2`. Nested indices such as `l_{P_B}` retain their grouping when copied. A second index on the same base uses a comma, as in `P_{A,B}`. Other symmetric pairs get names like `P,Q` or `X,Y`. Lines and circles follow their defining points, for example `PQ`, `l_P`, `(PQR)`, `(P,Q)` and `(PQ)`. These are heuristics informed by the [2006](https://www.imo-official.org/assets/documents/problems/2006/IMO2006SL.pdf) and [2012](https://www.imo-official.org/assets/documents/problems/2012/IMO2012SL.pdf) IMO Shortlists. Older reports lack explicit symmetry pairs, so some pairs may go unrecognized.
+Auto-renaming keeps base vertices and free points. It favors `D,E,F` on the sides opposite `A,B,C`, uses `I,H,O` for centers and `M,N` for midpoints, and uses indices such as `O_B,O_C` or numbers to distinguish related points. A single reflection gets a prime. Reflections of P across AB and AC get `P_B` and `P_C`. For paired reflections and arc midpoints, a unique changed base vertex takes priority when several pairs swap. If the construction gives no distinguishing point, names start at `P_1` and `P_2`. Lines through `P_B` and `P_C` use short labels such as `l_B` and `l_C`. Manual nested subscripts retain their grouping when copied. A second index on the same base uses a comma, as in `P_{A,B}`. Other symmetric pairs get names like `P,Q` or `X,Y`. Lines and circles follow their defining points, for example `PQ`, `l_P`, `(PQR)`, `(P,Q)` and `(PQ)`. These are heuristics informed by the [2006](https://www.imo-official.org/assets/documents/problems/2006/IMO2006SL.pdf) and [2012](https://www.imo-official.org/assets/documents/problems/2012/IMO2012SL.pdf) IMO Shortlists. Older reports lack explicit symmetry pairs, so some pairs may go unrecognized.
 
 Preferences, including selected rule file contents, are stored in this browser when local storage is available. The seed is never saved as a preference. The generator is heuristic, and a draggable diagram is a way to investigate a claim, not a proof.
 
@@ -78,13 +87,13 @@ Here X is available for random generation. The tangent, circumcircle and nested 
 
 | Expression | Meaning |
 | --- | --- |
-| `line(A,B)`, `midpoint(A,B)`, `perp_bisector(A,B)` | Line AB, midpoint, perpendicular bisector |
+| `line(A,B)`, `midpoint(A,B)`, `perpendicular_bisector(A,B)` (alias `perp_bisector(A,B)`) | Line AB, midpoint, perpendicular bisector |
 | `perpendicular_line(A,l)`, `parallel_line(A,l)` | Line through A perpendicular or parallel to l |
 | `angle_bisector(A,B,C)`, `external_bisector(A,B,C)` | Internal or external bisector at B |
 | `reflect_line(A,l)`, `reflect_point(A,M)`, `foot(A,l)` | Mirror image, point reflection, orthogonal projection |
 | `parallelogram(A,B,C)`, `trapezoid(A,B,C)` | Fourth vertex D of ABCD. For the isosceles trapezoid AB is parallel to CD |
 | `circumcenter(A,B,C)`, `orthocenter(A,B,C)`, `incenter(A,B,C)`, `excenter(A,B,C)` | Triangle centers. The excenter is opposite A |
-| `arc_midpoint(B,A,C)`, `opp_arc_midpoint(B,A,C)` | Midpoint of arc BAC, or of arc BC not containing A, on the circumcircle of ABC |
+| `arc_midpoint(B,A,C)`, `opposite_arc_midpoint(B,A,C)` | Midpoint of arc BAC, or of arc BC not containing A, on the circumcircle of ABC |
 | `circumcircle(A,B,C)` (also `circle(A,B,C)`), `incircle(A,B,C)` | Circumcircle or incircle |
 | `diameter(A,B)`, `circle(O,A)` | Circle on diameter AB or centered at O through A |
 | `antipode(k,A)` | Point diametrically opposite A on circle k. A must lie on k. The reversed argument order also works |
@@ -92,7 +101,7 @@ Here X is available for random generation. The tangent, circumcircle and nested 
 | `intersect(l,m)` | Intersection of two lines |
 | `intersect(l,k,A)`, `intersect(k,h,A)` | Other intersection given a known common point A. Also named `line_circle` and `circle_circle` |
 
-Goal forms are `prove collinear(A,B,C)`, `prove cyclic(A,B,C,D)`, `prove parallel(A,B,C,D)`, `prove perpendicular(A,B,C,D)`, `prove equal(A,B,C,D)`, `prove angle(A,B,C,D,E,F)` and `prove midpoint(M,A,B)`. Four-argument pair comparisons refer to AB and CD. Angles ABC and DEF are directed modulo 180 degrees. The detector omits straight angles.
+Goal forms are `prove collinear(A,B,C)`, `prove cyclic(A,B,C,D)`, `prove parallel(A,B,C,D)`, `prove perpendicular(A,B,C,D)`, `prove equal(A,B,C,D)`, `prove angle(A,B,C,D,E,F)`, `prove midpoint(M,A,B)`, `prove tangent_line(l,w)` and `prove tangent_circle(w,v)`. Four-argument pair comparisons refer to AB and CD. Angles ABC and DEF are directed modulo 180 degrees. The detector omits straight angles.
 
 For example, the diameter AD gives both right angles immediately, even without constructing the center.
 
@@ -127,7 +136,7 @@ Use the website's symmetry menu or run `./geo-writer --symmetries < problem.geo`
 
 Each disjoint pair must include at least one independent point. Its partner may be free, constrained, or a named constructed point. Unpaired independent points stay fixed. The engine computes the images of deterministic objects. For example, it discovers the swap of a triangle vertex with its orthocenter. A proposed symmetry must preserve all incidence constraints and return every exchanged variable to its starting value after two applications. These are numerical checks on five samples. Branch-sensitive constructions may behave differently after a drag or at another seed.
 
-Discovery tries pairings with fewer constructed partners first. It skips automatic search above nine independent points and reports truncation after 50,000 search nodes or 256 results. Manual swaps in the file or the **Custom** menu bypass the search limits and still undergo validation. With symmetry enabled, both partners use the shallower sampling depth. A private partner blocks random sampling of the whole pair until independently rediscovered. Cleanup preserves the input definitions of configurations containing explicit `point` declarations.
+Discovery tries pairings with fewer constructed partners first. It skips automatic search above nine independent points and reports truncation after 50,000 search nodes or 256 results. Manual swaps in the file or the **Custom** menu bypass the search limits and still undergo validation. With symmetry enabled, both partners use the shallower sampling depth. A private partner blocks random sampling of the whole pair until independently rediscovered. Cleanup preserves the independent parameters. It can shorten a line or circumcircle definition using earlier points.
 
 ## Tangency
 
@@ -143,7 +152,7 @@ prove tangent_line(l,w)
 prove tangent_circle(v,u)
 ```
 
-Use generation mode to discover contacts or add `mode = proof` at the top to check the two typed goals. The constructor `tangent(w,P)` still produces a line. The tags `[internal]`, `[external]` and `[variable contact]` describe the sampled drawings. A proof of `tangent_circle` establishes tangency alone. The contact type can change when points move. The browser links results with a common tangent and can mark the contact while dragging. The marker is computed for the drawing and adds no premise to the proof.
+Use generation mode to discover contacts or add `mode = proof` at the top to check the two typed goals. The constructor `tangent(w,P)` still produces a line. The tags `[internally tangent]`, `[externally tangent]` and `[variable contact]` describe the sampled drawings. A proof of `tangent_circle` establishes tangency alone. The contact type can change when points move. The browser links results with a common tangent and can mark the contact while dragging. The marker is computed for the drawing and adds no premise to the proof.
 
 Mixed search includes pairs of scene curves, lines through pairs of points against scene circles, triples of points against scene curves, and fully implicit pairs at known contact points. It also samples up to 64 extra circumcircles per trial. Each sampled circle is tested against point-pair lines and other circumcircles, so mixed search can find some contacts even when neither curve nor the contact point is named. Sampling uses a copy of the trial’s random state and leaves point generation unchanged. Set `mixed_circles = 0` to turn off this extra search or increase the limit to improve coverage. The browser saves the same setting under **Coincidences to detect**.
 
@@ -151,7 +160,15 @@ Deep search considers all implicit targets without sampling. Deep search has no 
 
 The prover accepts a known tangent or a defining side of an incircle. Otherwise it needs a proved common point. It tries known tangent lines, radii, diameters and alternate segments from every pair of other proved circle members. Proved contacts can then establish other conclusions, including collinearity of two centers with the contact point. A sampled contact alone supplies no proof.
 
-The detector hashes doubled directions one pivot at a time. Inversion about the pivot turns a circumcircle into a line with the same direction as its tangent at that pivot. Mixed search uses quadratic scratch space and targets cubic work plus a quadratic pass per scene curve or sampled target, explicit curve pairs and candidate processing. Large buckets, direct fallback, geometric interning, proof search and reporting add costs. Deep mode can be much more expensive. Run `make test-tangency BENCH=1` for the independent scan comparison and `node tests/tangency-benchmark.mjs` after `make web` for full reports.
+For instance, the following proof uses the parallel chords AC and BD. Conversely, tangency at P implies that AC and BD are parallel when P, A, B and P, C, D form two secants.
+
+```text
+mode = proof
+triangle(A,B,C)
+D = point(parallel_line(B,line(A,C)))
+P = intersect(line(A,B),line(C,D))
+prove tangent_circle(circumcircle(P,A,C),circumcircle(P,B,D))
+```
 
 ## File settings
 
@@ -184,20 +201,20 @@ Run settings are read from the file or standard input. The informational command
 | `symmetry = B, C` | Complete the construction under this exchange. Select any valid involution, including exchanges within the collinear triple of a side configuration. For either quadrilateral use two simultaneous swaps, e.g. `symmetry = (A,B),(C,D)`, `(A,C),(B,D)` or `(A,D),(B,C)`. Four comma-separated names also work, paired in order. |
 | `symmetric_only = true` | Require symmetric groups. Defaults to false. If enabled without a pair, assumes B and C |
 | `filter_generalizations_a = false` | Set to true to exclude claims that still hold when an initial point moves more freely |
-| `filter_generalizations_b = false` | Set to true to exclude claims that still hold when an added point moves more freely |
+| `filter_generalizations_b = false` | Set to true to exclude claims that still hold when an added point or line can move more freely |
 | `show_equivalents = true` | List alternative statements beneath each representative. Defaults to false |
 | `show_bash_score = true` | Display the structural coordinate resistance score. Hiding it leaves filtering and sorting active |
 | `minimum_bash_score = 0` | Keep groups scoring at least this nonnegative integer |
 | `sort_by_bash_score = true` | When enabled, rank higher scores first after symmetry, unused count and special markers |
 | `show_easy = true` | Include fully proved groups. Defaults to false |
 | `scope = all` or `scope = used` | Use the full trial by default. The second option reruns the prover on the ancestors of each group or goal and can be considerably slower |
-| `bound = 10000` | Maximum absolute coefficient in an angle certificate |
+| `bound = 10000` | Maximum absolute coefficient in an angle certificate (1 to 500000002) |
 | `simplifications = simplifications` | Directory of [definition rewrite rules](DEVELOPING.md#writing-simplification-rules), separate from proof rules |
 | `rules = rules` | Directory of `.rules` files, relative to the working directory or absolute |
 
 You may repeat `only`, `disable` and `disable_coincidences`. The first `only` starts a fresh selection. Subsequent lists add or remove tools in file order. Files beginning directly with a construction still work.
 
-The sampler chooses an enabled tool and draws its operands by construction depth. Base points have depth zero. Each point construction adds one to the greatest depth of its inputs (lines and circles do not add depths). At the default setting, an individual depth-2 object has one ninth the weight of a base vertex. Values below 1 favor deeper objects. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Changing the penalty changes which constructions a seed produces. A stronger penalty can create denser configurations and slower proof searches.
+The sampler chooses an enabled tool and draws its operands by construction depth. Base points have depth zero. Each point construction adds one to the greatest depth of its inputs (lines and circles add no depth). At the default setting, an individual depth-2 object has one ninth the weight of a base vertex. Values below 1 favor deeper objects. It retries invalid constructions. A mirrored pair can overshoot the requested count by one. A warning indicates that the enabled tools exhausted the retry or object budget. Reuse the same build, seed, input and settings for reproducibility. Changing the penalty changes which constructions a seed produces. A stronger penalty can create denser configurations and slower proof searches.
 
 Disabling parallelism leaves separate perpendicular pairs. Disabling perpendicularity leaves the two parallel families separate. The prover still uses internal line and distance relations even when hidden. Disabling `angle` or `cyclic` skips the corresponding cubic search, so some similarity or cyclic deductions can be lost during generation. Explicit proof mode always retains all searches.
 
@@ -216,15 +233,24 @@ cyclic(A, B, C, D) [two right angles] [symmetric] unused(M)  |  num_points(4) [p
 
 ### Generalizations
 
-Open **Advanced settings** to exclude either type of generalization independently. With both boxes clear, the report shows the successful replacements for the primary statement. **Type A** means a point from the input diagram, including nested constructions. **Type B** means an auxiliary point added during the search. A group with both types is excluded by either filter.
+Open **Advanced settings** to exclude either type of generalization independently. With both boxes clear, the report shows the successful replacements for the primary statement. **Type A** means a point from the input diagram, including nested constructions. **Type B** means an auxiliary point or line added during the search. In the browser, **Generalizations** lists suggestions for the primary statement. The results filter can show only groups with or without suggestions. A group with both types is excluded by either filter.
 
 For example, if `P = intersect(a,b)`, a claim might need only `[generalization A: P = point(a)]`. Another claim could require only `P = point(b)`. The search also considers implicit curves. A reflection of A about the circumcenter of ABC can sometimes be replaced by `P = point(circumcircle(A, B, C))`. The notation `P = point()` means the claim survived even with P free in the plane.
+
+Line suggestions are report notation. For example, a perpendicular bisector can retain its midpoint or its direction independently.
+
+| Suggestion | What remains fixed |
+| --- | --- |
+| `line_through(A)` | The line passes through A. Its direction can change. |
+| `line_through(midpoint(P, Q))` | The line passes through the midpoint of PQ. |
+| `line_perpendicular(line(P, Q))` | The line remains perpendicular to PQ but can slide. |
+| `line_parallel(l)` or `line_perpendicular(l)` | Only the indicated direction is required. |
 
 Try each replacement separately. The search rebuilds dependent constructions and checks the full displayed claim on five sampled diagrams. A suggestion is numerical evidence. The search can miss other generalizations, especially when a diagram becomes degenerate or a construction changes branches.
 
 ### Selection and ordering
 
-Generation tries [simpler definitions](DEVELOPING.md#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. The program can reuse a circle already in the diagram. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
+Generation tries [simpler definitions](DEVELOPING.md#writing-simplification-rules) before assessing theorems, including improvements at equal depth. For example, the perpendiculars to AB at B and AC at C meet at `antipode(circumcircle(A,B,C),A)`. A line with several known points can use a simpler pair. A circumcircle can similarly use a simpler triple. The program prefers lower depth and fewer dependencies. It checks substitutions on five samples. The cleanup is heuristic and can use constructions excluded from random sampling. Proof mode preserves the supplied definitions.
 
 Symmetric groups appear first. Within each symmetry class, the report sorts by increasing number of points in `unused(...)`. At the same count, unmarked groups precede parallelograms, isosceles trapezoids and right-angle groups. Higher bash scores then come first, with discovery order breaking remaining ties. Set `sort_by_bash_score = false` to omit the score from sorting.
 
@@ -233,8 +259,6 @@ All trials contribute to one report. Each generated name has one definition thro
 Angles at a vertex use one representative per incident line. For example, when P, Q and R are collinear, angle XPQ and angle XPR count as one term. Equalities that collapse to a single term disappear. Direction groups use `(parallel family) perp (parallel family)`. The remaining relations are **candidates for investigation**. Five numerical samples cannot guarantee a theorem, and the prover is incomplete.
 
 ### Bash resistance
-
-For explicit point declarations the score adds one per parameter unit above the six units of a generic triangle, counting only dependencies of the statement. A free point costs two units and a point on a line costs one. A circle parameter costs two including an allowance for the rational parametrization. A slider inherits the algebraic depth of its curve. These weights are heuristic. Existing configurations without point declarations retain the previous formula.
 
 A larger `bash(n)` suggests more algebra in a routine coordinate solution. These **provisional** bands come from experiments on generic triangles. The score is a ranking aid. A short synthetic solution, an unexpected cancellation or a clever choice of coordinates can still make a high-scoring problem easy.
 
@@ -253,7 +277,7 @@ minimum_bash_score = 10
 sort_by_bash_score = true
 ```
 
-The generator takes the minimum over the formulations considered for a family in a trial, including hidden equivalents, and over candidate horizontal axes. It tries the three original triangle sides or all six vertex pairs of a quadrilateral. In `triangle_side` the fourth point is also on BC. See the [scoring formula](DEVELOPING.md#bash-resistance) for details. For a fully proved group shown with `show_easy`, the score describes the full group. Proof mode is unchanged.
+The score uses the easiest formulation found, including hidden equivalents, and accounts for extra independent parameters. See the [scoring formula](DEVELOPING.md#bash-resistance) for details. For a fully proved group shown with `show_easy`, the score describes the full group. Proof mode is unchanged.
 
 ### Choosing a statement
 

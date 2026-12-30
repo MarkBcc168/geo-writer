@@ -25,3 +25,8 @@ midline.feet bisector LABC bisector MACB foot FAL foot GAM -> parallel FGBC
 # The perpendicular foot may have been constructed as an intersection.
 projection.pedal right PFA col FAB -> pedal FPAB
 parallelogram.midpoint parallel ABCD parallel ADBC mid MAC -> mid MBD
+# On perpendicular axes through F, AH perpendicular to CB means
+# FA * FB = -FC * FH in directed coordinates. Replacing A,B by
+# M,X preserves the product when FM = FA/2 and FX = 2 FB.
+altitudes.reciprocal mid MAF mid BFX col AFB right AFC col CFH perp AHCB -> perp MHCX
+altitudes.reciprocal mid MAF mid BFX col AFB right AFC col CFH perp AHCB -> perp HXCM

@@ -1,10 +1,12 @@
 #pragma once
 #include "detect.hpp"
+#include <optional>
 
 namespace geo {
 struct Generalization {
-    int point;
-    // Empty operation for a free point or a named curve. A parallel or
+    int target;
+    // A line target keeps a point or direction. For point targets, an empty
+    // operation means a free point or a named curve. A parallel or
     // perpendicular through C may take a nested line defined by A and B.
     string op;
     Ids args;
@@ -20,7 +22,7 @@ struct Generalization {
 class Generalizations {
     const Scene& g;
     vector<vector<const Group*>> through;
-    Ids curves;
+    mutable vector<optional<Ids>> curves;
 public:
     Generalizations(const Scene&,const vector<Group>& groups);
     bool keep(const Group&,const Ids& deps,vector<Generalization>& found) const;

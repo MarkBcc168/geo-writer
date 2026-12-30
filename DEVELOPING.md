@@ -6,11 +6,21 @@ Geo-writer samples configurations to help Olympiad authors find interesting prob
 
 Keep the program lightweight and C++20 compatible. Proof search filters routine claims by alternating directed angles, affine vectors, orthogonal projections and editable geometry rules until no new information appears. It introduces no auxiliary points. General polynomial elimination, trigonometry, inversion and unrestricted projective searches are outside this design. Proof traces retain the premises of each step. Numerical sampling and field arithmetic make the system heuristic.
 
+## Contribution guidelines for humans and AI agents
+
+- Start from the current branch and inspect local changes. Keep unrelated edits intact. Use C++20 and the existing browser modules. Keep geometry in C++ so the CLI and WebAssembly run the same calculations.
+- Reproduce a failure with a small seeded input before changing inference. Test both directions of a claimed equivalence, false or degenerate inputs, and restricted scopes where relevant. Keep a regression case independent of generated IDs when possible.
+- Treat sampled relations as search candidates. Provide the geometric premises and a trace for a deduction. Document any sampled branch guard. Never admit a new point just to close a proof.
+- Use canonical IDs internally. Keep report labels, formatted math and copied text separate. When changing the graph format, support existing saved reports and test the reader and writer together.
+- Prefer a small rule with selective joins. For a new scan, state its cost, cache immutable candidates, and benchmark dense and asymmetric scenes. Keep search order deterministic. Use private random streams for diagnostics and generalization tests.
+- Run `make test` before submitting. For web changes, rebuild with `make web` and run `node tests/web.mjs`. Serve `web/` on port 8123 and run `python3 tests/browser.py` with Playwright and Chrome installed. Keep generated binaries out of commits. Report any tests you could not run.
+- Update the user reference when settings, syntax or results change. Keep implementation details, rule formats and cost tables here.
+
 ## Pipeline
 
 1. `src/options.cpp` reads settings before the construction and preserves input line numbers. `src/scene.cpp` parses nested expressions and evaluates a triangle, triangle with a side point, cyclic quadrilateral or general quadrilateral across five samples. Keep symmetry swaps involutive. The source of truth for types is the output-first signature table. Intersections involving circles require a known common point. Reject degenerate samples and intern coincident objects before forming angles.
 2. In generation mode draw operands with relative weights $c^{-d}$, default $c=3$. Normalize by the largest weight in the eligible pool to avoid underflow of all weights. Use the stored construction depth during sampling. Each trial has an independent seed. Proof mode skips extension and cleanup.
-3. `src/simplify.cpp` tries base-triangle centers and fourth vertices, then alternates [pattern rewrites](README.md#writing-simplification-rules) and numerical searches until stable. The numerical pass looks up plausible targets on the first sample and requires agreement on all five. The graph is topologically reordered and replayed before committing. Remap names, twins and goals. The trial catalog interns definitions by operation and global argument IDs, including helpers in the input prefix.
+3. `src/simplify.cpp` tries base-triangle centers and fourth vertices, then alternates [pattern rewrites](#writing-simplification-rules) and numerical searches until stable. The numerical pass looks up plausible targets on the first sample and requires agreement on all five. The graph is topologically reordered and replayed before committing. Remap names, twins and goals. The trial catalog interns definitions by operation and global argument IDs, including helpers in the input prefix.
 4. Detect candidates, run the prover on the full configuration or the requested dependency closures, then reduce groups by proved relations. Reuse collinear arms, aggregate whole circles and lines, and group parallel families with their perpendicular partners. Keep one term per proved class and enough anchors to recover proved incidences. Fully proved groups remain optional. Representative selection examines up to 512 combinations before using a greedy fallback. Prefer eligible cyclic fours, respecting symmetric-only filtering. Compute point counts and unused labels from the selected dependencies. Intern definitions across trials and emit only those needed for displayed results.
 
 When the browser starts sending new engine settings, bump the revision on the `app.js` script in `web/index.html`. The worker passes that revision to the Emscripten loader and WebAssembly file so browsers fetch a matching pair. Run `make web` before serving the site or copying it to a host.
@@ -25,9 +35,27 @@ The legacy root prefix remains contiguous. In a scene starting with a free point
 
 `src/rewrite.cpp` indexes typed expression trees by outer operation once per run. Each rule matches only ancestors of a candidate. The matcher and report catalog share operand normalization. The matcher tries valid permutations with a variable binding per branch. Highly symmetric nested patterns can produce many bindings. Keep patterns short and bind repeated objects early.
 
-Instantiate a replacement with `Scene::add` to reuse its domain checks and five-sample object identity. Roll back appended helpers on failure. Only point operations increase depth. Reject any new dependency reaching the target, including through zero-depth helpers. Compare distinct ancestors with a graph walk because new helpers may still have higher IDs. After shallower ancestors stabilize, fixed-depth updates must strictly improve a finite lexicographic rank. Update the operation costs in `cost` and the README together.
+Instantiate a replacement with `Scene::add` to reuse its domain checks and five-sample object identity. Roll back appended helpers on failure. Only point operations increase depth. Reject any new dependency reaching the target, including through zero-depth helpers. Compare distinct ancestors with a graph walk because new helpers may still have higher IDs. After shallower ancestors stabilize, fixed-depth updates must strictly improve a finite lexicographic rank. Update the operation costs in `cost` and the cost table below together.
 
 `make stress-cleanup` builds a standalone test for 120 scenes with 100 or 200 added points and alternating symmetry. It rebuilds each diagram independently and compares point coordinates, depths and reference order. Timing covers cleanup including the internal replay, excluding generation, the independent test replay and proof search.
+
+For each eligible line or circumcircle, gather incident points across the five samples. `chooseAnchors` visits pairs or triples by increasing maximum depth, compares the normal rewrite rank, checks each candidate against all stored shapes and rejects cycles. Enumeration stops when the next depth exceeds the best found. For m incident points this takes at most O(m²) pair or O(m³) triple proposals, with linear storage before ranking. Keep the parameterized input prefix in order. For curves appended by tangency discovery, reuse certified members from the full prover. With local proof scopes, choose anchors numerically first so they determine the proof scope.
+
+## Detection and proof search
+
+The detector hashes doubled directions one pivot at a time. Inversion about the pivot turns a circumcircle into a line with the same direction as its tangent at that pivot. Mixed search uses quadratic scratch space and targets cubic work plus a quadratic pass per scene curve or sampled target, explicit curve pairs and candidate processing. Large buckets, direct fallback, geometric interning, proof search and reporting add costs. Deep mode can be much more expensive. Run `make test-tangency BENCH=1` for the independent scan comparison and `node tests/tangency-benchmark.mjs` after `make web` for full reports.
+
+The angle index folds conjugate directions into the upper semicircle and uses the monotone key `x/(1+abs(y))`. Keys shortlist candidates. All five samples must match. For spiral similarities, group angle terms by endpoint and screen the second angle once per scope. Retry the symbolic certificates as the angle basis grows.
+
+Each rule predicate has an exact tuple hash and argument-position buckets. The matcher starts with the smallest bucket of a bound argument. A pending fact enters the exact index before the join runs, so an exact match must precede the cursor. Only completed facts enter the positional buckets.
+
+At a common point P, the tangent direction of (PAC) is PA + PC − AC modulo 180°. For circles (PAC) and (PBD), separately certified secants PAB and PCD cancel the first two directions. `chordContact` can therefore infer either tangency or parallel chords without expanding the combined angle certificate. A contact must still have proved membership on both circles. A sampled center or contact cannot supply a missing premise. The converse perpendicular-bisector locus, incircle side incidences and inscribed-angle checks recover alternate descriptions.
+
+## Generalization replay
+
+Point replacements keep an independent locus or let the point move freely. The trial caches incident curves per target. For a generated line, retain either a point or a direction. A two-point line contributes both endpoints, a bisector can rotate about the midpoint or translate normally to the segment, and a parallel or perpendicular can keep its anchor or direction. Tangents and angle bisectors can rotate about their defining point. Input lines remain fixed.
+
+`sampleLine` draws a new direction through a retained point or a random anchor for a fixed direction in each sample. Replay only the changed descendants in topological order and check the entire representative, including every term, the perpendicular split and any right-angle constraint. Reject invalid intersections. Type B filtering stops on the first successful relaxation. The web reader recognizes replacement expressions separately from the input grammar.
 
 ## Code map
 
@@ -49,12 +77,15 @@ For development checks, run `make clean && make -j4 CPPFLAGS=-DGEO_CHECK && make
 | Command | Coverage |
 | --- | --- |
 | `make test` | Linear algebra, proof traces, antipodes, generation, ordering and representative selection |
+| `make stress-cleanup` | Rebuild 120 simplified diagrams and verify parent order, depth and coordinates |
 | `make stress` | 240 small seeded configurations. See [counts and remaining examples](tests/stress.md) |
 | `make benchmark` | One complete generation run per size with seed 1 and 100, 150 or 200 additional points on a generic triangle |
 
 The last two commands require Python 3. Benchmark times include detection, proof search and report generation. Compare builds on the same machine with the same compiler, enabled tools and rules. For a fixed scene, the prover reuses numerical right-angle candidates and skips unchanged projection frames. It uses finite-field evaluations to reject incompatible projected components early. Every surviving match still needs a proof using the full equations.
 
 ## Bash resistance
+
+For explicit point declarations the score adds one per parameter unit above the six units of a generic triangle, counting only dependencies of the statement. A free point costs two units and a point on a line costs one. A circle parameter costs two including an allowance for the rational parametrization. A slider inherits the algebraic depth of its curve. These weights are heuristic. Existing configurations without point declarations retain the previous formula.
 
 For each axis, start with depth zero at the given points. Each construction inherits its largest parent depth and adds one for a nonlinear operation. These operations are line intersections, feet, line reflections, isosceles trapezoids, second intersections, and circumcenters, orthocenters or circumcircles of non-original triangles. Axis-aligned feet, reflections and line-circle intersections add nothing. The same discount applies to trapezoids based on the axis and circle pairs with both centers on it.
 

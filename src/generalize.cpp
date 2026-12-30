@@ -4,7 +4,12 @@ namespace geo {
 string Generalization::describe(const Scene& catalog,const Ids& global) const {
     Ids ids;
     for (int i:args) ids.push_back(global[i]);
-    string lhs=catalog.obj[global[point]].name+" = ";
+    string lhs=catalog.obj[global[target]].name+" = ";
+    if (catalog.obj[global[target]].type=='L') {
+        if (op=="through_midpoint") return lhs+"line_through("+catalog.format("midpoint",ids)+")";
+        if (op=="perpendicular_to") return lhs+"line_perpendicular("+catalog.format("line",ids)+")";
+        return lhs+catalog.format(op,ids);
+    }
     if (op.empty()) return lhs+catalog.format("point",ids,1);
     string curve;
     if (nestedLine()) {
@@ -15,7 +20,7 @@ string Generalization::describe(const Scene& catalog,const Ids& global) const {
 
 Generalizations::Generalizations(const Scene& scene,const vector<Group>& groups)
     :g(scene),through(g.obj.size()) {
-    for (int i=0;i<int(g.obj.size());i++) if (g.obj[i].type!='P') curves.push_back(i);
+    curves.resize(g.obj.size());
     for (auto& h:groups) if (h.kind==Collinear || h.kind==Cyclic)
         for (auto& term:h.terms) through[term.front()].push_back(&h);
 }
@@ -84,11 +89,36 @@ public:
         }
     }
 };
+// Each line test retains at most one constraint from the definition.
+// Never use a descendant as the anchor of a replacement.
+vector<Generalization> lineChoices(const Scene& g,int i) {
+    const auto& op=g.obj[i].op;
+    const auto& args=g.obj[i].args;
+    vector<Generalization> result;
+    auto through=[&](int p){result.push_back({i,"line_through",{p}});};
+    if (op=="line") {
+        through(args[0]);
+        through(args[1]);
+    } else if (op=="perpendicular_bisector") {
+        result.push_back({i,"through_midpoint",args});
+        result.push_back({i,"perpendicular_to",args});
+    } else if (op=="parallel_line" || op=="perpendicular_line") {
+        through(args[0]);
+        result.push_back({i,op=="parallel_line"?"line_parallel":"line_perpendicular",{args[1]}});
+    } else if (op=="angle_bisector" || op=="external_bisector" || op=="tangent") through(args[1]);
+    return result;
+}
 } // namespace
 
 bool Generalizations::keep(const Group& group,const Ids& deps,vector<Generalization>& found) const {
     for (int i:deps) {
         const auto& target=g.obj[i];
+        if (i>=g.initial && target.type=='L') {
+            for (auto& candidate:lineChoices(g,i)) if (candidate.holds(g,group,deps)) {
+                if (g.opt.filterGeneralizationsB) return false;
+                found.push_back(move(candidate));
+            }
+        }
         if (target.type!='P') continue;
         bool constrainedRoot=i==3 && (g.start=="triangle_side" || g.start=="cyclic_quadrilateral");
         if (g.independent(i) && target.args.empty() && !constrainedRoot) continue;
@@ -134,7 +164,13 @@ bool Generalizations::keep(const Group& group,const Ids& deps,vector<Generalizat
             }
         }
         loci.implicit(points);
-        for (int j:curves) if (!dependent[j] && g.on(i,j)) loci.add("",{j});
+        // Many statements reuse the same target. Cache incident curves once.
+        if (!curves[i]) {
+            curves[i].emplace();
+            for (int j=0;j<int(g.obj.size());j++)
+                if (g.obj[j].type!='P' && g.on(i,j)) curves[i]->push_back(j);
+        }
+        for (int j:*curves[i]) if (!dependent[j]) loci.add("",{j});
         for (auto& candidate:loci.choices)
             if (candidate.holds(g,group,deps)) {
                 if (filter) return false;

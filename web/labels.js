@@ -39,8 +39,15 @@ const reflected=new Map(Object.entries({
   reflect_point:0, reflect_line:0, parallelogram:1, trapezoid:2, antipode:1
 }))
 const pairNames=['PQ','XY','KL','RS','UV']
+// Prefer the distinguishing vertex of P_B. Keep numeric indices
+// attached to their point if there is no letter to distinguish them.
+function shortIndex(name) {
+  if (!name.includes('_')) return name
+  const tail=name.slice(name.lastIndexOf('_')+1).replace(/[{}]/g,'').split(',').at(-1)
+  return /^\p{L}['’*]*$/u.test(tail) ? tail : name.replace(/[_{}]/g,'')
+}
+
 // Extend an already indexed base without producing a double subscript.
-// An indexed point used as the index itself stays intact, e.g. l_{P_B}.
 function indexed(base,index) {
   const split=base.indexOf('_')
   if (split>0 && !base.startsWith('(')) {
@@ -73,8 +80,14 @@ function distinguishedPoints(objects,families,twins,rootCount) {
       const mate=byId.get(twins.get(o.id))
       const other=mate && mate!==o ? mate : family.length===2 ? family.find(p=>p!==o) : null
       if (!other || indices.has(o.id)) continue
-      if (!reflected.has(o.op) && !(o.op.endsWith('arc_midpoint') && o.op===other.op)) continue
+      if (!reflected.has(o.op) && o.op!==other.op) continue
       const a=anchors(o), b=anchors(other)
+      // Keep opposite-side names when the base vertices already distinguish
+      // the two centers. Otherwise use the differing point, as in AP and AQ.
+      if (!reflected.has(o.op) && !o.op.endsWith('arc_midpoint')) {
+        if (o.op==='excenter') continue
+        if ([...a,...b].some(i=>i<rootCount && a.has(i)!==b.has(i))) continue
+      }
       const left=[...a].filter(i=>!b.has(i)), right=[...b].filter(i=>!a.has(i))
       // A unique changed vertex takes precedence over other simultaneous
       // swaps. If the anchors agree, the arc selector can still distinguish them.
@@ -170,7 +183,8 @@ export function autoLabels(graph,statement,symmetry,manual={}) {
     const main=triangle && ['circumcenter','orthocenter','incenter'].includes(op) && args.every(i=>i<3)
     const role=op==='excenter'?args[0]:op.endsWith('arc_midpoint')?args[1]:vertex(args)
     const v=indices.has(id) ? indices.get(id) : source===undefined ? role : undefined
-    const index=labels[v] || (v<graph.roots?objects[v].name:null)
+    const name=labels[v] || (v<graph.roots?objects[v].name:null)
+    const index=name && shortIndex(name)
     if (source!==undefined && family.length===1) assign(id,prime(base))
     else if (main || (family.length===1 && !op.endsWith('arc_midpoint'))) assign(id,base)
     else if (index && free(indexed(base,index))) assign(id,indexed(base,index))
@@ -190,12 +204,12 @@ export function autoLabels(graph,statement,symmetry,manual={}) {
       case 'circle': assign(i,'('+a.join(',')+')'); break
       case 'incircle': assign(i,'ω'); break
       case 'parallel_line': case 'perpendicular_line': {
-        const through=['l','k','p','q'].map(c=>indexed(c,a[0]))
+        const through=['l','k','p','q'].map(c=>indexed(c,shortIndex(a[0])))
         assign(i,through.find(free)||through[0])
         break
       }
-      case 'tangent': assign(i,indexed('t',a[1])); break
-      case 'angle_bisector': case 'external_bisector': assign(i,indexed('b',a[1])); break
+      case 'tangent': assign(i,indexed('t',shortIndex(a[1]))); break
+      case 'angle_bisector': case 'external_bisector': assign(i,indexed('b',shortIndex(a[1]))); break
       default: assign(i,[...'lkpq'].find(free)||'l')
     }
   }

@@ -49,7 +49,7 @@ const names=autoLabels(graph,group,'B,C',{7:'X_B',0:'A_{BC}'})
 assert.equal(constructionText(constructionRows(graph,group),i=>names[i]),
   'triangle(A_{BC}, B, C)\nCA_{BC} = line(C, A_{BC})\nA_{BC}B = line(A_{BC}, B)\n'+
   'X_B = point(CA_{BC})\n(A_{BC}BC) = circumcircle(A_{BC}, B, C)\n'+
-  'l_{X_B} = perpendicular_line(X_B, A_{BC}B)\nGoal: tangent_line(l_{X_B}, (A_{BC}BC))')
+  'l_B = perpendicular_line(X_B, A_{BC}B)\nGoal: tangent_line(l_B, (A_{BC}BC))')
 assert.equal(constructionText(constructionRows(graph,group.alts[0]),i=>names[i]),
   'given(A_{BC}, C)\nCA_{BC} = line(C, A_{BC})\nX_B = point(CA_{BC})\nGoal: collinear(A_{BC}, C, X_B)')
 const old=readGraph('triangle\nA given P\nB given P\nC given P\nx line L 0 1\ny line L 2 0\n'+
@@ -70,11 +70,11 @@ function namesFor(rows,manual={}) {
 const axes=['u line L 0 1','v line L 2 0','x reflect_line P 3 4','y reflect_line P 3 5']
 for (const pairs of [[],['@pair 1 2','@pair 6 7']]) {
   const n=namesFor([...pairs,...axes,'t parallel_line L 6 5'])
-  assert.deepEqual([n[6],n[7],n[8]],['P_B','P_C','l_{P_B}'])
+  assert.deepEqual([n[6],n[7],n[8]],['P_B','P_C','l_B'])
 }
 assert.equal(namesFor(axes.slice(0,3))[6],"P'")
 const nested=namesFor(axes,{1:'X_1',2:'X_2'})
-assert.deepEqual([nested[6],nested[7]],['P_{X_1}','P_{X_2}'])
+assert.deepEqual([nested[6],nested[7]],['P_{X1}','P_{X2}'])
 assert.equal(namesFor(axes,{3:'P_A'})[6],'P_{A,B}')
 const ambiguous=namesFor(['u line L 0 1','v perpendicular_bisector L 0 1',
   'x reflect_line P 3 4','y reflect_line P 3 5'])
@@ -88,3 +88,12 @@ assert.deepEqual(Object.values(multi).slice(8),['P_B','P_C','M_B','M_C','N_B','N
 assert.deepEqual(labelParts('l_{P_{X_1}}Q_C'),['l',['P',['X',['1']]],'Q',['C']])
 assert.deepEqual(labelParts('P_{X_B'),['P_{X_B'])
 assert.deepEqual(labelParts('_123'),['_123'])
+
+const compact=namesFor([...axes,'t parallel_line L 6 5','s parallel_line L 7 4',
+  'r perpendicular_line L 6 4'])
+assert.deepEqual([compact[8],compact[9],compact[10]],['l_B','l_C','k_B'])
+
+const midpoints=namesFor(['Q point P','u midpoint P 0 3','v midpoint P 0 4'])
+assert.deepEqual([midpoints[5],midpoints[6]],['M_P','M_Q'])
+const relaxed=readGraph(text.replace('[symmetric]','[symmetric] [generalization B: _24 = line_through(midpoint(A, _6))]'))
+assert.deepEqual(relaxed.groups[0].generalizations[0].extra,[3,6])

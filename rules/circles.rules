@@ -28,3 +28,10 @@ circle.known_contact tangent LJP -> contact LJ
 # A common point of two chord bisectors is either the circumcenter
 # or the bisectors coincide. Exclude the common center.
 circle.chord_axes iso XAB iso XCD cyclic ABCD unequal XAXC -> parallel ABCD
+# A marked foot of the radius on a known tangent is the contact.
+circle.contact_foot contact LJ center OJ foot POL -> member PJ
+# In triangle CAX, AB is parallel to the median from C since C
+# bisects BX. The tangent at C to (ABC) is therefore the symmedian
+# of CAX. Where it meets the bisector of AX, TA and TX are tangents.
+# CA = CX would make the symmedian and bisector coincide.
+symmedian.tangents tangent LJC on TL mid CBX iso TAX member AJ member BJ unequal CACX -> ang TA -AC -AX CX

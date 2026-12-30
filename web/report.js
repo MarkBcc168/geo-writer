@@ -4,7 +4,7 @@ export const display_kinds = ['collinear points', 'cyclic quadrilaterals', 'para
 export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two right angles']
 
 // Object names can be nested inside a proposed point definition.
-const operands = value=>value.matchAll(/(?:^|(?<=[(,])\s*)([^(),\s]+)(?=[,)]| = point\()/g)
+const operands = value=>value.matchAll(/(?:^|(?<=[(,])\s*)([^(),\s]+)(?=[,)]| = (?:point|line_through|line_parallel|line_perpendicular)\()/g)
 
 export function readGraph(text) {
   if (typeof text !== 'string') throw Error('Expected a Geo Writer report')

@@ -1,6 +1,33 @@
 #include "rewrite.hpp"
 
 namespace geo {
+// Enumerate anchors in increasing maximum depth. A better choice tightens
+// the cutoff for the rest of the search. Never form a cubic candidate list.
+bool chooseAnchors(Scene& g,int i,Ids points) {
+    auto& curve=g.obj[i];
+    bool circle=curve.type=='C';
+    if (points.size()<(circle?4u:2u)) return false;
+    ranges::sort(points,{},[&](int j){return pair{g.obj[j].depth,j};});
+    bool changed=false;
+    auto consider=[&](Ids a) {
+        const string op=circle?"circumcircle":"line";
+        if (op==curve.op && operands(op,a)==operands(op,curve.args)) return;
+        try {
+            for (int s=0;s<samples;s++) {
+                auto v=evaluate(op,{g.p(a[0],s)},{g.p(a[1],s)},circle?Shape{g.p(a[2],s)}:Shape{});
+                if (!valid(curve.type,v) || !same(curve.type,v,curve.value[s])) return;
+            }
+            changed |= improve(g,i,op,a);
+        } catch (Invalid&) {}
+    };
+    for (int k=circle?2:1;k<int(points.size()) && g.obj[points[k]].depth<=curve.depth;k++)
+        for (int j=circle?1:0;j<k;j++) {
+            if (!circle) consider({points[j],points[k]});
+            else for (int h=0;h<j;h++) consider({points[h],points[j],points[k]});
+        }
+    return changed;
+}
+
 // Run after sampling, so changing a description cannot bias future draws.
 // Only points increase depth. Helper dependencies may have equal depth.
 void Scene::rewriteDefinitions(const Rewrites& rules) {
@@ -64,6 +91,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
     // numerical matches in traversal order, but rerank on every pass.
     struct Candidate { const char* op; int target,a,b; };
     vector<Candidate> candidates;
+    vector<pair<int,Ids>> anchors;
     size_t indexed=0;
     auto propose=[&](const char* op,int a,int b,auto value) {
         auto z=value(0);
@@ -90,15 +118,19 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
             candidates.clear();
             indexed=obj.size();
             auto lines=ofType('L'), circles=ofType('C');
-            // A named line may have been interned under a more complex
-            // definition. Test incidence once across all samples. The
-            // ranker also rejects endpoints that depend on the line.
-            for (int l:lines) {
+            anchors.clear();
+            for (int i=roots;i<int(obj.size());i++) {
+                auto& o=obj[i];
+                if (o.type!='L' && o.op!="circumcircle") continue;
+                // Preserve independent slots and input-only dependencies.
+                if (i<fixed && o.op!="line" && o.op!="circumcircle") continue;
                 Ids incident;
-                for (int a:points) if (on(a,l)) {
-                    for (int b:incident) candidates.push_back({"line",l,b,a});
-                    incident.push_back(a);
+                for (int a:points) {
+                    if ((i<fixed && a>=i) || (eligible(i) && !eligible(a))) continue;
+                    if (on(a,i)) incident.push_back(a);
                 }
+                if (incident.size()>o.args.size() || o.op!="line")
+                    anchors.emplace_back(i,move(incident));
             }
             for (int a:points) {
                 for (int k:circles) if (on(a,k))
@@ -114,6 +146,8 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
                 }
             }
         }
+        for (const auto& [i,pointsOnCurve]:anchors)
+            changed |= chooseAnchors(*this,i,pointsOnCurve);
         for (auto [op,i,a,b]:candidates) {
             if (i<fixed) continue;
             if (eligible(i) && (!eligible(a) || !eligible(b))) continue;
@@ -123,7 +157,7 @@ void Scene::rewriteDefinitions(const Rewrites& rules) {
         Ids order(obj.size());
         iota(order.begin(),order.end(),0);
         ranges::sort(order,{},[&](int i){return obj[i].depth;});
-        for (int i:order) if (i>=fixed) {
+        for (int i:order) if (i>=roots && obj[i].op!="point") {
             int depth=depthOf(obj,obj[i].type,obj[i].args);
             changed |= obj[i].depth!=depth;
             obj[i].depth=depth;

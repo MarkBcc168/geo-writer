@@ -12,6 +12,7 @@ struct Rewrites {
     bool apply(Scene&,int target,set<int>& inputHelpers) const;
 };
 Rewrites readRewrites(const string& folder);
+bool chooseAnchors(Scene&,int,Ids);
 bool improve(Scene&,int target,const string& op,const Ids& args);
 Ids operands(const string&,Ids);
 } // namespace geo

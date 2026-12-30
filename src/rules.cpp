@@ -71,6 +71,8 @@ Rules readRules(const string& folder) {
 }
 
 Matcher::Matcher(const Rules& r):rules(r) {
+    for (auto& rule:r) for (auto& atom:rule.when)
+        index[atom.name].byArgument.resize(atom.vars.size());
     // For each possible incoming premise, prefer exact lookups and
     // joins with more shared arguments. Never change rule priority.
     for (int i=0;i<int(r.size());i++) {
@@ -96,8 +98,9 @@ Matcher::Matcher(const Rules& r):rules(r) {
     }
 }
 void Matcher::put(string name,Ids args,int reason) {
-    if (!triggers.contains(name) || !seen.try_emplace(pair{name,args},facts.size()).second) return;
-    facts.push_back({name,args,reason});
+    auto it=index.find(name);
+    if (it==index.end() || !it->second.seen.try_emplace(args,facts.size()).second) return;
+    facts.push_back({move(name),move(args),reason});
 }
 
 // Different letters must denote different objects.
@@ -114,30 +117,26 @@ static bool bindArgs(Binding& b,const string& vars,const Ids& args) {
 void Matcher::join(const Rule& rule,const Ids& order,int pos,const Binding& b,Ids& proof,const Callback& emit) const {
     if (pos==int(rule.when.size())) { emit(rule,b,proof); return; }
     auto& [name,vars]=rule.when[order[pos]];
+    const auto& table=index.at(name);
     // Orthocenter and parallelogram joins reuse all four labels. Look up
     // the exact permutation without walking a crowded endpoint index.
     if (ranges::all_of(vars,[&](char x){return b[x-'A']>=0;})) {
         Ids args;
         for (char x:vars) args.push_back(b[x-'A']);
-        auto it=seen.find({name,args});
-        if (it==seen.end() || it->second>=cursor) return;
+        auto it=table.seen.find(args);
+        if (it==table.seen.end() || it->second>=cursor) return;
         proof.push_back(facts[it->second].reason);
         join(rule,order,pos+1,b,proof,emit);
         proof.pop_back();
         return;
     }
-    const Ids* best=nullptr;
+    const Ids* best=&table.all;
     for (int i=0;i<int(vars.size());i++) {
         int id=b[vars[i]-'A'];
         if (id<0) continue;
-        auto it=index.find({name,i,id});
-        if (it==index.end()) return;
-        if (!best || best->size()>it->second.size()) best=&it->second;
-    }
-    if (!best) {
-        auto it=index.find({name,-1,-1});
-        if (it==index.end()) return;
-        best=&it->second;
+        const auto& slots=table.byArgument[i];
+        if (id>=int(slots.size()) || slots[id].empty()) return;
+        if (best->size()>slots[id].size()) best=&slots[id];
     }
     for (int id:*best) {
         const auto& args=facts[id].args;
@@ -164,8 +163,13 @@ void Matcher::run(const Callback& emit) {
             Ids proof{f.reason};
             join(rules[i],order,1,b,proof,emit);
         }
-        index[{f.name,-1,-1}].push_back(cursor);
-        for (int i=0;i<int(f.args.size());i++) index[{f.name,i,f.args[i]}].push_back(cursor);
+        auto& table=index.at(f.name);
+        table.all.push_back(cursor);
+        for (int i=0;i<int(f.args.size());i++) {
+            auto& slots=table.byArgument[i];
+            if (int(slots.size())<=f.args[i]) slots.resize(f.args[i]+1);
+            slots[f.args[i]].push_back(cursor);
+        }
         cursor++;
     }
 }

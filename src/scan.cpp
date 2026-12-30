@@ -103,42 +103,26 @@ void Prover::scan() {
             }
         } else if (group.kind==Direction) {
             scanDirections(group);
-        } else if (group.kind==Angle && !group.right) {
-            // Only instantiate shared-endpoint angle pairs which can take
-            // part in the two-angle spiral similarity rule.
-            for (auto& u:terms) if (included(u)) for (auto& v:terms) if (u<v && included(v)) {
-                // For an orientation-reversing similarity XAB ~ XCD,
-                // the common endpoint is at opposite ends of the terms.
-                for (int end:{0,2}) if (u[end]==v[2-end]) {
-                    int x=u[end],a=u[1],b=u[2-end],c=v[1],d=v[end];
-                    if (a==c || a==d || b==c || b==d) continue;
-                    if (!trueGoal(g,{"angle",{x,b,a,c,d,x}})) continue;
-                    if (known.contains({"indirect",{x,a,b,c,d}}) &&
-                        known.contains({"indirect",{x,b,a,d,c}}) &&
-                        known.contains({"indirect",{x,c,d,a,b}}) &&
-                        known.contains({"indirect",{x,d,c,b,a}})) continue;
-                    int p=check(angles,difference(turn(u),turn(v)),"opposite angles");
-                    if (!p) continue;
-                    int q=check(angles,difference(turn({x,b,a}),turn({c,d,x})),"opposite angles");
-                    if (!q) continue;
-                    int id=step("indirect AA similarity",{p,q});
-                    fact("indirect",{x,a,b,c,d},id);
-                    fact("indirect",{x,b,a,d,c},id);
-                    fact("indirect",{x,c,d,a,b},id);
-                    fact("indirect",{x,d,c,b,a},id);
-                }
-                for (int end:{0,2}) if (u[end]==v[end]) {
-                    int x=u[end],a=u[1],b=u[2-end],c=v[1],d=v[2-end];
-                    if (a==c || a==d || b==c || b==d) continue;
-                    if (!trueGoal(g,{"angle",{x,b,a,x,d,c}})) continue;
-                    if (known.contains({"turn",{x,a,b,c,d}}) &&
-                        known.contains({"turn",{x,c,d,a,b}})) continue;
-                    if (int why=check(angles,difference(turn(u),turn(v)),"equal angles")) {
-                        fact("turn",{x,a,b,c,d},why);
-                        fact("turn",{x,c,d,a,b},why);
-                    }
-                }
-            }
+        }
+    }
+    for (auto [x,a,b,c,d,indirect]:similarities) {
+        if (indirect) {
+            if (known.contains({"indirect",{x,a,b,c,d}})) continue;
+            int p=check(angles,difference(turn({x,a,b}),turn({d,c,x})),"opposite angles");
+            if (!p) continue;
+            int q=check(angles,difference(turn({x,b,a}),turn({c,d,x})),"opposite angles");
+            if (!q) continue;
+            int id=step("indirect AA similarity",{p,q});
+            fact("indirect",{x,a,b,c,d},id);
+            fact("indirect",{x,b,a,d,c},id);
+            fact("indirect",{x,c,d,a,b},id);
+            fact("indirect",{x,d,c,b,a},id);
+        } else {
+            if (known.contains({"turn",{x,a,b,c,d}}) && known.contains({"turn",{x,c,d,a,b}})) continue;
+            int why=check(angles,difference(turn({x,a,b}),turn({x,c,d})),"equal angles");
+            if (!why) continue;
+            fact("turn",{x,a,b,c,d},why);
+            fact("turn",{x,c,d,a,b},why);
         }
     }
     for (const auto& v:rightCandidates) if (!known.contains({"right",v})) {
@@ -157,11 +141,42 @@ void Prover::indexCandidates() {
             if (a[0]<b[0] && active[a[0]] && active[b[0]])
                 alternatives.push_back({a[0],b[0]});
     }
-    for (int k:g.ofType('C')) if (active[k]) for (int o:pts)
+    // Only shared endpoints can seed a spiral. Screen the second
+    // angle once per pair, then retry the certificates as the basis grows.
+    vector<Ids> endpoints(size);
+    for (auto& h:groups) if (h.kind==Angle && !h.right) {
+        for (int i=0;i<int(h.terms.size());i++) {
+            const auto& u=h.terms[i];
+            if (!included(u)) continue;
+            for (int end:{0,2}) {
+                int x=u[end],a=u[1],b=u[2-end];
+                auto& prior=endpoints[x];
+                for (int j:prior) {
+                    const auto& v=h.terms[j];
+                    bool indirect=v[end]!=x;
+                    int c=v[1],d=v[indirect?end:2-end];
+                    if (a==c || a==d || b==c || b==d) continue;
+                    if (trueGoal(g,{"angle",indirect?Ids{x,b,a,c,d,x}:Ids{x,b,a,x,d,c}}))
+                        similarities.push_back({x,a,b,c,d,indirect});
+                }
+                prior.push_back(i);
+            }
+        }
+        for (const auto& u:h.terms) {
+            endpoints[u[0]].clear();
+            endpoints[u[2]].clear();
+        }
+    }
+    for (int k:g.ofType('C')) if (active[k]) for (int o:pts) {
         if (close(abs(g.p(o)-g.obj[k].value[0].p))) centerCandidates.emplace_back(o,k);
+        if (g.obj[k].op=="circumcircle" && !circles[k].members.contains(o) && g.on(o,k))
+            missingMembers.emplace_back(o,k);
+    }
     for (int b:pts) for (int a:pts) if (a!=b) for (int c:pts) if (a<c && c!=b) {
         auto u=g.p(a)-g.p(b),v=g.p(c)-g.p(b);
-        if (close(dot(u,v)/(abs(u)*abs(v)))) rightCandidates.push_back({a,b,c});
+        double product=dot(u,v);
+        if (product*product<=2*eps*eps*norm(u)*norm(v) && close(product/(abs(u)*abs(v))))
+            rightCandidates.push_back({a,b,c});
     }
 }
 
