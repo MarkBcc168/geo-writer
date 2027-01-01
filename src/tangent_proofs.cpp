@@ -153,6 +153,15 @@ void Prover::propagateTangencies() {
     }
 }
 
+vector<array<int,3>> Prover::markedTangencies() const {
+    vector<array<int,3>> result;
+    for (auto& [pair,contact]:circleContacts)
+        result.push_back({contact.point,pair.first,pair.second});
+    for (auto& [k,c]:circles) for (auto [l,p,reason]:c.tangents)
+        result.push_back({p,l,k});
+    return result;
+}
+
 int Prover::proveTangency(const Goal& goal) {
     int a=goal.ids[0],b=goal.ids[1];
     if (goal.kind=="tangent_line") {

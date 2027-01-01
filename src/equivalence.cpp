@@ -106,8 +106,8 @@ pair<vector<Row>,vector<Row>> EquivalenceIndex::normalize(const System& rows) co
 }
 
 int EquivalenceIndex::classify(const Group& group) {
-    // Scene interning has already collapsed collinear and concyclic
-    // aliases. Contact is a binary incidence, not an angle equation.
+    // Keep individual tangencies until Report::groupedEntries can use
+    // marked contacts from every trial, including hidden proved claims.
     if (tangency(group.kind)) return next++;
     if (group.kind==Length) {
         auto key=affineKey(group);

@@ -161,5 +161,26 @@ with sync_playwright() as p:
     page.wait_for_selector("#generalizations summary")
     page.reload()
     assert page.is_checked("#filterB") and not page.is_checked("#filterA")
+    # Switching between the two kinds must update the diagram, text,
+    # markers and curve annotations without creating another list row.
+    page.fill("#source", "triangle(A,B,C)\nl=perpendicular_line(A,line(A,B))\nw=circle(B,A)\nv=diameter(A,B)")
+    page.locator("summary",has_text="Advanced settings").click()
+    page.uncheck("#filterB")
+    page.check("#easy")
+    page.wait_for_selector("#generate:enabled")
+    page.select_option("#symmetry", "")
+    page.click("#generate")
+    page.locator("#list button").filter(has_text="tangent_").first.click()
+    page.locator("#alternatives summary").click()
+    assert page.locator("#equivs button").count()==3
+    for kind in ["tangent_line", "tangent_circle"]:
+        choice = page.locator("#equivs button").filter(has_text=kind).first
+        if choice.is_enabled():
+            choice.click()
+        assert kind in page.inner_text("#claim")
+        page.wait_for_selector("#diagram .contact")
+        assert ("line #" in page.text_content("#curveList")) == (kind=="tangent_line")
+        assert ("internally tangent" in page.inner_text("#tags")) == (kind=="tangent_circle")
+        assert "is tangent to" in page.text_content("#problem")
     assert not errors, errors
     browser.close()
