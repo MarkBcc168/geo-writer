@@ -274,8 +274,10 @@ M = midpoint(B, C)</textarea>
             <div id="definitions"></div>
             <div id="goal"></div>
             <div class="construction-head">
-              <h3>Problem</h3>
-              <button id="copyProblem" class="push-right" aria-live="polite" title="Copy problem as LaTeX">Copy LaTeX</button>
+              <h3>Problem Statement</h3>
+              <button id="copyProblem" class="push-right" aria-live="polite" title="Copy problem as LaTeX">
+                <span class="material-symbols-outlined">content_copy</span>
+              </button>
             </div>
             <p id="problem"></p>
             <details id="incidences">
@@ -314,7 +316,13 @@ M = midpoint(B, C)</textarea>
       <li> The user specifies an initial geometric configuration to be searched. </li>
       <li> The system randomly generates a specified number of additional points, and then look for coincidences (such as collinear and concyclic points) . </li>
       <li> To filter out trivial or routine problems, the system uses a prover optimized for speed to search for a routine proof of each problem. If a problem can be proved by a prover, it is deemed too simple and is filtered out. </li>
-      <li> Problems that survived the prover undergo some postprocessing, including grouping theorems by equivalence (known to a prover) and searching for simpler definition of each point using a hand-written set of <a href="https://github.com/MarkBcc168/geo-writer/tree/main/simplifications">simplification rules</a>. </li>
+      <li> Problems that survived the prover undergo some postprocessing, including the following:
+        <ul>
+        <li> grouping theorems by equivalence (known to a prover); </li>
+        <li> searching for simpler definitions of each point using a hand-written set of <a href="https://github.com/MarkBcc168/geo-writer/tree/main/simplifications">simplification rules</a>; and </li>
+        <li> searching for ways to generalize the problem by relaxing conditions.</li>
+        </ul>
+      </li>
       <li> The output is an interactive report of problems that a human solver can solve, evaluate, and possibly develop into a usable contest problem. The report includes the number of points and the "bash score", which attempts to estimate the bash complexity of a problem. </li>
       </ul>
       Our prover is capable at disposing most problems that can be routinely solved by angle chasing and linear vector / coordinate operations without introducing additional points. However, we expect a large fraction of problems to not be suitable for a contest for various reasons such as the statement is too unappealing, the problem is too easy to bash, or the synthetic solution is not interesting. The system aims to provide a list of coincidences for a human to explore, not to completely automate the process of writing Olympiad geometry problems.

@@ -33,7 +33,7 @@ function partners(graph, deps, symmetry) {
 
 const special=new Map(Object.entries({
   circumcenter:'O', orthocenter:'H', incenter:'I', excenter:'I',
-  midpoint:'M', arc_midpoint:'M', opposite_arc_midpoint:'N'
+  midpoint:'M', arc_midpoint:'N', opposite_arc_midpoint:'M'
 }))
 const reflected=new Map(Object.entries({
   reflect_point:0, reflect_line:0, parallelogram:1, trapezoid:2, antipode:1

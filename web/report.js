@@ -216,16 +216,16 @@ export function constructionText(rows,label) {
   return rows.map(row=>row.map(p=>typeof p==='number'?label(p):p).join('')).join('\n')
 }
 
-export function appendParts(node,parts,label) {
-  node.replaceChildren()
+export function appendParts(node,parts,label,replace=true) {
+  if(replace) node.replaceChildren()
   for (const part of parts) {
     if (typeof part==='string') { node.append(part); continue }
     appendLabel(node,label(part))
   }
 }
 
-export function appendFormula(node,value,graph,label) {
-  appendParts(node,formulaParts(value,graph),label)
+export function appendFormula(node,value,graph,label,replace=true) {
+  appendParts(node,formulaParts(value,graph),label,replace)
 }
 
 export function matches(group,f,types,special) {

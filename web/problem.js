@@ -4,11 +4,15 @@ import {labelParts} from './report.js?v=6'
 // commands from this module, never interpret a label as a command.
 const greek=['\\Omega','\\omega','\\Gamma','\\gamma']
 const special={'Ω':'\\Omega ','ω':'\\omega ','Γ':'\\Gamma ','γ':'\\gamma ',
-  '’':"'",'\\':'\\backslash ','^':'\\wedge ','~':'\\sim ','*':'^{*}'}
+  '’':"'",'\\':'\\backslash ','^':'\\wedge ','~':'\\sim ','*':'^{*}',
+  "l" : "\\ell", "ell" : "\\ell",
+  "gamma" : "\\gamma", "Gamma" : "\\Gamma",
+  "omega" : "\\omega", "Omega" : "\\Omega",
+  "delta" : "\\delta"}
 function texLabel(name) {
   function encode(parts) {
     return parts.map(p=>Array.isArray(p)?'_{'+encode(p)+'}':
-      [...p].map(c=>special[c]??('_{}%#$&'.includes(c)?'\\'+c:c)).join('')).join('')
+      [...p].map(c=>special[c]??('{}%#$&'.includes(c)?'\\'+c:c)).join('')).join('')
   }
   return encode(labelParts(name))
 }
@@ -28,7 +32,13 @@ export function problemText(graph,statement,label,manual={}) {
     if (type==='C' && !manual[i] && uses.get(i)>1) {
       const n=next++
       names.set(i,greek[n%4]+(n<4?'':'_{'+Math.floor(n/4)+'}'))
-    } else names.set(i,texLabel(label(i)))
+    } 
+    else if(label(i).startsWith("_")){
+      names.set(i,"P_{" + texLabel(label(i)).substring(1) + "}")
+    }
+    else{
+      names.set(i,texLabel(label(i)))
+    }
   }
   const join=ids=>ids.map(i=>names.get(i)).join('')
   const name=i=>math(names.get(i))
@@ -59,28 +69,31 @@ export function problemText(graph,statement,label,manual={}) {
     let description
     switch(op) {
       case 'line': inline.set(i,'line '+ab); continue
+      case 'circumcircle' : inline.set(i, math('\\odot('+ join(args) + ')')); continue
       case 'perpendicular_line': case 'parallel_line':
         description='the line through '+u+(op==='parallel_line'?' parallel':' perpendicular')+' to '+v; break
       case 'perpendicular_bisector': description='the perpendicular bisector of '+ab; break
       case 'angle_bisector': case 'external_bisector':
-        description='the '+(op==='external_bisector'?'external ':'')+'bisector of '+math('\\angle '+join(args)); break
+        description='the '+(op==='external_bisector'?'external ':'internal ')+'angle bisector of '+math('\\angle '+join(args)); break
       case 'tangent': description='the tangent to '+u+' at '+v; break
       case 'circle': description='the circle centered at '+u+' through '+v; break
       case 'diameter': description='the circle with diameter '+ab; break
-      case 'incircle': case 'circumcircle': case 'incenter': case 'orthocenter': case 'circumcenter':
+      case 'incircle': case 'incenter': case 'orthocenter': case 'circumcenter':
         description='the '+op+' of '+math('\\triangle '+join(args)); break
-      case 'excenter': description='the excenter of '+math('\\triangle '+join(args))+' opposite '+u; break
+      case 'excenter': description='the excenter of '+math('\\triangle '+join(args))+' opposite to '+u; break
       case 'point': prose.push(args.length?'Let '+x+' lie on '+u+'.':'Choose a point '+x+'.'); continue
       case 'midpoint': description='the midpoint of '+ab; break
-      case 'foot': description='the projection of '+u+' onto '+v; break
+      case 'foot': description='the foot of altitude of '+u+' onto '+v; break
       case 'reflect_line': case 'reflect_point': description='the reflection of '+u+' across '+v; break
       case 'antipode': description='the antipode of '+v+' on '+u; break
       case 'arc_midpoint': case 'opposite_arc_midpoint':
-        description='the midpoint of arc '+math('\\widehat{'+join([a,c])+'}')+' of '+math('('+join(args)+')')+
+        description='the midpoint of arc '+math('\\widehat{'+join([a,c])+'}')+' of '+math('\\odot('+join(args)+')')+
           (op==='arc_midpoint'?' containing ':' not containing ')+v; break
-      case 'parallelogram': case 'trapezoid':
-        prose.push('Choose '+x+' so that '+math(join([...args,i]))+' is '+
-          (op==='parallelogram'?'a parallelogram.':'an isosceles trapezoid with '+math(join([a,b])+'\\parallel '+join([c,i]))+'.'))
+      case 'trapezoid':
+        description = `the reflection of ${math(join([a]))} across the perpendicular bisector of ${math(join([b,c]))}`
+        break
+      case 'parallelogram':
+        prose.push('Choose '+x+' so that '+math(join([...args,i]))+' is a parallelogram.')
         continue
       case 'intersect':
         prose.push(sentence(objects[a].op==='line' && objects[b].op==='line'
@@ -110,9 +123,9 @@ export function problemText(graph,statement,label,manual={}) {
       return sides.length>1 && n>1?'('+part+')':part
     }).join('\\perp '))
   } else {
-    const chain=terms.map(t=>(op==='angle'?'\\angle ':'')+join(t.args))
+    const chain=terms.map(t=>(op==='angle'?'\\measuredangle ':'')+join(t.args))
     if (op==='angle' && statement.tags?.includes('90 degrees')) chain.push('90^\\circ')
-    goal=math(chain.join(' = ')+(op==='angle'?'\\pmod{180^\\circ}':''))
+    goal=math(chain.join(' = '))
   }
   prose.push('Prove that '+goal+'.')
   return prose.join(' ')

@@ -476,13 +476,14 @@ function render() {
   list.replaceChildren()
   if (active===current && current.curves.length) {
     for (const c of current.curves) {
-      const row=el('div'), title=el('strong')
-      if (graph.ids.has(c.name)) appendParts(title,[graph.ids.get(c.name)],label)
-      else formula(title,c.name)
-      row.append(title,' · '+c.type+' #'+c.id)
+      const row=el('div'), title=el('h3')
+      title.innerHTML = c.type.charAt(0).toUpperCase() + c.type.slice(1) + " ";
+      row.append(title)
+      if (graph.ids.has(c.name)) appendParts(title,[graph.ids.get(c.name)],label,false)
+      else appendFormula(title,c.name,graph,false,false)
       for (const key of ['known','sampled']) if (c[key].length) {
         const points=el('div')
-        appendParts(points,c[key].flatMap((i,k)=>[k?', ':key==='known'?'Proved on curve · ':'Sampled only · ',i]),label)
+        appendParts(points,c[key].flatMap((i,k)=>[k?', ':key==='known'?'Proven: ':'Not proven: ',i]),label)
         row.append(points)
       }
       for (const j of c.related||[]) if (j!==current.index && visible.includes(graph.groups[j])) {
@@ -492,7 +493,7 @@ function render() {
       }
       list.append(row)
     }
-    if (current.context.length) list.append(el('h4','Additional definitions'),
+    if (current.context.length) list.append(el('h3','Additional definitions'),
       ...current.context.map(i=>definition(definitionParts(graph.objects[i]))))
   }
   $('generalizations').hidden=active!==current || !current.generalizations.length
