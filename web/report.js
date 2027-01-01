@@ -72,7 +72,6 @@ export function readGraph(text) {
       }):[]
       const curve={type,id,name,known:points(known),sampled:points(sampled)}
       group.curves.push(curve)
-      group.context=dependencies(group.curves.flatMap(c=>[...c.known,...c.sampled])).filter(i=>!group.deps.includes(i))
       continue
     }
     if (line.startsWith('  equivalent: ')) {
@@ -109,8 +108,11 @@ export function readGraph(text) {
     if (!byCircle.has(c.id)) byCircle.set(c.id,[])
     byCircle.get(c.id).push(group.index)
   }
-  for (const group of groups) for (const c of group.curves)
-    if (c.type==='circle') c.related=byCircle.get(c.id)
+  for (const group of groups) if (group.curves.length) {
+    const points=group.curves.flatMap(c=>[...c.known,...c.sampled])
+    group.context=dependencies(points).filter(i=>!group.deps.includes(i))
+    for (const c of group.curves) if (c.type==='circle') c.related=byCircle.get(c.id)
+  }
   const byLine=new Map()
   for (const group of groups) if (group.kind==='tangent_line') {
     const l=group.curves.find(c=>c.type==='line')?.id ?? group.terms[0].args[0]

@@ -36,17 +36,24 @@ export function problemText(graph,statement,label,manual={}) {
   if (header==='triangle_side' && deps.includes(3))
     for (const i of [1,2]) names.set(i,texLabel(label(i)))
   const given=deps.filter(i=>i<roots)
+  const centers=new Set(deps.filter(i=>{
+    const {op,args}=objects[i]
+    return given.length===3 && !(header==='triangle_side' && given.includes(3)) && ['incenter','circumcenter','orthocenter'].includes(op)
+      && args.length===3 && args.every(j=>given.includes(j))
+  }))
   if (given.length) {
     if (header==='triangle_side' && given.includes(3)) {
       if (given.includes(0)) prose.push('Let '+math(join([0,1,2]))+' be a triangle.')
       prose.push('Let '+name(3)+' lie on segment '+math(join([1,2]))+'.')
     } else if (given.length>=3) {
       const kind=given.length===3?'triangle':header.replace('_',' ')
-      prose.push('Let '+math(join(given))+' be a '+kind+'.')
+      const roles=[...centers].map(i=>objects[i].op+' '+name(i))
+      const withCenters=roles.length?' with '+new Intl.ListFormat('en').format(roles):''
+      prose.push('Let '+math(join(given))+' be a '+kind+withCenters+'.')
     } else prose.push('Take '+given.map(name).join(' and ')+'.')
   }
   for (const i of deps) {
-    if (i<roots) continue
+    if (i<roots || centers.has(i)) continue
     const {op,type,args}=objects[i], [a,b,c]=args, x=name(i)
     const [u,v]=args.map(ref), ab=math(join(args.slice(0,2)))
     let description
@@ -65,7 +72,7 @@ export function problemText(graph,statement,label,manual={}) {
       case 'excenter': description='the excenter of '+math('\\triangle '+join(args))+' opposite '+u; break
       case 'point': prose.push(args.length?'Let '+x+' lie on '+u+'.':'Choose a point '+x+'.'); continue
       case 'midpoint': description='the midpoint of '+ab; break
-      case 'foot': description='the foot of the perpendicular from '+u+' to '+v; break
+      case 'foot': description='the projection of '+u+' onto '+v; break
       case 'reflect_line': case 'reflect_point': description='the reflection of '+u+' across '+v; break
       case 'antipode': description='the antipode of '+v+' on '+u; break
       case 'arc_midpoint': case 'opposite_arc_midpoint':

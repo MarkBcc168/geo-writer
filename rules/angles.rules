@@ -35,3 +35,9 @@ reflection.locus mirror XYL iso PXY -> on PL
 # inverse in the circle on diameter BC. Every point F on that circle
 # sees FO,FH as an isogonal pair with respect to FB,FC.
 orthocenter.inverse orth HBCO iso OBC right BFC -> ang FO FH -FB -FC
+
+# Indirect similarities send each direction to its reflection, with a
+# common scale. For two antiparallel bases this is the symmedian lemma.
+symmedian.antiparallel indirect XABCD mid MAB mid NCD -> ang XM XN -XA -XC
+similarity.indirect_orth indirect XABCD orth HXAB orth KXCD -> ang XH XK -XA -XC
+similarity.indirect_circum indirect XABCD circum OXAB circum UXCD -> ang XO XU -XA -XC

@@ -274,3 +274,16 @@ GEO
 check_proofs "$tmp/classical"
 grep -Fq 'symmedian.isogonal' "$tmp/out"
 grep -Fq 'feuerbach.tangency' "$tmp/out"
+
+# Midpoints of antiparallels give the symmedian without any tangent.
+cat >"$tmp/antiparallel" <<'GEO'
+mode=proof
+triangle(A,B,C)
+X=point(line(A,B))
+Y=line_circle(line(A,C),circumcircle(B,C,X),C)
+M=midpoint(B,C)
+N=midpoint(X,Y)
+prove angle(B,A,N,M,A,C)
+GEO
+check_proofs "$tmp/antiparallel"
+grep -Fq 'symmedian.antiparallel' "$tmp/out"

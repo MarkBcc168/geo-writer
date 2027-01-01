@@ -401,6 +401,11 @@ Ids Report::registerObjects(const Scene& g) {
                     for (int j:o.args) if (invalid.contains(j)) throw Invalid{};
                     for (int s=0;s<samples;s++) {
                         auto arg=[&](int k){return catalog.obj[o.args[k]].value[s];};
+                        if ((o.op=="tangent" || o.op=="antipode") &&
+                            !incident(arg(1).p,'C',arg(0))) throw Invalid{};
+                        if ((o.op=="line_circle" || o.op=="circle_circle") &&
+                            (!incident(arg(2).p,catalog.obj[o.args[0]].type,arg(0)) ||
+                             !incident(arg(2).p,'C',arg(1)))) throw Invalid{};
                         o.value[s]=evaluate(o.op,arg(0),arg(1),o.args.size()==3?arg(2):Shape{});
                         if (!valid(o.type,o.value[s])) throw Invalid{};
                     }

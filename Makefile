@@ -19,6 +19,9 @@ test: geo-writer
 	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/relax.cpp $(filter-out src/main.o,$(OBJECTS)) $(LDFLAGS) -o "$$bin"; \
 	"$$bin"
+	@set -e; bin=$$(mktemp); trap 'rm -f "$$bin"' EXIT; \
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 tests/collate.cpp $(filter-out src/main.o,$(OBJECTS)) $(LDFLAGS) -o "$$bin"; \
+	"$$bin"
 	sh tests/run.sh
 	$(MAKE) test-tangency
 
