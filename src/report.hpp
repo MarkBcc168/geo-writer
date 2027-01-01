@@ -11,6 +11,16 @@ class Report {
     struct Entry {
         string text;
         vector<Ids> curves;
+        Ids dependencies;
+        bool proved=false;
+    };
+    using Families=vector<vector<const Entry*>>;
+    // Independent union-find forests for each marked point. Only exact
+    // catalog IDs enter the proof index, never sampled curve numbers.
+    struct Directions {
+        map<int,int> parent;
+        int root(int) const;
+        void join(int,int);
     };
     struct Curve {
         char type;
@@ -27,8 +37,10 @@ class Report {
     set<tuple<Kind,vector<Ids>,bool>> seen;
     int curveId(const Ids&);
     void record(const Scene&,const Group&,const Ids&,Prover&);
-    void writeEntries(ostream&) const;
-    set<int> used;
+    map<int,Directions> directions;
+    bool showEquivalents=false;
+    Families groupedEntries() const;
+    void writeEntries(ostream&,const Families&) const;
     // Preserve discovery order within each symmetry, unused count and marker class.
     map<tuple<bool,size_t,bool,long long>,vector<Entry>> buckets;
     Ids registerObjects(const Scene&);

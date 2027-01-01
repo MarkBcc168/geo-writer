@@ -464,7 +464,15 @@ void Report::collect(Scene& g,const Rules& rules) {
         else for (int p:points) if (g.on(p,i)) members.push_back(p);
         chooseAnchors(g,i,move(members));
     }
+    showEquivalents=g.opt.showEquivalents;
     auto global=registerObjects(g);
+    auto recordContacts=[&] {
+        // Include background contacts even if their statements are hidden,
+        // disabled as a coincidence type or filtered by the report.
+        for (auto [p,a,b]:prover->markedTangencies())
+            directions[global[p]].join(global[a],global[b]);
+    };
+    if (!g.opt.local) recordContacts();
     auto display=selectGroups(groups,g.opt.disabledCoincidences);
     LineIndex index(groups,global);
     BashIndex bash(g);
@@ -483,7 +491,10 @@ void Report::collect(Scene& g,const Rules& rules) {
                 if (annotated.insert(term).second) fresh.terms.push_back(term);
             if (!fresh.terms.empty()) record(g,fresh,global,*prover);
         };
-        if (g.opt.local) selectScope(scope);
+        if (g.opt.local) {
+            selectScope(scope);
+            recordContacts();
+        }
         EquivalenceIndex classes(*prover);
         struct Family {
             vector<Formulation> forms;
@@ -535,7 +546,7 @@ void Report::collect(Scene& g,const Rules& rules) {
             bool annotate=tangency(primary.kind) || primary.kind==Direction;
             auto shape=primary;
             if (annotate) for (auto& term:shape.terms) term={curveId(term)};
-            auto key=tuple{primary.kind,signature(shape),id<0};
+            auto key=tuple{primary.kind,signature(shape),annotate && id<0};
             if (seen.contains(key)) {
                 if (annotate) annotateOnce(best->group);
                 continue;
@@ -544,8 +555,9 @@ void Report::collect(Scene& g,const Rules& rules) {
             if (!generalizations.keep(best->group,best->deps,replacements)) continue;
             seen.insert(move(key));
             if (annotate) annotateOnce(best->group);
+            Ids dependencies;
             auto render=[&](const Formulation& f) {
-                for (int j:f.deps) used.insert(global[j]);
+                for (int j:f.deps) dependencies.push_back(global[j]);
                 Ids all(f.group.terms.size());
                 iota(all.begin(),all.end(),0);
                 return describe(catalog,named(f.group),all);
@@ -558,7 +570,7 @@ void Report::collect(Scene& g,const Rules& rules) {
             text+="  |  num_points("+to_string(count)+")";
             if (id<0) text+=" [proved]";
             for (auto& replacement:replacements) {
-                for (int j:g.closure(replacement.args)) used.insert(global[j]);
+                for (int j:g.closure(replacement.args)) dependencies.push_back(global[j]);
                 text+=replacement.target<g.initial?" [generalization A: ":" [generalization B: ";
                 text+=replacement.describe(catalog,global)+"]";
             }
@@ -572,7 +584,8 @@ void Report::collect(Scene& g,const Rules& rules) {
                         text+="\n  equivalent: "+render(f);
                 }
             }
-            buckets[{!best->symmetric,best->missing.size(),!marker.empty() && !tangency(primary.kind),g.opt.sortBash?-score:0}].push_back({move(text),annotate?primary.terms:Blocks{}});
+            buckets[{!best->symmetric,best->missing.size(),!marker.empty() && !tangency(primary.kind),g.opt.sortBash?-score:0}].push_back(
+                {move(text),annotate?primary.terms:Blocks{},move(dependencies),id<0});
         }
     }
 }
@@ -583,10 +596,18 @@ void Report::print() const {
     iota(base.begin(),base.end(),0);
     if (g.start=="general") cout<<g.obj[0].name<<" = point()\n";
     else cout<<g.format(g.start,base)<<'\n';
-    for (int i:used) if (i>=g.roots) cout<<g.definition(i)<<'\n';
-    size_t count=0;
-    for (auto& [_,bucket]:buckets) count+=bucket.size();
+    auto families=groupedEntries();
+    set<int> used;
+    for (auto& family:families) for (auto entry:family) {
+        used.insert(entry->dependencies.begin(),entry->dependencies.end());
+        for (auto& key:entry->curves) {
+            auto& members=curves[alias.at(key)].members;
+            used.insert(members.begin(),members.end());
+        }
+    }
+    for (int i:g.closure(Ids(used.begin(),used.end()))) if (i>=g.roots) cout<<g.definition(i)<<'\n';
+    size_t count=families.size();
     cout<<"\n"<<count<<(count==1?" theorem group\n":" theorem groups\n");
-    writeEntries(cout);
+    writeEntries(cout,families);
 }
 } // namespace geo

@@ -51,6 +51,12 @@ Each rule predicate has an exact tuple hash and argument-position buckets. The m
 
 At a common point P, the tangent direction of (PAC) is PA + PC − AC modulo 180°. For circles (PAC) and (PBD), separately certified secants PAB and PCD cancel the first two directions. `chordContact` can therefore infer either tangency or parallel chords without expanding the combined angle certificate. A contact must still have proved membership on both circles. A sampled center or contact cannot supply a missing premise. The converse perpendicular-bisector locus, incircle side incidences and inscribed-angle checks recover alternate descriptions.
 
+### Tangent direction equivalence
+
+Keep marked tangencies separate in the batch-local equivalence index. After each proof closure, translate its `touching` and `tangent` facts to exact catalog IDs. For each marked point, union the two curves in a size-weighted disjoint set. A line represents its own direction. Do not union unmarked contacts, even if Feuerbach establishes tangency, and never use sampled curve numbers as proof witnesses.
+
+At serialization, find a certified common point of each candidate and key the family by that point, the unordered pair of final direction roots and the proof status. A later trial can therefore join earlier statements. An unresolved goal never supplies a union. The first member in the existing report order represents the family. CLI definitions are collected only for visible members. Each tagged tangency alternative owns its annotations, including subsequent curve records. The browser also accepts legacy bare alternatives. Apply the full filter to individual formulations before choosing a matching representative.
+
 ### Curve identity and proof scope
 
 `Report::registerObjects` evaluates new expressions on the first trial’s five drawings. Invalid replays and their dependents keep private identities. In `src/collate.cpp`, the first center coordinate or distance from the origin shortlists curves. Full shape agreement in all five drawings assigns a report-local number. A direction term is an implicit line with two point IDs. Named curves have singleton keys. Preserve the perpendicular split and proof status in the deduplication key. Never pass these matches into a prover.

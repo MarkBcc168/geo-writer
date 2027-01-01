@@ -59,10 +59,11 @@ export function readGraph(text) {
   function statementTerms(value,terms) {
     return {value,terms,deps:dependencies(terms.flatMap(t=>t.args))}
   }
-  for (const line of lines.slice(end<0 ? lines.length : end+1)) {
+  let owner
+  for (let line of lines.slice(end<0 ? lines.length : end+1)) {
     if (line.startsWith('  curve: ')) {
       const match=/^  curve: (circle|line) #(\d+) (line\([^()]+\)|\S+)(?: known\(([^()]+)\))?(?: sampled\(([^()]+)\))?$/.exec(line)
-      const group=groups.at(-1)
+      const group=owner
       if (!match || !group) throw Error('Invalid curve annotation')
       const [,type,id,name,known,sampled]=match
       const points=list=>list?list.split(', ').map(p=>{
@@ -74,9 +75,15 @@ export function readGraph(text) {
       group.curves.push(curve)
       continue
     }
-    if (line.startsWith('  equivalent: ')) {
-      groups.at(-1).alts.push(statement(line.slice(14)))
-      continue
+    const alternative=line.startsWith('  equivalent: ')
+    if (alternative) {
+      if (!groups.length) throw Error('Missing primary statement')
+      line=line.slice(14)
+      // Older alternatives and ordinary angle equivalents are bare claims.
+      if (!line.includes(' [')) {
+        groups.at(-1).alts.push(statement(line))
+        continue
+      }
     }
     const [claim] = line.split(' [')
     const kind = claim.startsWith('(') ? (claim.includes(' perp ')?'perpendicular':'parallel')
@@ -100,28 +107,40 @@ export function readGraph(text) {
       const extra=dependencies(idsUsed).filter(i=>!primary.deps.includes(i))
       if (extra.length) item.extra=extra
     }
-    groups.push({...primary,kind,tags,generalizations,unused,points,bash,alts:[],curves:[],context:[],index:groups.length})
+    owner={...primary,kind,tags,generalizations,unused,points,bash,curves:[],context:[],
+      index:alternative?groups.length-1:groups.length}
+    if (alternative) groups.at(-1).alts.push(owner)
+    else {
+      owner.alts=[]
+      groups.push(owner)
+    }
   }
-  // Keep separate proof scopes for the circles sharing a tangent.
-  const byCircle=new Map()
-  for (const group of groups) for (const c of group.curves) if (c.type==='circle') {
-    if (!byCircle.has(c.id)) byCircle.set(c.id,[])
-    byCircle.get(c.id).push(group.index)
+  // A mixed family can use several curves. Keep links between distinct
+  // families, and attach incidence and proof metadata to each formulation.
+  const forms=groups.flatMap(g=>[g,...g.alts.filter(a=>a.kind)])
+  const related=new Map()
+  for (const form of forms) {
+    if (form.curves.length) {
+      const points=form.curves.flatMap(c=>[...c.known,...c.sampled])
+      form.context=dependencies(points).filter(i=>!form.deps.includes(i))
+    }
+    const keys=form.curves.map(c=>c.type+c.id)
+    if (!keys.length && form.kind==='tangent_line') keys.push('legacy'+form.terms[0].args[0])
+    for (const key of keys) {
+      if (!related.has(key)) related.set(key,new Set())
+      related.get(key).add(form.index)
+    }
   }
-  for (const group of groups) if (group.curves.length) {
-    const points=group.curves.flatMap(c=>[...c.known,...c.sampled])
-    group.context=dependencies(points).filter(i=>!group.deps.includes(i))
-    for (const c of group.curves) if (c.type==='circle') c.related=byCircle.get(c.id)
-  }
-  const byLine=new Map()
-  for (const group of groups) if (group.kind==='tangent_line') {
-    const l=group.curves.find(c=>c.type==='line')?.id ?? group.terms[0].args[0]
-    if (!byLine.has(l)) byLine.set(l,[])
-    byLine.get(l).push(group.index)
-  }
-  for (const indices of byLine.values()) if (indices.length>1) for (const i of indices) {
-    groups[i].common=indices
-    groups[i].tags.push('common tangent')
+  for (const form of forms) {
+    for (const c of form.curves) c.related=[...related.get(c.type+c.id)]
+    if (form.kind==='tangent_line') {
+      const indices=form.curves.find(c=>c.type==='line')?.related ??
+        [...(related.get('legacy'+form.terms[0].args[0])||[])]
+      if (indices.length>1) {
+        form.common=indices
+        form.tags.push('common tangent')
+      }
+    }
   }
   const variables=objects.filter(o=>o.op==='given'||o.op==='point')
   variables.forEach((o,slot)=>o.slot=slot)
@@ -240,4 +259,12 @@ export function matches(group,f,types,special) {
   if (!special.length) return true
   const shapes=markers.filter(tag=>tags.includes(tag))
   return shapes.length ? shapes.some(tag=>special.includes(tag)) : special.includes('None')
+}
+
+// Match the whole filter against one formulation, keeping one row per
+// family. Reorder the view without modifying the saved representative.
+export function matchingForm(group,filters,types,special) {
+  if (matches(group,filters,types,special)) return group
+  const match=group.alts.find(a=>a.kind && matches(a,filters,types,special))
+  if (match) return {...match,alts:[group,...group.alts.filter(a=>a!==match)]}
 }

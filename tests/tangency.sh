@@ -40,11 +40,13 @@ l = parallel_line(S,a)
 GEO
 for case in A B C D E; do
     for seed in 1 73 408; do
-        { echo points=0; echo seed=$seed; echo show_easy=true; cat "$tmp/$case"; } |
+        { echo points=0; echo seed=$seed; echo show_easy=true; echo show_equivalents=true; cat "$tmp/$case"; } |
             ./geo-writer >"$tmp/result"
         case $case in
             A)
-                test "$(grep -c '^tangent_line(l, ' "$tmp/result")" = 3
+                test "$(grep -c '^tangent_' "$tmp/result")" = 1
+                test "$(grep -c '^  equivalent: tangent_' "$tmp/result")" = 5
+                test "$(grep -c 'tangent_line(l, ' "$tmp/result")" = 3
                 grep -Fq 'tangent_circle(w, v) [internally tangent]' "$tmp/result"
                 grep -Fq 'tangent_circle(w, u) [externally tangent]' "$tmp/result"
                 grep -Fq 'tangent_circle(v, u) [externally tangent]' "$tmp/result";;
@@ -251,9 +253,10 @@ prove tangent_circle(d,m)
 GEO
 } >"$tmp/check"
 check_proofs "$tmp/check"
-{ echo points=0; echo trials=2; echo tangencies=explicit; echo show_easy=true; cat "$tmp/arc"; } |
+{ echo points=0; echo trials=2; echo tangencies=explicit; echo show_easy=true; echo show_equivalents=true; cat "$tmp/arc"; } |
     ./geo-writer >"$tmp/out"
-test "$(grep -c '^tangent_circle(' "$tmp/out")" = 3
+test "$(grep -c '^tangent_circle(' "$tmp/out")" = 1
+test "$(grep -c '^  equivalent: tangent_circle(' "$tmp/out")" = 2
 test "$(grep -Ec '^  curve: circle #[0-9]+ l known\(I, T, M, N\)' "$tmp/out")" = 2
 
 cat >"$tmp/classical" <<'GEO'
@@ -287,3 +290,25 @@ prove angle(B,A,N,M,A,C)
 GEO
 check_proofs "$tmp/antiparallel"
 grep -Fq 'symmedian.antiparallel' "$tmp/out"
+
+# Compact output has one representative and no hidden definitions.
+{ echo points=0; echo show_easy=true; echo tangencies=explicit; cat "$tmp/A"; } |
+    ./geo-writer >"$tmp/out"
+test "$(grep -c '^tangent_' "$tmp/out")" = 1
+if grep -q 'equivalent: tangent_' "$tmp/out"; then exit 1; fi
+
+# The same line at two different contacts must stay in two families.
+./geo-writer >"$tmp/different" <<'GEO'
+points=0
+show_easy=true
+tangencies=explicit
+triangle(A,B,C)
+l=line(A,B)
+P=foot(C,l)
+w=circle(C,P)
+v=diameter(C,P)
+D=reflect_point(C,A)
+Q=foot(D,l)
+u=circle(D,Q)
+GEO
+test "$(grep -c '^tangent_' "$tmp/different")" = 2

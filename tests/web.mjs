@@ -1,6 +1,6 @@
 import './problem.mjs'
 import './labels.mjs'
-import {readGraph} from "../web/report.js"
+import {readGraph,matchingForm} from "../web/report.js"
 import assert from 'node:assert/strict'
 import create from '../web/engine.mjs'
 globalThis.self = {postMessage: message => progress.push(message.trial)}
@@ -16,11 +16,23 @@ l = perpendicular_line(A,line(A,B))
 w = circle(B,A)
 v = diameter(A,B)
 u = circle(U,A)`))
-const common=tangent.groups.filter(h=>h.kind==='tangent_line')
-assert.equal(common.length,3)
-assert.equal(common[0].common.length,3)
-assert.ok(common[0].deps.includes(tangent.ids.get('l')))
-assert.equal(tangent.groups.filter(h=>h.tags.includes('externally tangent')).length,2)
+const common=tangent.groups.filter(h=>h.kind.startsWith('tangent_'))
+assert.equal(common.length,1)
+const family=common[0], forms=[family,...family.alts]
+assert.equal(forms.length,6)
+assert.equal(forms.filter(h=>h.kind==='tangent_line').length,3)
+assert.equal(forms.filter(h=>h.tags.includes('externally tangent')).length,2)
+for (const form of forms) {
+  assert.equal(form.curves.length,2)
+  assert.deepEqual(form.curves.map(c=>c.name),form.terms[0].args.map(i=>tangent.objects[i].name))
+  assert.ok(form.curves.every(c=>c.known.includes(tangent.ids.get('A'))))
+  assert.equal(form.deps.includes(tangent.ids.get('l')),form.kind==='tangent_line')
+}
+const filtered=matchingForm(family,{pointsMax:2},['tangent_circle'],[])
+assert.equal(filtered.kind,'tangent_circle')
+assert.equal(filtered.points,2)
+assert.equal(filtered.alts.length,5)
+assert.ok(!matchingForm(family,{pointsMax:1},['tangent_circle'],[]))
 const incircle=call(0,'points=0\nshow_easy=true\ntriangle(A,B,C)\nl=line(B,C)\nw=incircle(A,B,C)')
 assert.throws(()=>readGraph(incircle.replace('tangent_line(l, w)','tangent_line(A, w)')))
 assert.throws(()=>readGraph(incircle.replace('tangent_line(l, w)','tangent_circle(w, w)')))

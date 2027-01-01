@@ -40,15 +40,7 @@ void Report::record(const Scene& g,const Group& group,const Ids& global,Prover& 
         auto add=[&](int i,bool proved) {
             int p=global[i];
             if (proved) known.insert(p);
-            if (!curve.members.insert(p).second) return;
-            Ids pending{p};
-            while (!pending.empty()) {
-                int j=pending.back();
-                pending.pop_back();
-                if (!used.insert(j).second) continue;
-                auto& args=catalog.obj[j].args;
-                pending.insert(pending.end(),args.begin(),args.end());
-            }
+            curve.members.insert(p);
         };
         if (term.size()==1) {
             int k=term.front();
@@ -65,8 +57,59 @@ void Report::record(const Scene& g,const Group& group,const Ids& global,Prover& 
     }
 }
 
-void Report::writeEntries(ostream& out) const {
+int Report::Directions::root(int x) const {
+    auto it=parent.find(x);
+    while (it!=parent.end() && it->second>=0) {
+        x=it->second;
+        it=parent.find(x);
+    }
+    return x;
+}
+
+void Report::Directions::join(int a,int b) {
+    a=root(a);
+    b=root(b);
+    if (a==b) return;
+    parent.try_emplace(a,-1);
+    parent.try_emplace(b,-1);
+    // Negative sizes at roots keep lookup logarithmic without mutation.
+    if (parent[a]>parent[b]) swap(a,b);
+    parent[a]+=parent[b];
+    parent[b]=a;
+}
+
+// A marked tangency asks whether two directions at P agree. Substitute
+// proved equals on either side, including a line in place of a circle.
+// Freeze the forests only after the last trial so late proofs count.
+Report::Families Report::groupedEntries() const {
+    Families result;
+    map<tuple<int,int,int,bool>,size_t> families;
     for (auto& [_,bucket]:buckets) for (auto& entry:bucket) {
+        size_t index=result.size();
+        auto& terms=entry.curves;
+        if (terms.size()==2 && terms.front().size()==1) {
+            auto& left=certified.at(terms[0]);
+            auto& right=certified.at(terms[1]);
+            for (int p:left) {
+                if (!right.contains(p)) continue;
+                auto it=directions.find(p);
+                if (it==directions.end()) continue;
+                int a=it->second.root(terms[0][0]),b=it->second.root(terms[1][0]);
+                auto key=tuple{p,min(a,b),max(a,b),entry.proved};
+                index=families.try_emplace(key,index).first->second;
+                break;
+            }
+        }
+        if (index==result.size()) result.push_back({&entry});
+        else if (showEquivalents) result[index].push_back(&entry);
+    }
+    return result;
+}
+
+void Report::writeEntries(ostream& out,const Families& families) const {
+    for (auto& family:families) for (auto item:family) {
+        auto& entry=*item;
+        if (item!=family.front()) out<<"  equivalent: ";
         out<<entry.text<<'\n';
         for (auto& key:entry.curves) {
             int id=alias.at(key);
