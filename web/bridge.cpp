@@ -34,7 +34,7 @@ void Report::writeGraph(ostream& out) const {
         out<<'\n';
     }
     out<<'\n';
-    writeEntries(out,groupedEntries());
+    writeEntries(out,groupedEntries(),true);
 }
 
 static void generateReport(const string& input,ostream& out) {

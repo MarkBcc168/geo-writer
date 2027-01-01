@@ -106,7 +106,7 @@ Report::Families Report::groupedEntries() const {
     return result;
 }
 
-void Report::writeEntries(ostream& out,const Families& families) const {
+void Report::writeEntries(ostream& out,const Families& families,bool includeDefiningCurves) const {
     for (auto& family:families) for (auto item:family) {
         auto& entry=*item;
         if (item!=family.front()) out<<"  equivalent: ";
@@ -115,7 +115,12 @@ void Report::writeEntries(ostream& out,const Families& families) const {
             int id=alias.at(key);
             auto& curve=curves[id];
             auto& known=certified.at(key);
-            if (key.size()==2 && curve.members.size()==2) continue;
+            // A point already named in the construction adds no incidence
+            // information. The browser still needs IDs for navigation.
+            const auto& anchors=key.size()==2?key:catalog.obj[key.front()].args;
+            if (ranges::all_of(curve.members,[&](int p){
+                return ranges::find(anchors,p)!=anchors.end();
+            }) && (!includeDefiningCurves || key.size()==2)) continue;
             string name=key.size()==2?catalog.format("line",key):catalog.obj[key.front()].name;
             out<<"  curve: "<<(curve.type=='C'?"circle":"line")<<" #"<<id+1<<" "<<name;
             auto list=[&](bool proved) {

@@ -40,7 +40,7 @@ class Report {
     map<int,Directions> directions;
     bool showEquivalents=false;
     Families groupedEntries() const;
-    void writeEntries(ostream&,const Families&) const;
+    void writeEntries(ostream&,const Families&,bool includeDefiningCurves=false) const;
     // Preserve discovery order within each symmetry, unused count and marker class.
     map<tuple<bool,size_t,bool,long long>,vector<Entry>> buckets;
     Ids registerObjects(const Scene&);

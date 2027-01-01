@@ -40,7 +40,7 @@ const graph=readGraph(text)
 const all={deps:graph.objects.map(o=>o.id)}
 const labels=autoLabels(graph,all,'B,C')
 assert.deepEqual(Object.values(labels),[
-  'A','B','C','BC','CA','AB','D','E','F','H','I','I_B','O','O_B','O_C','M_A','M_B',
+  'A','B','C','BC','CA','AB','D','E','F','H','I','I_B','O','O_B','O_C','M','N_B',
   "B'","C'",'(ABC)','(AB)','(A,C)','E_1','F_1','l_E','k_E',"A'"
 ])
 assert.throws(()=>readGraph(text.replace('@pair 1 2','@pair 1 3')))
@@ -74,7 +74,7 @@ for (const pairs of [[],['@pair 1 2','@pair 6 7']]) {
 }
 assert.equal(namesFor(axes.slice(0,3))[6],"P'")
 const nested=namesFor(axes,{1:'X_1',2:'X_2'})
-assert.deepEqual([nested[6],nested[7]],['P_{X1}','P_{X2}'])
+assert.deepEqual([nested[6],nested[7]],['P_1','P_2'])
 assert.equal(namesFor(axes,{3:'P_A'})[6],'P_{A,B}')
 const ambiguous=namesFor(['u line L 0 1','v perpendicular_bisector L 0 1',
   'x reflect_line P 3 4','y reflect_line P 3 5'])
@@ -84,7 +84,7 @@ const multi=namesFor(['@pair 1 2','@pair 4 5','@pair 8 9','@pair 10 11','@pair 1
   'x reflect_line P 3 6','y reflect_line P 3 7',
   'm arc_midpoint P 1 0 4','n arc_midpoint P 5 0 2',
   'r opposite_arc_midpoint P 0 1 2','s opposite_arc_midpoint P 0 2 1'])
-assert.deepEqual(Object.values(multi).slice(8),['P_B','P_C','M_B','M_C','N_B','N_C'])
+assert.deepEqual(Object.values(multi).slice(8),['P_B','P_C','N_B','N_C','M_B','M_C'])
 assert.deepEqual(labelParts('l_{P_{X_1}}Q_C'),['l',['P',['X',['1']]],'Q',['C']])
 assert.deepEqual(labelParts('P_{X_B'),['P_{X_B'])
 assert.deepEqual(labelParts('_123'),['_123'])
@@ -97,3 +97,16 @@ const midpoints=namesFor(['Q point P','u midpoint P 0 3','v midpoint P 0 4'])
 assert.deepEqual([midpoints[5],midpoints[6]],['M_P','M_Q'])
 const relaxed=readGraph(text.replace('[symmetric]','[symmetric] [generalization B: _24 = line_through(midpoint(A, _6))]'))
 assert.deepEqual(relaxed.groups[0].generalizations[0].extra,[3,6])
+
+// A distinguishing midpoint can itself have a numeric subscript.
+const centers=['Q point P','m midpoint P 0 3','n midpoint P 0 4',
+  'a circumcenter P 1 2 5','b circumcenter P 1 2 6']
+const simple=namesFor(centers,{5:'M_1',6:'M_{12}'})
+assert.deepEqual([simple[7],simple[8]],['O_1','O_{12}'])
+const taken=namesFor(centers,{3:'O_{1}',5:'M_1',6:'M_2'})
+assert.deepEqual([taken[7],taken[8]],['O_{M1}','O_2'])
+const many=['Q point P','R point P','S point P','a midpoint P 3 4','b midpoint P 3 5',
+  'c midpoint P 3 6','d midpoint P 4 5','e midpoint P 4 6','f midpoint P 5 6']
+assert.deepEqual(Object.values(namesFor(many)).slice(7),['M','N','L','M_1','N_1','L_1'])
+const reserved=namesFor(many,{3:'M',4:'N_1'})
+assert.deepEqual(Object.values(reserved).slice(7),['N','L','M_1','L_1','M_2','N_2'])

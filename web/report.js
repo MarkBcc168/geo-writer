@@ -120,8 +120,15 @@ export function readGraph(text) {
   const forms=groups.flatMap(g=>[g,...g.alts.filter(a=>a.kind)])
   const related=new Map()
   for (const form of forms) {
-    if (form.curves.length) {
-      const points=form.curves.flatMap(c=>[...c.known,...c.sampled])
+    // Retain IDs for related-result links, including on saved reports.
+    // Only display a curve if it has a member beyond its definition.
+    form.incidences=form.curves.filter(c=>{
+      const anchors=objects[ids.get(c.name)]?.args ??
+        [...operands(c.name)].map(m=>ids.get(m[1]))
+      return [...c.known,...c.sampled].some(i=>!anchors.includes(i))
+    })
+    if (form.incidences.length) {
+      const points=form.incidences.flatMap(c=>[...c.known,...c.sampled])
       form.context=dependencies(points).filter(i=>!form.deps.includes(i))
     }
     const keys=form.curves.map(c=>c.type+c.id)

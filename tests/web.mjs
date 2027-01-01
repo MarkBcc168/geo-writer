@@ -24,6 +24,7 @@ assert.equal(forms.filter(h=>h.kind==='tangent_line').length,3)
 assert.equal(forms.filter(h=>h.tags.includes('externally tangent')).length,2)
 for (const form of forms) {
   assert.equal(form.curves.length,2)
+  assert.deepEqual(form.incidences,[])
   assert.deepEqual(form.curves.map(c=>c.name),form.terms[0].args.map(i=>tangent.objects[i].name))
   assert.ok(form.curves.every(c=>c.known.includes(tangent.ids.get('A'))))
   assert.equal(form.deps.includes(tangent.ids.get('l')),form.kind==='tangent_line')

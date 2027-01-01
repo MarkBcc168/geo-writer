@@ -179,8 +179,33 @@ with sync_playwright() as p:
             choice.click()
         assert kind in page.inner_text("#claim")
         page.wait_for_selector("#diagram .contact")
-        assert ("line #" in page.text_content("#curveList")) == (kind=="tangent_line")
+        assert page.locator("#incidences").is_hidden()
+        assert page.text_content("#curveList")==""
         assert ("internally tangent" in page.inner_text("#tags")) == (kind=="tangent_circle")
         assert "is tangent to" in page.text_content("#problem")
+    # A direction uses a line expression instead of a named object. Its
+    # heading must not interrupt the rendering of the following sections.
+    saved.update(selected=0, labels={"0":{"1":"X_B"}}, manual={}, positions={}, text="""triangle
+A given P
+B given P
+C given P
+l line L 1 2
+F foot P 0 3
+M midpoint P 1 2
+
+(line(A, F)) perp (line(B, C)) [asymmetric] num_points(4) [generalization A: A = point()] [generalization A: F = point(perpendicular_line(A, l))] bash(1)
+  equivalent: angle(A, F, B) = angle(C, F, A)
+  curve: line #1 line(B, C) known(B, C, F, M)
+""")
+    page.click("#new")
+    page.set_input_files("#file", {"name":"direction.json","mimeType":"application/json",
+                                    "buffer":json.dumps(saved).encode()})
+    page.wait_for_selector("#incidences summary")
+    assert page.locator("#curveList h3").first.text_content()=="Line(XB, C)"
+    assert page.locator("#replacements > div").count()==2
+    assert page.locator("#equivs button").count()==2
+    page.locator("#alternatives summary").click()
+    page.locator("#equivs button").last.click()
+    assert "angle(" in page.inner_text("#claim")
     assert not errors, errors
     browser.close()

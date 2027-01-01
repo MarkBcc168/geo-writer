@@ -312,3 +312,15 @@ Q=foot(D,l)
 u=circle(D,Q)
 GEO
 test "$(grep -c '^tangent_' "$tmp/different")" = 2
+
+# Endpoints and defining triples alone add no information to the CLI.
+./geo-writer >"$tmp/anchors" <<'GEO'
+points=0
+show_easy=true
+tangencies=explicit
+triangle(A,B,C)
+w=circumcircle(A,B,C)
+l=tangent(w,A)
+GEO
+grep -q '^tangent_line(l, w)' "$tmp/anchors"
+if grep -q '^  curve:' "$tmp/anchors"; then exit 1; fi

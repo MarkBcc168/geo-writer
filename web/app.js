@@ -1,6 +1,6 @@
-import {readGraph,kinds,display_kinds,markers,matchingForm,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=7'
-import {problemText} from './problem.js?v=6'
-import {autoLabels} from './labels.js?v=5'
+import {readGraph,kinds,display_kinds,markers,matchingForm,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=8'
+import {problemText} from './problem.js?v=7'
+import {autoLabels} from './labels.js?v=6'
 import {diagram} from './diagram.js?v=4'
 
 const $ = id=>document.getElementById(id)
@@ -426,6 +426,15 @@ function showTags(group) {
     button.onclick=()=>select(target)
     $('tags').append(button)
   }
+  // Related tangencies remain accessible even with no extra incidences.
+  const related=new Set(group.curves.filter(c=>c.type==='circle').flatMap(c=>c.related))
+  for (const j of related) {
+    const target=visible.find(g=>g.index===j)
+    if (!target || target===current) continue
+    const button=el('button','Related tangency #'+(j+1))
+    button.onclick=()=>select(target)
+    $('tags').append(button)
+  }
   $('generalizationCount').textContent='Generalizations ('+group.generalizations.length+')'
 }
 
@@ -478,35 +487,28 @@ function render() {
   const rows=constructionRows(graph,active)
   appendParts($('goal'),rows.pop(),label)
   $('definitions').replaceChildren(...rows.map(definition))
-  $('incidences').hidden=!active.curves?.length
+  const incidences=active.incidences || []
+  $('incidences').hidden=!incidences.length
   const list=$('curveList')
   list.replaceChildren()
-  if (active===current && current.curves.length) {
-    for (const c of current.curves) {
-      const row=el('div'), title=el('h3')
-      title.innerHTML = c.type.charAt(0).toUpperCase() + c.type.slice(1) + " ";
-      row.append(title)
-      if (graph.ids.has(c.name)) appendParts(title,[graph.ids.get(c.name)],label,false)
-      else appendFormula(title,c.name,graph,false,false)
-      for (const key of ['known','sampled']) if (c[key].length) {
-        const points=el('div')
-        appendParts(points,c[key].flatMap((i,k)=>[k?', ':key==='known'?'Proven: ':'Not proven: ',i]),label)
-        row.append(points)
-      }
-      for (const j of c.type==='circle'?c.related:[]) {
-        const target=visible.find(g=>g.index===j)
-        if (!target || target===current) continue
-        const b=el('button','Related tangency #'+(j+1))
-        b.onclick=()=>select(target)
-        row.append(b)
-      }
-      list.append(row)
+  for (const c of incidences) {
+    const row=el('div'), title=el('h3')
+    const name=el('span')
+    if (graph.ids.has(c.name)) {
+      title.append(c.type==='circle'?'Circle ':'Line ')
+      appendParts(name,[graph.ids.get(c.name)],label)
+    } else formula(name,c.name.replace(/^line\(/,'Line('))
+    title.append(name)
+    row.append(title)
+    for (const key of ['known','sampled']) if (c[key].length) {
+      const points=el('div')
+      appendParts(points,c[key].flatMap((i,k)=>[k?', ':key==='known'?'Proven: ':'Not proven: ',i]),label)
+      row.append(points)
     }
-    const additional_def = el('div')
-    if (current.context.length) additional_def.append(el('h3','Additional definitions'),
-      ...current.context.map(i=>definition(definitionParts(graph.objects[i]))))
-    list.append(additional_def)
+    list.append(row)
   }
+  if (active.context?.length) list.append(el('h3','Additional definitions'),
+    ...active.context.map(i=>definition(definitionParts(graph.objects[i]))))
   $('generalizations').hidden=!active.generalizations?.length
   $('replacements').replaceChildren()
   for (const {type,replacement,extra} of active.generalizations||[]) {
