@@ -1,5 +1,6 @@
-import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=5'
-import {autoLabels} from './labels.js?v=5'
+import {readGraph,kinds,display_kinds,markers,matchingForm,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=8'
+import {problemText} from './problem.js?v=7'
+import {autoLabels} from './labels.js?v=6'
 import {diagram} from './diagram.js?v=4'
 
 const $ = id=>document.getElementById(id)
@@ -21,7 +22,7 @@ function renderMath() {
     MathJax.typesetPromise().catch((err) => console.error(err))
   } else {
     window.addEventListener('load', () => {
-      MathJax.typesetPromise()
+      window.MathJax?.typesetPromise?.().catch(console.error)
     }, { once: true })
   }
 }
@@ -285,7 +286,7 @@ function filter(preferred) {
   const types=selected('relations'), special=selected('special')
   if (none.checked) special.push('None')
   const values=Object.fromEntries(fields.map(id=>[id,$(id).value]))
-  visible=graph.groups.filter(g=>matches(g,values,types,special))
+  visible=graph.groups.map(g=>matchingForm(g,values,types,special)).filter(Boolean)
   if (sort!=='default') visible.sort((a,b)=>sort==='bash' ? b.bash-a.bash:sort==='points'?a.points-b.points:a.unused.length-b.unused.length)
   const count=Object.values(values).filter(Boolean).length+types.length+special.length
   $('filters-text').textContent='Filters'+(count?' ('+count+')':'')
@@ -347,25 +348,10 @@ function select(group) {
   const b=$('list').children[i]
   b.classList.add('active')
   $('list').scrollTop=b.offsetTop-$('list').clientHeight/3
-  $('tags').replaceChildren(...[group.points+' points','Bash score: '+group.bash,...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
-  if(group.generalizations.length > 1){
-    $('tags').appendChild(el('small', group.generalizations.length + ' generalizations'))
-  }
-  if(group.generalizations.length == 1){
-     $('tags').appendChild(el('small', '1 generalization'))
-  }
-  if (group.unused.length) $('tags').append(el('small','Unused: '+group.unused.join(', ')))
-  const related=group.common?.filter(j=>j!==group.index && visible.includes(graph.groups[j]))
-  for (const j of related || []) {
-    const b=el('button','Also touches '+graph.objects[graph.groups[j].terms[0].args[1]].name)
-    b.onclick=()=>select(graph.groups[j])
-    $('tags').append(b)
-  }
   $('alternatives').open=false
   $('alternatives').hidden=!group.alts.length
   $('altCount').textContent='Equivalent statements ('+group.alts.length+')'
   $('generalizations').open=false
-  $('generalizationCount').textContent='Generalizations ('+group.generalizations.length+')'
   $('rename').open=false
   show(group)
 }
@@ -374,7 +360,8 @@ function select(group) {
 function suggest() {
   const manual=report.manual[current.index]
   const primary=autoLabels(graph,active,report.options.symmetry,manual)
-  const extra=current.generalizations.flatMap(item=>item.extra || [])
+  const extra=[current,...current.alts].flatMap(form=>form.kind
+    ? form.context.concat(form.generalizations.flatMap(item=>item.extra || [])) : [])
   const deps=[...new Set([...extra,...[current,...current.alts].flatMap(s=>s.deps)])].sort((a,b)=>a-b)
   labels=report.labels[current.index]=deps.length>active.deps.length
     ? autoLabels(graph,{deps},report.options.symmetry,primary) : primary
@@ -398,10 +385,10 @@ $('undoRename').onclick=()=>{
   refreshNames()
 }
 
-let copyTimer
-$('copyConstruction').onclick=async()=>{
-  const button=$('copyConstruction')
-  const text=constructionText(constructionRows(graph,active),label)
+$('copyConstruction').onclick=()=>copy($('copyConstruction'),constructionText(constructionRows(graph,active),label))
+$('copyProblem').onclick=()=>copy($('copyProblem'),problemSource())
+const problemSource=()=>problemText(graph,active,label,report.manual[current.index]||labels)
+async function copy(button,text) {
   let copied=false
   try {
     await navigator.clipboard.writeText(text)
@@ -419,13 +406,42 @@ $('copyConstruction').onclick=async()=>{
     button.focus()
   }
   button.innerHTML=copied?'Copied!':'Copy failed'
-  clearTimeout(copyTimer)
-  copyTimer=setTimeout(()=>button.innerHTML='<span class="material-symbols-outlined">content_copy</span>',1800)
+  clearTimeout(button.copyTimer)
+  button.copyTimer=setTimeout(()=>button.innerHTML=button.id==='copyProblem'?'Copy LaTeX':'<span class="material-symbols-outlined">content_copy</span>',1800)
+}
+
+function showTags(group) {
+  $('tags').replaceChildren(...[group.points+' points','Bash score: '+group.bash,...group.tags.filter(x=>x!=='unused')].map(x=>el('small',x)))
+  if(group.generalizations.length > 1){
+    $('tags').appendChild(el('small', group.generalizations.length + ' generalizations'))
+  }
+  if(group.generalizations.length == 1){
+     $('tags').appendChild(el('small', '1 generalization'))
+  }
+  if (group.unused.length) $('tags').append(el('small','Unused: '+group.unused.join(', ')))
+  for (const j of group.common||[]) {
+    const target=visible.find(g=>g.index===j)
+    if (!target || target===current) continue
+    const button=el('button','Same tangent #'+(j+1))
+    button.onclick=()=>select(target)
+    $('tags').append(button)
+  }
+  // Related tangencies remain accessible even with no extra incidences.
+  const related=new Set(group.curves.filter(c=>c.type==='circle').flatMap(c=>c.related))
+  for (const j of related) {
+    const target=visible.find(g=>g.index===j)
+    if (!target || target===current) continue
+    const button=el('button','Related tangency #'+(j+1))
+    button.onclick=()=>select(target)
+    $('tags').append(button)
+  }
+  $('generalizationCount').textContent='Generalizations ('+group.generalizations.length+')'
 }
 
 function show(statement) {
   $('undoRename').hidden=!report.manual[current.index]
   active=statement
+  showTags(active.kind?active:current)
   $('names').replaceChildren()
   for (const i of active.deps) {
     const o = graph.objects[i]
@@ -447,24 +463,58 @@ function show(statement) {
   render()
   board.load(graph,active,report.positions,current.index,label)
 }
+let mathQueue=Promise.resolve(), mathRevision=0
+function renderProblem() {
+  const node=$('problem'), version=++mathRevision
+  window.MathJax?.typesetClear?.([node])
+  node.textContent=problemSource()
+  mathQueue=mathQueue.then(async()=>{
+    if (version===mathRevision) await window.MathJax?.typesetPromise?.([node])
+  }).catch(console.error)
+}
+
 function render() {
+  renderProblem()
   const formula=(node,str)=>appendFormula(node,str,graph,label)
   formula($('claim'),active.value)
   formula($('list').children[visible.indexOf(current)].children[1],current.value)
   function definition(parts) {
     const row=el('div')
+    row.classList.add('definitions')
     appendParts(row,parts,label)
     return row
   }
   const rows=constructionRows(graph,active)
   appendParts($('goal'),rows.pop(),label)
   $('definitions').replaceChildren(...rows.map(definition))
-  $('generalizations').hidden=active!==current || !current.generalizations.length
+  const incidences=active.incidences || []
+  $('incidences').hidden=!incidences.length
+  const list=$('curveList')
+  list.replaceChildren()
+  for (const c of incidences) {
+    const row=el('div'), title=el('h3')
+    const name=el('span')
+    if (graph.ids.has(c.name)) {
+      title.append(c.type==='circle'?'Circle ':'Line ')
+      appendParts(name,[graph.ids.get(c.name)],label)
+    } else formula(name,c.name.replace(/^line\(/,'Line('))
+    title.append(name)
+    row.append(title)
+    for (const key of ['known','sampled']) if (c[key].length) {
+      const points=el('div')
+      appendParts(points,c[key].flatMap((i,k)=>[k?', ':key==='known'?'Proven: ':'Not proven: ',i]),label)
+      row.append(points)
+    }
+    list.append(row)
+  }
+  if (active.context?.length) list.append(el('h3','Additional definitions'),
+    ...active.context.map(i=>definition(definitionParts(graph.objects[i]))))
+  $('generalizations').hidden=!active.generalizations?.length
   $('replacements').replaceChildren()
-  if (active===current) for (const {type,replacement,extra} of current.generalizations) {
+  for (const {type,replacement,extra} of active.generalizations||[]) {
     const row=el('div'),code=el('code')
     formula(code,replacement)
-    row.append('Type '+type+' · ',code)
+    row.append('Type '+type+': ',code)
     if (extra) row.append(...extra.map(i=>definition(definitionParts(graph.objects[i]))))
     $('replacements').append(row)
   }

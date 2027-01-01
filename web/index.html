@@ -156,7 +156,7 @@ M = midpoint(B, C)</textarea>
                     </select></label><label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label><label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label></div><label class="check"><input type="checkbox" id="easy"> Include proved theorems.</label>
                 <p>GeoWriter tests whether a point can move more freely while the claim still holds. Choose which theorems to exclude.</p>
                 <label class="check"><input type="checkbox" id="filterA"> Exclude type A generalizations (moving initial points)</label>
-                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (moving auxiliary points or lines)</label>
+                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (moving auxiliary points, lines or circles)</label>
                 <p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p><label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label><label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
               </details><button type="submit" id="generate" class="primary wide" disabled>
                 <div class="icon-wrapper">
@@ -273,6 +273,17 @@ M = midpoint(B, C)</textarea>
             </div>
             <div id="definitions"></div>
             <div id="goal"></div>
+            <div class="construction-head">
+              <h3>Problem Statement</h3>
+              <button id="copyProblem" class="push-right" aria-live="polite" title="Copy problem as LaTeX">
+                <span class="material-symbols-outlined">content_copy</span>
+              </button>
+            </div>
+            <p id="problem"></p>
+            <details id="incidences">
+              <summary>Points on these curves</summary>
+              <div id="curveList"></div>
+            </details>
             <details id="rename">
               <summary>
                 <div class="icon-wrapper">
@@ -305,7 +316,13 @@ M = midpoint(B, C)</textarea>
       <li> The user specifies an initial geometric configuration to be searched. </li>
       <li> The system randomly generates a specified number of additional points, and then look for coincidences (such as collinear and concyclic points) . </li>
       <li> To filter out trivial or routine problems, the system uses a prover optimized for speed to search for a routine proof of each problem. If a problem can be proved by a prover, it is deemed too simple and is filtered out. </li>
-      <li> Problems that survived the prover undergo some postprocessing, including grouping theorems by equivalence (known to a prover) and searching for simpler definition of each point using a hand-written set of <a href="https://github.com/MarkBcc168/geo-writer/tree/main/simplifications">simplification rules</a>. </li>
+      <li> Problems that survived the prover undergo some postprocessing, including the following:
+        <ul>
+        <li> grouping theorems by equivalence (known to a prover); </li>
+        <li> searching for simpler definitions of each point using a hand-written set of <a href="https://github.com/MarkBcc168/geo-writer/tree/main/simplifications">simplification rules</a>; and </li>
+        <li> searching for ways to generalize the problem by relaxing conditions.</li>
+        </ul>
+      </li>
       <li> The output is an interactive report of problems that a human solver can solve, evaluate, and possibly develop into a usable contest problem. The report includes the number of points and the "bash score", which attempts to estimate the bash complexity of a problem. </li>
       </ul>
       Our prover is capable at disposing most problems that can be routinely solved by angle chasing and linear vector / coordinate operations without introducing additional points. However, we expect a large fraction of problems to not be suitable for a contest for various reasons such as the statement is too unappealing, the problem is too easy to bash, or the synthetic solution is not interesting. The system aims to provide a list of coincidences for a human to explore, not to completely automate the process of writing Olympiad geometry problems.
@@ -378,6 +395,6 @@ M = midpoint(B, C)</textarea>
         <a href="https://forms.gle/EtexGPbM7Wy2pxdcA">Report bug and share feedback</a>
     </div>
     </main>
-    <script type="module" src="app.js?v=5"></script>
+    <script type="module" src="app.js?v=8"></script>
   </body>
 </html>

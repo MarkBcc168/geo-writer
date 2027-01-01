@@ -51,7 +51,23 @@ Each rule predicate has an exact tuple hash and argument-position buckets. The m
 
 At a common point P, the tangent direction of (PAC) is PA + PC − AC modulo 180°. For circles (PAC) and (PBD), separately certified secants PAB and PCD cancel the first two directions. `chordContact` can therefore infer either tangency or parallel chords without expanding the combined angle certificate. A contact must still have proved membership on both circles. A sampled center or contact cannot supply a missing premise. The converse perpendicular-bisector locus, incircle side incidences and inscribed-angle checks recover alternate descriptions.
 
+### Tangent direction equivalence
+
+Keep marked tangencies separate in the batch-local equivalence index. After each proof closure, translate its `touching` and `tangent` facts to exact catalog IDs. For each marked point, union the two curves in a size-weighted disjoint set. A line represents its own direction. Do not union unmarked contacts, even if Feuerbach establishes tangency, and never use sampled curve numbers as proof witnesses.
+
+At serialization, find a certified common point of each candidate and key the family by that point, the unordered pair of final direction roots and the proof status. A later trial can therefore join earlier statements. An unresolved goal never supplies a union. The first member in the existing report order represents the family. CLI definitions are collected only for visible members. Each tagged tangency alternative owns its annotations, including subsequent curve records. The browser also accepts legacy bare alternatives. Apply the full filter to individual formulations before choosing a matching representative.
+
+### Curve identity and proof scope
+
+`Report::registerObjects` evaluates new expressions on the first trial’s five drawings. Invalid replays and their dependents keep private identities. In `src/collate.cpp`, the first center coordinate or distance from the origin shortlists curves. Full shape agreement in all five drawings assigns a report-local number. A direction term is an implicit line with two point IDs. Named curves have singleton keys. Preserve the perpendicular split and proof status in the deduplication key. Never pass these matches into a prover.
+
+Collect each term once per scope. Pool sampled points by curve number, but store certificates against the exact description. Emit extra definitions without changing primary dependencies, metrics or generalization replay. Both serializers use `writeEntries`. The optional indented `curve:` records follow the claim and its alternatives. The browser parser keeps their additional dependencies in `context`. Test different definitions in separate scenes with `tests/collate.cpp`.
+
+`web/problem.js` counts uses within one formulation. Keep its LaTeX source independent of MathJax output. Encode manual labels through the subscript parser, insert the result as text and copy from the source. Add wording for new tools here and a fixture in `tests/problem.mjs`.
+
 ## Generalization replay
+
+For a generated circumcircle, diameter or center-point circle, try each defining boundary point independently. For a retained pair, draw the new center on the perpendicular bisector. Skip pairs subsumed by a successful single-point relaxation. A center-point circle can also keep its center and vary its radius. Replay checks the marked point of each second intersection, tangent and antipode. Input circles and incircles remain fixed.
 
 Point replacements keep an independent locus or let the point move freely. The trial caches incident curves per target. For a generated line, retain either a point or a direction. A two-point line contributes both endpoints, a bisector can rotate about the midpoint or translate normally to the segment, and a parallel or perpendicular can keep its anchor or direction. Tangents and angle bisectors can rotate about their defining point. Input lines remain fixed.
 
@@ -116,6 +132,8 @@ The detector retains a single segment per line for display. In `src/scan.cpp` th
 
 In `src/centers.cpp`, numerical proximity shortlists existing points for a circle. Two independent lines must contain the proposed center. A tangent normal needs a tangent fact and a proved perpendicular direction. A chord bisector needs two membership facts and a proof of equal distances. A diameter needs its diameter fact and proved collinearity. Directions must be nonparallel in all five samples, so two descriptions of one axis cannot suffice. The resulting `center` fact activates ordinary radius and tangent rules. A proved midpoint of a diameter also suffices directly.
 
+The incenter predicates also cover excenters. The center of (IBC) lies on AI. A chord BX with AB = AX is perpendicular to AI provided A is not itself that center. Keep the unequal-distance guard, since an isosceles triangle with an excenter can violate this condition. The arc-foot rule works with an implicit center D. The antipode X of D on (ABC) makes DT perpendicular to XT, so the tangent at I to the half-sized circle is perpendicular to AI. The symmedian rules express the isogonality of the tangent intersection and the median, or of the medians to antiparallel bases. Indirect similarities also transport the circumcenter and orthocenter directions.
+
 In `src/tangent_proofs.cpp`, each round joins lines and circles at proved incidences within the active scope. Numerical tangency only filters candidates. Every successful direction comparison carries its incidence and angle witnesses. For two circles, link all representations to a common tangent, revisiting the contact when new members or centers appear. The rule matcher receives marked contacts even when the user only asks for a downstream theorem.
 
 In `src/tangency.cpp`, mixed discovery samples triples from a copy of the scene RNG. The full trial search rejects aliases, invalid circles and repeated triples. It stops after eight times the requested number of draws if the sample is still incomplete. If the entire triple set fits, it visits every triple. Only verified contacts materialize helper objects. The single-point incremental lookup keeps its original deterministic candidate set.
@@ -154,6 +172,9 @@ Use one uppercase letter per object. Letters are local to a rule. Repeated lette
 | `cyclic ABCD` | A B C D on one circle |
 | `on AL`, `member AJ`, `center OJ` | A on line L, A on circle J, O the center of J |
 | `mirror XYL` | X and Y exchanged by reflection in L |
+| `incircle JABC`, `nine MJ` | J is inscribed or escribed for ABC. M is a certified nine-point-circle point for its triangle |
+| `feuerbach JK` | J and K are tangent by Feuerbach. Store an unmarked proof separately and emit `touching` only with a certified shared member |
+| `arcaxis IABCX`, `arcfoot IABT` | X is the arc midpoint opposite the center D of (IBC). T is the foot of D on IX, so T and the midpoint of IB lie on the circle with diameter ID |
 | `touching JKP` | Circles J and K are tangent at P. The matcher accepts either circle order |
 | `diameter JAB`, `contact LJ`, `tangent LJA` | AB a diameter of J, L tangent to J, L tangent to J at A |
 | `incenter IABC`, `orth HABC` | I an incenter or excenter of ABC, H the orthocenter |

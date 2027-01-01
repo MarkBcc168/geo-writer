@@ -42,6 +42,7 @@ class Prover {
     struct Contact { int point,reason; };
     map<pair<int,int>,Contact> circleContacts;
     map<pair<int,int>,int> contacts;
+    map<pair<int,int>,int> unmarked;
     vector<pair<int,int>> missingMembers;
     void recoverIncidences();
     void propagateTangencies();
@@ -84,6 +85,8 @@ class Prover {
 public:
     Prover(const Scene&,const vector<Group>&,const Rules&,Ids scope={});
     Ids provedMembers(int curve) const;
+    // (point, curve, curve) with a proof of the marked contact.
+    vector<array<int,3>> markedTangencies() const;
     int prove(const Goal&);
     void print(int) const;
     vector<Ids> partitions(const Group&) const;

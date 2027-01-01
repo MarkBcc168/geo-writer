@@ -33,18 +33,18 @@ function partners(graph, deps, symmetry) {
 
 const special=new Map(Object.entries({
   circumcenter:'O', orthocenter:'H', incenter:'I', excenter:'I',
-  midpoint:'M', arc_midpoint:'M', opposite_arc_midpoint:'N'
+  midpoint:'M', arc_midpoint:'N', opposite_arc_midpoint:'M'
 }))
 const reflected=new Map(Object.entries({
   reflect_point:0, reflect_line:0, parallelogram:1, trapezoid:2, antipode:1
 }))
 const pairNames=['PQ','XY','KL','RS','UV']
-// Prefer the distinguishing vertex of P_B. Keep numeric indices
-// attached to their point if there is no letter to distinguish them.
+// P_B and M_{12} contribute B and 12. If that name is already
+// occupied, keep a flattened version of the distinguishing point.
 function shortIndex(name) {
   if (!name.includes('_')) return name
   const tail=name.slice(name.lastIndexOf('_')+1).replace(/[{}]/g,'').split(',').at(-1)
-  return /^\p{L}['’*]*$/u.test(tail) ? tail : name.replace(/[_{}]/g,'')
+  return /^(?:\p{L}['’*]*|\d+)$/u.test(tail) ? tail : name.replace(/[_{}]/g,'')
 }
 
 // Extend an already indexed base without producing a double subscript.
@@ -171,6 +171,15 @@ export function autoLabels(graph,statement,symmetry,manual={}) {
   }
   // Resolve names in topological order so an index can itself be indexed.
   const counters=new Map()
+  // Use whole letters first. When all three are taken, try each
+  // letter at a given index before moving to the next index.
+  function midpointName(preferred) {
+    const bases=preferred==='N'?['N','M','L']:['M','N','L']
+    for (let n=0;;n++) for (const base of bases) {
+      const candidate=n?indexed(base,n):base
+      if (free(candidate)) return candidate
+    }
+  }
   for (const {id,op,args} of points) if (!labels[id]) {
     const source=args[reflected.get(op)]
     const key=special.get(op) ?? source
@@ -184,10 +193,14 @@ export function autoLabels(graph,statement,symmetry,manual={}) {
     const role=op==='excenter'?args[0]:op.endsWith('arc_midpoint')?args[1]:vertex(args)
     const v=indices.has(id) ? indices.get(id) : source===undefined ? role : undefined
     const name=labels[v] || (v<graph.roots?objects[v].name:null)
-    const index=name && shortIndex(name)
+    const candidates=name?[shortIndex(name),name.replace(/[_{}]/g,'')]:[]
+    const index=candidates.find(s=>s && free(indexed(base,s)))
+    const midpoint=op==='midpoint'||op.endsWith('arc_midpoint')
     if (source!==undefined && family.length===1) assign(id,prime(base))
+    else if (midpoint && (!index || (op==='midpoint' && family.length===1)))
+      assign(id,midpointName(base))
     else if (main || (family.length===1 && !op.endsWith('arc_midpoint'))) assign(id,base)
-    else if (index && free(indexed(base,index))) assign(id,indexed(base,index))
+    else if (index) assign(id,indexed(base,index))
     else {
       let n=(counters.get(key)||0)+1
       while (!free(indexed(base,n))) n++

@@ -40,11 +40,13 @@ l = parallel_line(S,a)
 GEO
 for case in A B C D E; do
     for seed in 1 73 408; do
-        { echo points=0; echo seed=$seed; echo show_easy=true; cat "$tmp/$case"; } |
+        { echo points=0; echo seed=$seed; echo show_easy=true; echo show_equivalents=true; cat "$tmp/$case"; } |
             ./geo-writer >"$tmp/result"
         case $case in
             A)
-                test "$(grep -c '^tangent_line(l, ' "$tmp/result")" = 3
+                test "$(grep -c '^tangent_' "$tmp/result")" = 1
+                test "$(grep -c '^  equivalent: tangent_' "$tmp/result")" = 5
+                test "$(grep -c 'tangent_line(l, ' "$tmp/result")" = 3
                 grep -Fq 'tangent_circle(w, v) [internally tangent]' "$tmp/result"
                 grep -Fq 'tangent_circle(w, u) [externally tangent]' "$tmp/result"
                 grep -Fq 'tangent_circle(v, u) [externally tangent]' "$tmp/result";;
@@ -206,3 +208,119 @@ P=intersect(line(A,B),line(C,D))
 prove tangent_circle(circumcircle(P,A,C),circumcircle(P,B,D))
 GEO
 check_proofs "$tmp/crossing-contact"
+
+# The axis of (IBC) is available even without its center.
+cat >"$tmp/axis" <<'GEO'
+mode=proof
+scope=used
+triangle(A,B,C)
+I=incenter(A,B,C)
+H=orthocenter(A,B,C)
+BA=line(B,A)
+k=circumcircle(I,B,C)
+v=circle(A,C)
+w=circle(A,B)
+F=foot(C,BA)
+u=circumcircle(A,H,F)
+P=circle_circle(v,k,C)
+Q=circle_circle(w,k,B)
+s=circumcircle(A,P,Q)
+prove tangent_circle(u,s)
+prove perpendicular(A,I,B,Q)
+prove collinear(A,B,P)
+GEO
+check_proofs "$tmp/axis"
+grep -Fq 'incenter.chord' "$tmp/out"
+
+cat >"$tmp/arc" <<'GEO'
+triangle(A,B,C)
+I=incenter(A,B,C)
+_N=arc_midpoint(B,A,C)
+T=line_circle(line(I,_N),circumcircle(A,B,C),_N)
+k=circumcircle(C,B,I)
+M=midpoint(I,C)
+l=circumcircle(I,T,M)
+N=midpoint(I,B)
+m=circumcircle(I,T,N)
+d=diameter(A,I)
+GEO
+{ echo mode=proof; echo scope=used; cat "$tmp/arc"; cat <<'GEO'
+prove cyclic(I,T,M,N)
+prove tangent_circle(k,l)
+prove tangent_circle(d,l)
+prove tangent_circle(k,m)
+prove tangent_circle(d,m)
+GEO
+} >"$tmp/check"
+check_proofs "$tmp/check"
+{ echo points=0; echo trials=2; echo tangencies=explicit; echo show_easy=true; echo show_equivalents=true; cat "$tmp/arc"; } |
+    ./geo-writer >"$tmp/out"
+test "$(grep -c '^tangent_circle(' "$tmp/out")" = 1
+test "$(grep -c '^  equivalent: tangent_circle(' "$tmp/out")" = 2
+test "$(grep -Ec '^  curve: circle #[0-9]+ l known\(I, T, M, N\)' "$tmp/out")" = 2
+
+cat >"$tmp/classical" <<'GEO'
+mode=proof
+triangle(A,B,C)
+M=midpoint(B,C)
+N=midpoint(C,A)
+D=foot(C,line(A,B))
+J=excenter(A,B,C)
+e=circle(J,foot(J,line(B,C)))
+v=circumcircle(M,N,D)
+w=circumcircle(A,B,C)
+X=intersect(tangent(w,B),tangent(w,C))
+prove tangent_circle(incircle(A,B,C),v)
+prove tangent_circle(v,e)
+prove angle(B,A,X,M,A,C)
+GEO
+check_proofs "$tmp/classical"
+grep -Fq 'symmedian.isogonal' "$tmp/out"
+grep -Fq 'feuerbach.tangency' "$tmp/out"
+
+# Midpoints of antiparallels give the symmedian without any tangent.
+cat >"$tmp/antiparallel" <<'GEO'
+mode=proof
+triangle(A,B,C)
+X=point(line(A,B))
+Y=line_circle(line(A,C),circumcircle(B,C,X),C)
+M=midpoint(B,C)
+N=midpoint(X,Y)
+prove angle(B,A,N,M,A,C)
+GEO
+check_proofs "$tmp/antiparallel"
+grep -Fq 'symmedian.antiparallel' "$tmp/out"
+
+# Compact output has one representative and no hidden definitions.
+{ echo points=0; echo show_easy=true; echo tangencies=explicit; cat "$tmp/A"; } |
+    ./geo-writer >"$tmp/out"
+test "$(grep -c '^tangent_' "$tmp/out")" = 1
+if grep -q 'equivalent: tangent_' "$tmp/out"; then exit 1; fi
+
+# The same line at two different contacts must stay in two families.
+./geo-writer >"$tmp/different" <<'GEO'
+points=0
+show_easy=true
+tangencies=explicit
+triangle(A,B,C)
+l=line(A,B)
+P=foot(C,l)
+w=circle(C,P)
+v=diameter(C,P)
+D=reflect_point(C,A)
+Q=foot(D,l)
+u=circle(D,Q)
+GEO
+test "$(grep -c '^tangent_' "$tmp/different")" = 2
+
+# Endpoints and defining triples alone add no information to the CLI.
+./geo-writer >"$tmp/anchors" <<'GEO'
+points=0
+show_easy=true
+tangencies=explicit
+triangle(A,B,C)
+w=circumcircle(A,B,C)
+l=tangent(w,A)
+GEO
+grep -q '^tangent_line(l, w)' "$tmp/anchors"
+if grep -q '^  curve:' "$tmp/anchors"; then exit 1; fi

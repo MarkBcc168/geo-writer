@@ -35,3 +35,27 @@ circle.contact_foot contact LJ center OJ foot POL -> member PJ
 # of CAX. Where it meets the bisector of AX, TA and TX are tangents.
 # CA = CX would make the symmedian and bisector coincide.
 symmedian.tangents tangent LJC on TL mid CBX iso TAX member AJ member BJ unequal CACX -> ang TA -AC -AX CX
+
+# The center of (IBC) lies on AI, also for an excenter. Two equal
+# radii from A therefore cut a chord normal to AI. Exclude the case
+# A itself is the center (possible for an excenter of an isosceles triangle).
+incenter.chord incenter IABC cyclic IBCX iso ABX unequal ABAI -> perp BXAI
+# If X is the other arc midpoint, its antipode D is the center of
+# (IBC). DT is normal to IX. T and the midpoints of IB and IC
+# therefore lie on the circle with diameter ID, even if D is absent.
+incenter.arc_axis incenter IABC iso XBC cyclic ABCX perp AIAX -> arcaxis IABCX
+incenter.arc_foot arcaxis IABCX col ITX cyclic ABCT -> arcfoot IABT
+incenter.half_chord arcfoot IABT mid MIB -> ang IT IM -TM -AI -90
+
+# The intersection of the tangents lies on the isogonal of the median.
+symmedian.isogonal tangent LJB tangent KJC on XL on XK member AJ mid MBC -> ang AX AM -AB -AC
+
+# Recognize any three of the nine points, including mixed triples.
+feuerbach.side incircle JABC mid MBC -> nine MJ
+feuerbach.altitude incircle JABC pedal FABC -> nine FJ
+feuerbach.vertex incircle JABC orth HABC mid MAH -> nine MJ
+feuerbach.tangency nine XJ nine YJ nine ZJ member XK member YK member ZK -> feuerbach JK
+# A circle centered at an in/excenter through a side projection
+# is an incircle or excircle. Both cases satisfy Feuerbach's theorem.
+feuerbach.inscribed incenter IABC pedal FIBC center IJ member FJ -> incircle JABC
+feuerbach.contact feuerbach JK member XJ member XK -> touching JKX

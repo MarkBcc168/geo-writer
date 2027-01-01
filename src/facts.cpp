@@ -10,7 +10,7 @@ void Prover::fact(string k,Ids v,int why) {
     if (k=="parallel" && (v[0]==v[2] || v[0]==v[3] || v[1]==v[2] || v[1]==v[3] ||
         trueGoal(g,{"collinear",{v[0],v[1],v[2]}}))) return;
     if (k=="col" || k=="cyclic") ranges::sort(v);
-    if (k=="circum") sort(v.begin()+1,v.end());
+    if (k=="circum" || k=="incircle") sort(v.begin()+1,v.end());
     if (k=="iso" || k=="mid" || k=="diameter") {
         if (v[1]>v[2]) swap(v[1],v[2]);
     }
@@ -36,6 +36,7 @@ void Prover::fact(string k,Ids v,int why) {
         circle.center=a;
         circle.centerReason=why;
     }
+    if (k=="feuerbach") unmarked[minmax(a,b)]=why;
     if (k=="contact") contacts[{a,b}]=why;
     if (k=="touching") circleContacts[{a,b}]={c,why};
     if (k=="tangent") circles[b].tangents.push_back({a,c,why});
@@ -69,7 +70,7 @@ void Prover::fact(string k,Ids v,int why) {
     else if (k=="bisector") match.put(k,{a,d,c,b},why);
     else if (k=="bisect") match.put(k,{c,b,a,d},why);
     else if (k=="mirror" || k=="touching") match.put(k,{b,a,c},why);
-    else if (k=="incenter" || k=="orth" || k=="circum") {
+    else if (k=="incenter" || k=="orth" || k=="circum" || k=="incircle") {
         auto w=v;
         sort(w.begin()+1,w.end());
         do match.put(k,w,why); while (next_permutation(w.begin()+1,w.end()));
@@ -196,6 +197,7 @@ void Prover::seed(int i) {
     else if (k=="antipode") { on(b,a); on(i,a); put("diameter",{a,b,i}); }
     else if (k=="circumcircle" || k=="incircle") {
         bool circum=k=="circumcircle";
+        if (!circum) put("incircle",{i,a,b,c});
         if (circum) { on(a,i); on(b,i); on(c,i); }
         string center=circum?"circumcenter":"incenter";
         auto vertices=o.args;

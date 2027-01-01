@@ -34,6 +34,10 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
     copied = page.evaluate("navigator.clipboard.readText()")
     assert "X_{BC}" in copied and "\nGoal: " in copied
+    page.click("#copyProblem")
+    page.wait_for_function("document.querySelector('#copyProblem').textContent==='Copied!'")
+    problem = page.evaluate("navigator.clipboard.readText()")
+    assert "Prove that" in problem and "X_{BC}" in problem and r"\(" in problem
     page.click("#undoRename")
     assert page.locator("#definitions").inner_text() == original
     page.click("#autoRename")
@@ -157,5 +161,51 @@ with sync_playwright() as p:
     page.wait_for_selector("#generalizations summary")
     page.reload()
     assert page.is_checked("#filterB") and not page.is_checked("#filterA")
+    # Switching between the two kinds must update the diagram, text,
+    # markers and curve annotations without creating another list row.
+    page.fill("#source", "triangle(A,B,C)\nl=perpendicular_line(A,line(A,B))\nw=circle(B,A)\nv=diameter(A,B)")
+    page.locator("summary",has_text="Advanced settings").click()
+    page.uncheck("#filterB")
+    page.check("#easy")
+    page.wait_for_selector("#generate:enabled")
+    page.select_option("#symmetry", "")
+    page.click("#generate")
+    page.locator("#list button").filter(has_text="tangent_").first.click()
+    page.locator("#alternatives summary").click()
+    assert page.locator("#equivs button").count()==3
+    for kind in ["tangent_line", "tangent_circle"]:
+        choice = page.locator("#equivs button").filter(has_text=kind).first
+        if choice.is_enabled():
+            choice.click()
+        assert kind in page.inner_text("#claim")
+        page.wait_for_selector("#diagram .contact")
+        assert page.locator("#incidences").is_hidden()
+        assert page.text_content("#curveList")==""
+        assert ("internally tangent" in page.inner_text("#tags")) == (kind=="tangent_circle")
+        assert "is tangent to" in page.text_content("#problem")
+    # A direction uses a line expression instead of a named object. Its
+    # heading must not interrupt the rendering of the following sections.
+    saved.update(selected=0, labels={"0":{"1":"X_B"}}, manual={}, positions={}, text="""triangle
+A given P
+B given P
+C given P
+l line L 1 2
+F foot P 0 3
+M midpoint P 1 2
+
+(line(A, F)) perp (line(B, C)) [asymmetric] num_points(4) [generalization A: A = point()] [generalization A: F = point(perpendicular_line(A, l))] bash(1)
+  equivalent: angle(A, F, B) = angle(C, F, A)
+  curve: line #1 line(B, C) known(B, C, F, M)
+""")
+    page.click("#new")
+    page.set_input_files("#file", {"name":"direction.json","mimeType":"application/json",
+                                    "buffer":json.dumps(saved).encode()})
+    page.wait_for_selector("#incidences summary")
+    assert page.locator("#curveList h3").first.text_content()=="Line(XB, C)"
+    assert page.locator("#replacements > div").count()==2
+    assert page.locator("#equivs button").count()==2
+    page.locator("#alternatives summary").click()
+    page.locator("#equivs button").last.click()
+    assert "angle(" in page.inner_text("#claim")
     assert not errors, errors
     browser.close()

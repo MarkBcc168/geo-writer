@@ -34,8 +34,7 @@ void Report::writeGraph(ostream& out) const {
         out<<'\n';
     }
     out<<'\n';
-    for (auto& [_,bucket]:buckets)
-        for (auto& text:bucket) out<<text<<'\n';
+    writeEntries(out,groupedEntries(),true);
 }
 
 static void generateReport(const string& input,ostream& out) {
