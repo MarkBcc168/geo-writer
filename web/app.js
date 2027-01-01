@@ -471,6 +471,7 @@ function render() {
   formula($('list').children[visible.indexOf(current)].children[1],current.value)
   function definition(parts) {
     const row=el('div')
+    row.classList.add('definitions')
     appendParts(row,parts,label)
     return row
   }
@@ -501,15 +502,17 @@ function render() {
       }
       list.append(row)
     }
-    if (current.context.length) list.append(el('h3','Additional definitions'),
+    const additional_def = el('div')
+    if (current.context.length) additional_def.append(el('h3','Additional definitions'),
       ...current.context.map(i=>definition(definitionParts(graph.objects[i]))))
+    list.append(additional_def)
   }
   $('generalizations').hidden=!active.generalizations?.length
   $('replacements').replaceChildren()
   for (const {type,replacement,extra} of active.generalizations||[]) {
     const row=el('div'),code=el('code')
     formula(code,replacement)
-    row.append('Type '+type+' · ',code)
+    row.append('Type '+type+': ',code)
     if (extra) row.append(...extra.map(i=>definition(definitionParts(graph.objects[i]))))
     $('replacements').append(row)
   }
