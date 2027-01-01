@@ -42,6 +42,7 @@ class Prover {
     struct Contact { int point,reason; };
     map<pair<int,int>,Contact> circleContacts;
     map<pair<int,int>,int> contacts;
+    map<pair<int,int>,int> unmarked;
     vector<pair<int,int>> missingMembers;
     void recoverIncidences();
     void propagateTangencies();

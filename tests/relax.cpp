@@ -34,4 +34,24 @@ int main() {
             assert(!search.keep(h,g.closure(h.points()),found));
         }
     }
+    // One chord preserves cyclicity, but the angle at C needs C as well.
+    Scene g({},17);
+    istringstream source("triangle(A,B,C)");
+    g.parse(source);
+    int k=g.add("circumcircle",{0,1,2});
+    int l=g.add("perpendicular_line",{0,g.add("line",{1,2})});
+    int x=g.add("line_circle",{l,k,0});
+    Group h{Angle,{{0,x,1},{0,2,1}}};
+    Generalization chord{k,"circle_through",{0,1}}, one{k,"circle_through",{0}};
+    assert(!chord.holds(g,h,g.closure(h.points())));
+    assert(!one.holds(g,h,g.closure(h.points())));
+    int z=g.add("line_circle",{g.add("parallel_line",{1,l}),k,1});
+    Group cyclic{Cyclic,{{0},{1},{x},{z}}};
+    assert(chord.holds(g,cyclic,g.closure(cyclic.points())));
+    assert(!one.holds(g,cyclic,g.closure(cyclic.points())));
+    int w=g.add("circle",{2,0});
+    int y=g.add("antipode",{w,0});
+    Group equal{Length,{{2,0},{2,y}}};
+    Generalization center{w,"circle_centered",{2}};
+    assert(!center.holds(g,equal,g.closure(equal.points())));
 }

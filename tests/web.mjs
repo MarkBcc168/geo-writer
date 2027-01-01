@@ -1,3 +1,4 @@
+import './problem.mjs'
 import './labels.mjs'
 import {readGraph} from "../web/report.js"
 import assert from 'node:assert/strict'

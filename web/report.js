@@ -4,7 +4,7 @@ export const display_kinds = ['collinear points', 'cyclic quadrilaterals', 'para
 export const markers = ['parallelogram','isosceles trapezoid','90 degrees','two right angles']
 
 // Object names can be nested inside a proposed point definition.
-const operands = value=>value.matchAll(/(?:^|(?<=[(,])\s*)([^(),\s]+)(?=[,)]| = (?:point|line_through|line_parallel|line_perpendicular)\()/g)
+const operands = value=>value.matchAll(/(?:^|(?<=[(,])\s*)([^(),\s]+)(?=[,)]| = (?:point|circle_through|circle_centered|line_through|line_parallel|line_perpendicular)\()/g)
 
 export function readGraph(text) {
   if (typeof text !== 'string') throw Error('Expected a Geo Writer report')
@@ -60,6 +60,21 @@ export function readGraph(text) {
     return {value,terms,deps:dependencies(terms.flatMap(t=>t.args))}
   }
   for (const line of lines.slice(end<0 ? lines.length : end+1)) {
+    if (line.startsWith('  curve: ')) {
+      const match=/^  curve: (circle|line) #(\d+) (line\([^()]+\)|\S+)(?: known\(([^()]+)\))?(?: sampled\(([^()]+)\))?$/.exec(line)
+      const group=groups.at(-1)
+      if (!match || !group) throw Error('Invalid curve annotation')
+      const [,type,id,name,known,sampled]=match
+      const points=list=>list?list.split(', ').map(p=>{
+        const i=ids.get(p)
+        if (objects[i]?.type!=='P') throw Error('Unknown curve point')
+        return i
+      }):[]
+      const curve={type,id,name,known:points(known),sampled:points(sampled)}
+      group.curves.push(curve)
+      group.context=dependencies(group.curves.flatMap(c=>[...c.known,...c.sampled])).filter(i=>!group.deps.includes(i))
+      continue
+    }
     if (line.startsWith('  equivalent: ')) {
       groups.at(-1).alts.push(statement(line.slice(14)))
       continue
@@ -86,12 +101,19 @@ export function readGraph(text) {
       const extra=dependencies(idsUsed).filter(i=>!primary.deps.includes(i))
       if (extra.length) item.extra=extra
     }
-    groups.push({...primary,kind,tags,generalizations,unused,points,bash,alts:[],index:groups.length})
+    groups.push({...primary,kind,tags,generalizations,unused,points,bash,alts:[],curves:[],context:[],index:groups.length})
   }
   // Keep separate proof scopes for the circles sharing a tangent.
+  const byCircle=new Map()
+  for (const group of groups) for (const c of group.curves) if (c.type==='circle') {
+    if (!byCircle.has(c.id)) byCircle.set(c.id,[])
+    byCircle.get(c.id).push(group.index)
+  }
+  for (const group of groups) for (const c of group.curves)
+    if (c.type==='circle') c.related=byCircle.get(c.id)
   const byLine=new Map()
   for (const group of groups) if (group.kind==='tangent_line') {
-    const [l]=group.terms[0].args
+    const l=group.curves.find(c=>c.type==='line')?.id ?? group.terms[0].args[0]
     if (!byLine.has(l)) byLine.set(l,[])
     byLine.get(l).push(group.index)
   }

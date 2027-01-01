@@ -161,6 +161,7 @@ int Prover::proveTangency(const Goal& goal) {
             if (j==a) return id;
         return 0;
     }
+    if (auto proof=unmarked.find(minmax(a,b));proof!=unmarked.end()) return proof->second;
     auto it=circleContacts.find(minmax(a,b));
     return it==circleContacts.end()?0:it->second.reason;
 }

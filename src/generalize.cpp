@@ -5,6 +5,7 @@ string Generalization::describe(const Scene& catalog,const Ids& global) const {
     Ids ids;
     for (int i:args) ids.push_back(global[i]);
     string lhs=catalog.obj[global[target]].name+" = ";
+    if (catalog.obj[global[target]].type=='C') return lhs+catalog.format(op,ids);
     if (catalog.obj[global[target]].type=='L') {
         if (op=="through_midpoint") return lhs+"line_through("+catalog.format("midpoint",ids)+")";
         if (op=="perpendicular_to") return lhs+"line_perpendicular("+catalog.format("line",ids)+")";
@@ -118,6 +119,25 @@ bool Generalizations::keep(const Group& group,const Ids& deps,vector<Generalizat
                 if (g.opt.filterGeneralizationsB) return false;
                 found.push_back(move(candidate));
             }
+        }
+        if (i>=g.initial && target.type=='C' && target.op!="incircle") {
+            // Keep one defining point, or the center. Only try a pencil
+            // through two points if neither point suffices on its own.
+            auto test=[&](string op,Ids args) {
+                Generalization candidate{i,move(op),move(args)};
+                if (!candidate.holds(g,group,deps)) return false;
+                found.push_back(move(candidate));
+                return true;
+            };
+            size_t before=found.size();
+            Ids anchors;
+            for (int j:target.args) {
+                if (target.op=="circle" && j==target.args[0]) test("circle_centered",{j});
+                else if (!test("circle_through",{j})) anchors.push_back(j);
+            }
+            for (int a:anchors) for (int b:anchors)
+                if (a<b) test("circle_through",{a,b});
+            if (found.size()!=before && g.opt.filterGeneralizationsB) return false;
         }
         if (target.type!='P') continue;
         bool constrainedRoot=i==3 && (g.start=="triangle_side" || g.start=="cyclic_quadrilateral");

@@ -156,7 +156,7 @@ M = midpoint(B, C)</textarea>
                     </select></label><label>Coefficient bound<input type="number" id="bound" min="1" max="500000002" value="10000" required></label><label>Minimum bash score<input type="number" id="minimum" min="0" value="0" required></label></div><label class="check"><input type="checkbox" id="easy"> Include proved theorems.</label>
                 <p>GeoWriter tests whether a point can move more freely while the claim still holds. Choose which theorems to exclude.</p>
                 <label class="check"><input type="checkbox" id="filterA"> Exclude type A generalizations (moving initial points)</label>
-                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (moving auxiliary points or lines)</label>
+                <label class="check"><input type="checkbox" id="filterB"> Exclude type B generalizations (moving auxiliary points, lines or circles)</label>
                 <p>Optional local rule files replace the corresponding bundled rules until cleared. These files are saved locally with your preferences.</p><label>Proof rules<input type="file" id="proofRules" multiple accept=".rules"></label><label>Simplifications<input type="file" id="rewrites" multiple accept=".rules"></label>
               </details><button type="submit" id="generate" class="primary wide" disabled>
                 <div class="icon-wrapper">
@@ -273,6 +273,15 @@ M = midpoint(B, C)</textarea>
             </div>
             <div id="definitions"></div>
             <div id="goal"></div>
+            <div class="construction-head">
+              <h3>Problem</h3>
+              <button id="copyProblem" class="push-right" aria-live="polite" title="Copy problem as LaTeX">Copy LaTeX</button>
+            </div>
+            <p id="problem"></p>
+            <details id="incidences">
+              <summary>Points on these curves</summary>
+              <div id="curveList"></div>
+            </details>
             <details id="rename">
               <summary>
                 <div class="icon-wrapper">
@@ -378,6 +387,6 @@ M = midpoint(B, C)</textarea>
         <a href="https://forms.gle/EtexGPbM7Wy2pxdcA">Report bug and share feedback</a>
     </div>
     </main>
-    <script type="module" src="app.js?v=5"></script>
+    <script type="module" src="app.js?v=6"></script>
   </body>
 </html>

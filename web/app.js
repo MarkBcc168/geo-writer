@@ -1,4 +1,5 @@
-import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=5'
+import {readGraph,kinds,display_kinds,markers,matches,appendFormula,appendParts,definitionParts,constructionRows,constructionText} from './report.js?v=6'
+import {problemText} from './problem.js?v=6'
 import {autoLabels} from './labels.js?v=5'
 import {diagram} from './diagram.js?v=4'
 
@@ -21,7 +22,7 @@ function renderMath() {
     MathJax.typesetPromise().catch((err) => console.error(err))
   } else {
     window.addEventListener('load', () => {
-      MathJax.typesetPromise()
+      window.MathJax?.typesetPromise?.().catch(console.error)
     }, { once: true })
   }
 }
@@ -374,7 +375,7 @@ function select(group) {
 function suggest() {
   const manual=report.manual[current.index]
   const primary=autoLabels(graph,active,report.options.symmetry,manual)
-  const extra=current.generalizations.flatMap(item=>item.extra || [])
+  const extra=current.context.concat(current.generalizations.flatMap(item=>item.extra || []))
   const deps=[...new Set([...extra,...[current,...current.alts].flatMap(s=>s.deps)])].sort((a,b)=>a-b)
   labels=report.labels[current.index]=deps.length>active.deps.length
     ? autoLabels(graph,{deps},report.options.symmetry,primary) : primary
@@ -398,10 +399,10 @@ $('undoRename').onclick=()=>{
   refreshNames()
 }
 
-let copyTimer
-$('copyConstruction').onclick=async()=>{
-  const button=$('copyConstruction')
-  const text=constructionText(constructionRows(graph,active),label)
+$('copyConstruction').onclick=()=>copy($('copyConstruction'),constructionText(constructionRows(graph,active),label))
+$('copyProblem').onclick=()=>copy($('copyProblem'),problemSource())
+const problemSource=()=>problemText(graph,active,label,report.manual[current.index]||labels)
+async function copy(button,text) {
   let copied=false
   try {
     await navigator.clipboard.writeText(text)
@@ -419,8 +420,8 @@ $('copyConstruction').onclick=async()=>{
     button.focus()
   }
   button.innerHTML=copied?'Copied!':'Copy failed'
-  clearTimeout(copyTimer)
-  copyTimer=setTimeout(()=>button.innerHTML='<span class="material-symbols-outlined">content_copy</span>',1800)
+  clearTimeout(button.copyTimer)
+  button.copyTimer=setTimeout(()=>button.innerHTML=button.id==='copyProblem'?'Copy LaTeX':'<span class="material-symbols-outlined">content_copy</span>',1800)
 }
 
 function show(statement) {
@@ -447,7 +448,18 @@ function show(statement) {
   render()
   board.load(graph,active,report.positions,current.index,label)
 }
+let mathQueue=Promise.resolve(), mathRevision=0
+function renderProblem() {
+  const node=$('problem'), version=++mathRevision
+  window.MathJax?.typesetClear?.([node])
+  node.textContent=problemSource()
+  mathQueue=mathQueue.then(async()=>{
+    if (version===mathRevision) await window.MathJax?.typesetPromise?.([node])
+  }).catch(console.error)
+}
+
 function render() {
+  renderProblem()
   const formula=(node,str)=>appendFormula(node,str,graph,label)
   formula($('claim'),active.value)
   formula($('list').children[visible.indexOf(current)].children[1],current.value)
@@ -459,6 +471,30 @@ function render() {
   const rows=constructionRows(graph,active)
   appendParts($('goal'),rows.pop(),label)
   $('definitions').replaceChildren(...rows.map(definition))
+  $('incidences').hidden=active!==current || !current.curves.length
+  const list=$('curveList')
+  list.replaceChildren()
+  if (active===current && current.curves.length) {
+    for (const c of current.curves) {
+      const row=el('div'), title=el('strong')
+      if (graph.ids.has(c.name)) appendParts(title,[graph.ids.get(c.name)],label)
+      else formula(title,c.name)
+      row.append(title,' · '+c.type+' #'+c.id)
+      for (const key of ['known','sampled']) if (c[key].length) {
+        const points=el('div')
+        appendParts(points,c[key].flatMap((i,k)=>[k?', ':key==='known'?'Proved on curve · ':'Sampled only · ',i]),label)
+        row.append(points)
+      }
+      for (const j of c.related||[]) if (j!==current.index && visible.includes(graph.groups[j])) {
+        const b=el('button','Related tangency #'+(j+1))
+        b.onclick=()=>select(graph.groups[j])
+        row.append(b)
+      }
+      list.append(row)
+    }
+    if (current.context.length) list.append(el('h4','Additional definitions'),
+      ...current.context.map(i=>definition(definitionParts(graph.objects[i]))))
+  }
   $('generalizations').hidden=active!==current || !current.generalizations.length
   $('replacements').replaceChildren()
   if (active===current) for (const {type,replacement,extra} of current.generalizations) {

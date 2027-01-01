@@ -17,7 +17,7 @@ const map<string,std::array<string,3>> tools = {
     {"circumcenter",{"PPPP","A,B,C","circumcenter of \\(\\triangle ABC\\)"}},
     {"orthocenter",{"PPPP","A,B,C","orthocenter of \\(\\triangle ABC\\)"}},
     {"incenter",{"PPPP","A,B,C","incenter of \\(\\triangle ABC\\)"}},
-    {"excenter",{"PPPP","B,A,C","excenter of \\(\\triangle ABC\\) opposite to \\(A\\)"}},
+    {"excenter",{"PPPP","A,B,C","excenter of \\(\\triangle ABC\\) opposite to \\(A\\)"}},
     {"arc_midpoint",{"PPPP","B,A,C","midpoint of arc \\(\\widehat{BAC}\\) in the circumcircle of \\(\\triangle ABC\\)"}},
     {"opposite_arc_midpoint",{"PPPP","B,A,C","midpoint of arc \\(\\widehat{BC}\\) not containing \\(A\\) in the circumcircle of \\(\\triangle ABC\\)"}},
     {"circumcircle",{"CPPP","A,B,C","circumcircle of \\(\\triangle ABC\\)"}},

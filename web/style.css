@@ -621,3 +621,7 @@ progress {
 }
 .construction-head h3 { margin: 0 4px 0 0; }
 .construction-head button { font-size: 14px; padding: 4px 9px; }
+
+#problem { line-height: 1.85; overflow-x: auto; margin: .4rem 0 1rem; }
+#curveList > div { padding: .35rem 0; overflow-wrap: anywhere; }
+#curveList button { margin: .35rem .35rem 0 0; }

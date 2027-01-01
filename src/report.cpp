@@ -393,6 +393,19 @@ Ids Report::registerObjects(const Scene& g) {
                 while (catalog.names.contains(o.name)) o.name+="_";
             }
             catalog.names[o.name]=ids[i];
+            // Compare descriptions from different trials on the same
+            // five drawings. An invalid branch keeps a private identity.
+            if (!first) {
+                try {
+                    if (o.op=="point") throw Invalid{};
+                    for (int j:o.args) if (invalid.contains(j)) throw Invalid{};
+                    for (int s=0;s<samples;s++) {
+                        auto arg=[&](int k){return catalog.obj[o.args[k]].value[s];};
+                        o.value[s]=evaluate(o.op,arg(0),arg(1),o.args.size()==3?arg(2):Shape{});
+                        if (!valid(o.type,o.value[s])) throw Invalid{};
+                    }
+                } catch (Invalid&) { invalid.insert(ids[i]); }
+            }
             catalog.obj.push_back(move(o));
         }
     }
@@ -458,6 +471,13 @@ void Report::collect(Scene& g,const Rules& rules) {
         batches[g.opt.local?g.closure(display[i].points()):Ids{}].push_back(i);
     }
     for (auto& [scope,indices]:batches) {
+        set<Ids> annotated;
+        auto annotateOnce=[&](const Group& group) {
+            Group fresh{group.kind,{}};
+            for (auto& term:group.terms)
+                if (annotated.insert(term).second) fresh.terms.push_back(term);
+            if (!fresh.terms.empty()) record(g,fresh,global,*prover);
+        };
         if (g.opt.local) selectScope(scope);
         EquivalenceIndex classes(*prover);
         struct Family {
@@ -507,11 +527,18 @@ void Report::collect(Scene& g,const Rules& rules) {
                 return group;
             };
             auto primary=named(best->group);
-            auto key=pair{primary.kind,signature(primary)};
-            if (seen.contains(key)) continue;
+            bool annotate=tangency(primary.kind) || primary.kind==Direction;
+            auto shape=primary;
+            if (annotate) for (auto& term:shape.terms) term={curveId(term)};
+            auto key=tuple{primary.kind,signature(shape),id<0};
+            if (seen.contains(key)) {
+                if (annotate) annotateOnce(best->group);
+                continue;
+            }
             vector<Generalization> replacements;
             if (!generalizations.keep(best->group,best->deps,replacements)) continue;
             seen.insert(move(key));
+            if (annotate) annotateOnce(best->group);
             auto render=[&](const Formulation& f) {
                 for (int j:f.deps) used.insert(global[j]);
                 Ids all(f.group.terms.size());
@@ -540,7 +567,7 @@ void Report::collect(Scene& g,const Rules& rules) {
                         text+="\n  equivalent: "+render(f);
                 }
             }
-            buckets[{!best->symmetric,best->missing.size(),!marker.empty() && !tangency(primary.kind),g.opt.sortBash?-score:0}].push_back(move(text));
+            buckets[{!best->symmetric,best->missing.size(),!marker.empty() && !tangency(primary.kind),g.opt.sortBash?-score:0}].push_back({move(text),annotate?primary.terms:Blocks{}});
         }
     }
 }
@@ -555,6 +582,6 @@ void Report::print() const {
     size_t count=0;
     for (auto& [_,bucket]:buckets) count+=bucket.size();
     cout<<"\n"<<count<<(count==1?" theorem group\n":" theorem groups\n");
-    for (auto& [_,bucket]:buckets) for (auto& line:bucket) cout<<line<<'\n';
+    writeEntries(cout);
 }
 } // namespace geo

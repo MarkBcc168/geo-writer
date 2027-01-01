@@ -55,6 +55,27 @@ void sampleLine(Scene& replay,const Object& original,const string& op,const Ids&
     }
     replay.obj.push_back(move(line));
 }
+// Move the center freely, or along the perpendicular bisector
+// of the retained chord. A fixed center leaves the radius free.
+void sampleCircle(Scene& replay,const Object& original,const string& op,const Ids& args) {
+    Object circle=original;
+    auto draw=[&]{return generate_canonical<double,53>(replay.rng);};
+    for (int s=0;s<samples;s++) {
+        Point a=replay.p(args[0],s);
+        auto& v=circle.value[s];
+        if (op=="circle_centered") v={a,{},.25+2*draw()};
+        else {
+            Point center{2*draw()-1,2*draw()-1};
+            if (args.size()==2) {
+                Point b=replay.p(args[1],s);
+                center=(a+b)*.5+(b-a)*Point{0,2*draw()-1};
+            }
+            v={center,{},abs(center-a)};
+        }
+        if (!valid('C',v)) throw Invalid{};
+    }
+    replay.obj.push_back(move(circle));
+}
 } // namespace
 
 bool Generalization::holds(const Scene& g,const Group& group,const Ids& deps) const {
@@ -91,6 +112,7 @@ bool Generalization::holds(const Scene& g,const Group& group,const Ids& deps) co
             local[i]=replay.obj.size();
             if (i==target) {
                 if (o.type=='L') sampleLine(replay,o,op,curve);
+                else if (o.type=='C') sampleCircle(replay,o,op,curve);
                 else replay.variable(o.name,curve);
                 continue;
             }

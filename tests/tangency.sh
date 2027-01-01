@@ -206,3 +206,71 @@ P=intersect(line(A,B),line(C,D))
 prove tangent_circle(circumcircle(P,A,C),circumcircle(P,B,D))
 GEO
 check_proofs "$tmp/crossing-contact"
+
+# The axis of (IBC) is available even without its center.
+cat >"$tmp/axis" <<'GEO'
+mode=proof
+scope=used
+triangle(A,B,C)
+I=incenter(A,B,C)
+H=orthocenter(A,B,C)
+BA=line(B,A)
+k=circumcircle(I,B,C)
+v=circle(A,C)
+w=circle(A,B)
+F=foot(C,BA)
+u=circumcircle(A,H,F)
+P=circle_circle(v,k,C)
+Q=circle_circle(w,k,B)
+s=circumcircle(A,P,Q)
+prove tangent_circle(u,s)
+prove perpendicular(A,I,B,Q)
+prove collinear(A,B,P)
+GEO
+check_proofs "$tmp/axis"
+grep -Fq 'incenter.chord' "$tmp/out"
+
+cat >"$tmp/arc" <<'GEO'
+triangle(A,B,C)
+I=incenter(A,B,C)
+_N=arc_midpoint(B,A,C)
+T=line_circle(line(I,_N),circumcircle(A,B,C),_N)
+k=circumcircle(C,B,I)
+M=midpoint(I,C)
+l=circumcircle(I,T,M)
+N=midpoint(I,B)
+m=circumcircle(I,T,N)
+d=diameter(A,I)
+GEO
+{ echo mode=proof; echo scope=used; cat "$tmp/arc"; cat <<'GEO'
+prove cyclic(I,T,M,N)
+prove tangent_circle(k,l)
+prove tangent_circle(d,l)
+prove tangent_circle(k,m)
+prove tangent_circle(d,m)
+GEO
+} >"$tmp/check"
+check_proofs "$tmp/check"
+{ echo points=0; echo trials=2; echo tangencies=explicit; echo show_easy=true; cat "$tmp/arc"; } |
+    ./geo-writer >"$tmp/out"
+test "$(grep -c '^tangent_circle(' "$tmp/out")" = 3
+test "$(grep -Ec '^  curve: circle #[0-9]+ l known\(I, T, M, N\)' "$tmp/out")" = 2
+
+cat >"$tmp/classical" <<'GEO'
+mode=proof
+triangle(A,B,C)
+M=midpoint(B,C)
+N=midpoint(C,A)
+D=foot(C,line(A,B))
+J=excenter(A,B,C)
+e=circle(J,foot(J,line(B,C)))
+v=circumcircle(M,N,D)
+w=circumcircle(A,B,C)
+X=intersect(tangent(w,B),tangent(w,C))
+prove tangent_circle(incircle(A,B,C),v)
+prove tangent_circle(v,e)
+prove angle(B,A,X,M,A,C)
+GEO
+check_proofs "$tmp/classical"
+grep -Fq 'symmedian.isogonal' "$tmp/out"
+grep -Fq 'feuerbach.tangency' "$tmp/out"

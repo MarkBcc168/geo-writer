@@ -34,6 +34,10 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#copyConstruction').textContent==='Copied!'")
     copied = page.evaluate("navigator.clipboard.readText()")
     assert "X_{BC}" in copied and "\nGoal: " in copied
+    page.click("#copyProblem")
+    page.wait_for_function("document.querySelector('#copyProblem').textContent==='Copied!'")
+    problem = page.evaluate("navigator.clipboard.readText()")
+    assert "Prove that" in problem and "X_{BC}" in problem and r"\(" in problem
     page.click("#undoRename")
     assert page.locator("#definitions").inner_text() == original
     page.click("#autoRename")
